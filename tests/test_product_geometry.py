@@ -99,6 +99,7 @@ def bracket():
 
 @pytest.fixture(scope="module")
 def plate(tmp_path_factory):
+    pytest.importorskip("OCP")
     return geometry(write(tmp_path_factory.mktemp("plate") / "bracket.step", bracket()))
 
 

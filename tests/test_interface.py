@@ -324,7 +324,7 @@ def test_stable_tools_never_touch_the_adapter(svc, current):
         "cad_job_cancel": [{"job_id": job["job_id"]}],
         "cad_get_conventions": [{}, {"category": "drawing"}],
         "cad_find_similar": [{"text": "plate"}, {"kind": "part", "bbox_mm": [100, 50, 10], "material": "Q235", "limit": 3},
-                             {"drawing_code": "T-1", "revision": "A", "source_dir": "/nonexistent"}],
+                             {"drawing_code": "T-1", "revision": "A", "source_dir": str(Path("/nonexistent").resolve())}],
     }
     methods = catalog.catalog().methods
     read = {i: m for i, m in methods.items() if m.effect == "read"}
