@@ -183,7 +183,7 @@ def guarded(step, name, fn):
 def _commit() -> str:
     try:
         return subprocess.run(["git", "log", "--oneline", "-1"], cwd=ROOT, capture_output=True, text=True,
-                              timeout=10).stdout.strip()
+                              encoding="utf-8", errors="replace", timeout=10).stdout.strip()
     except Exception:  # noqa: BLE001
         return ""
 

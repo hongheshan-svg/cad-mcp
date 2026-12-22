@@ -13,10 +13,11 @@ import os
 import sys
 
 from .. import licensing
+from ..program import STEP_WORKER
 from . import provision
 from .core import APP_NAME, ServiceThread, Settings, client_configs, log_path, program_path, set_autostart
 
-CLI_COMMANDS = {"serve", "doctor", "token", "selftest", "design"}
+CLI_COMMANDS = {"serve", "doctor", "token", "selftest", "design", STEP_WORKER}
 
 
 def _setup_logging() -> None:

@@ -188,8 +188,57 @@ def _com() -> str:
     return f"类型库缓存目录 {gencache.GetGeneratePath()}"
 
 
+def _step_worker() -> str:
+    """几何检查另起子进程做：两个虚构方块隔 10 mm，走工具同一条路径。"""
+    import hashlib
+    from types import SimpleNamespace
+
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from OCP.STEPControl import STEPControl_AsIs, STEPControl_Writer
+
+    from .gateway.step_review import review
+
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder).resolve()
+        writer = STEPControl_Writer()
+        writer.Transfer(BRepPrimAPI_MakeBox(10.0, 10.0, 10.0).Shape(), STEPControl_AsIs)
+        writer.Write(str(root / "box.step"))
+        digest = hashlib.sha256((root / "box.step").read_bytes()).hexdigest()
+        scene = dict(moving="b", withdrawal_mm=[10, 0, 0],
+                     parts=[dict(id=k, file="box.step", sha256=digest, pose=[[1, 0, 0, x], [0, 1, 0, 0], [0, 0, 1, 0]])
+                            for k, x in (("a", 0), ("b", 20))],
+                     sites=[dict(tap="a", plate="b", entry_mm=[10, 5, 5], inward=[-1, 0, 0], drill_diameter_mm=2,
+                                 drill_depth_mm=4, clearance_diameter_mm=3, web_mm=10, hole_type="plain")])
+        manifest = root / "scene.json"
+        manifest.write_text(json.dumps(scene), encoding="utf-8")
+        result = review(SimpleNamespace(check_read=lambda _: None), str(manifest),
+                        hashlib.sha256(manifest.read_bytes()).hexdigest())
+    if not result.get("ok") or result["counts"]["instances"] != 2 or result["overlaps"]:
+        raise RuntimeError(f"几何检查子进程结果不对：{str(result)[:300]}")
+    return "子进程检查 2 个实体，无重叠"
+
+
+def _pool_pid(_: int) -> int:
+    from .gateway import drawing_pool  # noqa: F401  子进程要能导入规划代码
+
+    return os.getpid()
+
+
+def _planning_processes() -> str:
+    """出图规划可选的独立进程（process_planning）。"""
+    import multiprocessing
+    from concurrent.futures import ProcessPoolExecutor
+
+    with ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn")) as pool:
+        pid = pool.submit(_pool_pid, 0).result(timeout=120)
+    if pid == os.getpid():
+        raise RuntimeError("没有另起进程")
+    return "可以另起规划进程"
+
+
 CHECKS: dict[str, Callable[[], str]] = {
     "程序路径": _program, "运行依赖": _runtime, "随包数据": _data, "能力模板": _templates, "能力库": _catalog, "STEP 读取": _step,
+    "几何检查子进程": _step_worker, "规划进程": _planning_processes,
     "Excel 解析": _excel, "工具目录": _tools,
 }
 

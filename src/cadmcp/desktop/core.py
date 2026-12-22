@@ -13,6 +13,7 @@ from typing import Any
 
 from ..gateway.http_auth import new_token
 from ..licensing import config_dir, is_packaged
+from ..program import program_path
 
 APP_NAME = "CadMCP"
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -63,21 +64,6 @@ def log_path() -> Path:
 
 
 # ---------- 程序路径 ----------
-def program_path() -> Path:
-    """当前进程的可执行文件。Nuitka 编译后 sys.executable 指向安装目录里并不存在的 python，不能用。"""
-    if sys.platform == "win32":
-        import ctypes  # noqa: PLC0415
-        buf = ctypes.create_unicode_buffer(32768)
-        ctypes.windll.kernel32.GetModuleFileNameW(None, buf, len(buf))
-        return Path(buf.value)
-    if sys.platform == "darwin":
-        import ctypes  # noqa: PLC0415
-        buf, size = ctypes.create_string_buffer(4096), ctypes.c_uint32(4096)
-        ctypes.CDLL(None)._NSGetExecutablePath(buf, ctypes.byref(size))
-        return Path(os.fsdecode(buf.value)).resolve()
-    return Path(os.readlink("/proc/self/exe"))
-
-
 def app_executable() -> str:
     """打包后的主程序。Windows 上即使当前是控制台入口 cadmcp-cli.exe，也指向 CadMCP.exe。"""
     exe = program_path()

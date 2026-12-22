@@ -3,6 +3,7 @@ import hashlib
 from io import BytesIO
 import json
 import subprocess
+import sys
 
 import pytest
 
@@ -106,3 +107,31 @@ def test_scene_worker_overlap_and_missing_holes(tmp_path, monkeypatch):
     assert full["pairs"] == result["overlaps"]
     assert full["scene"]["parts"][0]["sha256"] == before == _sha(part)
     assert not svc.sessions
+
+
+def test_installed_program_runs_the_geometry_worker_itself(tmp_path, monkeypatch):
+    """安装包里没有独立的 Python：子进程由程序自己带 step-worker 参数启动，不能再报“不支持”。"""
+    from cadmcp import program
+    from cadmcp.desktop import app
+
+    exe = tmp_path / "CadMCP.exe"
+    monkeypatch.setattr(program, "is_packaged", lambda: True)
+    monkeypatch.setattr(program, "program_path", lambda: exe)
+    monkeypatch.setattr(program.sys, "platform", "win32")
+    assert program.step_worker_command() == [str(exe), "step-worker"]
+    console = tmp_path / "cadmcp-cli.exe"
+    console.write_bytes(b"")
+    assert program.step_worker_command() == [str(console), "step-worker"]
+    assert program.STEP_WORKER in app.CLI_COMMANDS  # 否则图形入口会去开窗口
+
+
+def test_step_worker_command_line_answers_on_stdout(tmp_path, monkeypatch):
+    pytest.importorskip("OCP")
+    svc, path, _ = _scene(tmp_path, monkeypatch)
+    svc.policy.read_allow.append(path.parent)
+    request = step_review._request(svc.policy, str(path), _sha(path), False)
+    run = subprocess.run([sys.executable, "-m", "cadmcp.cli", "step-worker"], input=json.dumps(request).encode(),
+                         capture_output=True, timeout=180)
+    reply = json.loads(run.stdout)
+    assert run.returncode == 0 and reply["manifest_sha256"] == request["manifest_sha256"]
+    assert reply["ok"] is False  # 场景里的 STEP 是假内容，要给出错误而不是崩溃

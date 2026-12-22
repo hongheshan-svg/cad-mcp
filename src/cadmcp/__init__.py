@@ -1,4 +1,4 @@
-__version__ = "0.1.1"  # 与 pyproject.toml 一致（tests/test_packaging_data.py 核对）；每次发布只升最后一位
+__version__ = "0.1.2"  # 与 pyproject.toml 一致（tests/test_packaging_data.py 核对）；每次发布只升最后一位
 
 
 def hello() -> str:

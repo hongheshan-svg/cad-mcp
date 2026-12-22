@@ -1,5 +1,6 @@
 """桌面包随包数据：Nuitka 不把 .py 当数据，data 下的 .py 必须由带 .py 的过滤模式显式列出。"""
 import json
+import os
 import runpy
 import struct
 import subprocess
@@ -100,7 +101,7 @@ def test_selftest_passes_from_source():
     """与打包后 cadmcp selftest 是同一套检查。"""
     pytest.importorskip("OCP")
     run = subprocess.run([sys.executable, "-m", "cadmcp.cli", "selftest"], capture_output=True, text=True,
-                         encoding="utf-8", timeout=600)
+                         encoding="utf-8", env=os.environ | {"PYTHONIOENCODING": "utf-8"}, timeout=600)
     result = json.loads(run.stdout)
     assert run.returncode == 0 and result["ok"], result
 

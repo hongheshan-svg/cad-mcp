@@ -16,6 +16,7 @@ from ..learn.step_driver import DriverAccess, check_driver_access
 from ..learn.pin_access import PinAccess, check_pin_access
 from ..learn.stack_fit import StackStudy, fit_stack
 from ..learn.step_shoulders import _LIMIT
+from ..program import step_worker_command
 
 
 def _summary(report):
@@ -98,11 +99,9 @@ def review(policy, manifest, expected_sha256, full=False):
         raise CadError(DOC_NOT_FOUND, "cannot read scene or referenced STEP") from exc
     except (ValueError, OverflowError) as exc:
         raise CadError(SPEC_INVALID, f"invalid STEP scene: {exc}") from exc
-    if getattr(sys, "frozen", False) or "__compiled__" in globals():
-        raise CadError(CAPABILITY_UNSUPPORTED, "STEP scene checks require a Python MCP node")
     try:
         run = subprocess.run(
-            [sys.executable, "-P", "-m", "cadmcp.gateway.step_review"],
+            step_worker_command(),
             input=json.dumps(request).encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             timeout=180, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except subprocess.TimeoutExpired as exc:
@@ -161,8 +160,14 @@ def _worker(request):
         return CadError(DOC_NOT_FOUND, "cannot reopen approved STEP source").to_dict()
 
 
-if __name__ == "__main__":
+def worker_main() -> int:
     payload = json.load(sys.stdin.buffer)
     reply = _worker(payload)
     reply["manifest_sha256"] = payload["manifest_sha256"]
     sys.stdout.buffer.write(json.dumps(reply, allow_nan=False).encode())
+    sys.stdout.buffer.flush()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(worker_main())

@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 from .gateway.service import CadService
+from .program import STEP_WORKER
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -34,6 +35,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--no-auth", action="store_true", help="allow non-loopback HTTP without a token (trusted LAN only)")
     sub.add_parser("token", help="print a new random HTTP access token")
     sub.add_parser("selftest", help="不需要授权和 CAD 的安装自检：数据文件、模板、STEP、Excel、工具目录")
+    sub.add_parser(STEP_WORKER)  # 内部用：程序给自己起的几何检查子进程，不列说明
     ip = sub.add_parser("interface", help="标准接口规范：export 导出快照 / check 检查与已发布快照的兼容性")
     ip.add_argument("action", choices=["export", "check"])
     ip.add_argument("--out", type=Path, default=Path("interface"), help="快照目录（默认 ./interface）")
@@ -147,6 +149,9 @@ def main(argv: list[str] | None = None) -> int:
         result = probe_existing(a.sw_existing)
         print(json.dumps(result, ensure_ascii=False, indent=1))
         return 0 if result["ok"] else 1
+    if a.cmd == STEP_WORKER:
+        from .gateway.step_review import worker_main
+        return worker_main()
     if a.cmd == "selftest":
         from .selftest import main as selftest
         return selftest()
