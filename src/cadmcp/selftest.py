@@ -229,8 +229,15 @@ def _planning_processes() -> str:
     import multiprocessing
     from concurrent.futures import ProcessPoolExecutor
 
-    with ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn")) as pool:
+    pool = ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn"))
+    try:
         pid = pool.submit(_pool_pid, 0).result(timeout=120)
+    except TimeoutError:
+        for child in multiprocessing.active_children():  # 子进程没进入工作状态，不结束它自检会一直等
+            child.kill()
+        raise RuntimeError("规划进程 120 秒没有响应") from None
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
     if pid == os.getpid():
         raise RuntimeError("没有另起进程")
     return "可以另起规划进程"

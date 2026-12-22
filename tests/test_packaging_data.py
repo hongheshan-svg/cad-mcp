@@ -119,3 +119,11 @@ def test_version_matches_pyproject():
     root = Path(__file__).resolve().parents[1]
     assert __version__ == tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     assert mcp.version == __version__
+
+
+def test_launcher_does_not_start_the_program_in_child_processes(monkeypatch):
+    """多进程的子进程以别的模块名再导入打包入口，这时不能打开桌面窗口。"""
+    from cadmcp.desktop import app
+
+    monkeypatch.setattr(app, "main", lambda: pytest.fail("子进程启动了主程序"))
+    runpy.run_path(str(ROOT / "packaging" / "launcher.py"), run_name="__mp_main__")
