@@ -1,0 +1,78 @@
+entry:
+  id: module/strap-clamp
+  title: 手动螺旋压板（内六角螺钉 + 支承柱）
+  summary: 长槽压板由内六角螺钉压紧、后端撑在支承柱上，松开后可后退取件；校核夹紧力、螺钉预紧、压板弯曲和压点下方有无支承。
+  applies_when: ["press_point_has_rigid_support"]
+  excludes_when: ["clamp_force_lifts_part", "needs_power_clamping"]
+  stages: [concept, detail]
+  functions: [clamp]
+  tags: [压板, 夹紧, 螺旋夹紧, 夹具]
+  related: [card/datum-keepout, card/interference-access]
+  source: src/cadmcp/fixture_calc.py strap_clamp（杠杆平衡、扭矩系数法、矩形截面弯曲）；library.yaml 内六角螺钉
+inputs:
+  - {name: clamp_force_N, type: number, unit: N, min: 100, max: 12000, description: 本压板需要作用在工件上的夹紧力（可用 method/clamp-force 由工艺力估算，须确认）}
+  - {name: work_height_mm, type: number, unit: mm, min: 15, max: 70, description: 压点（工件受压面）高出本压板底板上面的高度}
+  - {name: height_tol_mm, type: number, unit: mm, min: 0, max: 2, description: 压点高度的最大偏差 ±}
+  - {name: edge_mm, type: number, unit: mm, min: 0, max: 100, description: 压点到工件外缘（朝支承柱方向）的距离，螺钉须让开它}
+  - {name: retract_mm, type: number, unit: mm, min: 3, max: 60, description: 松开后压板须后退多少才能取放工件}
+  - {name: screw, type: string, choices: [auto, M8, M10, M12], required: false, default: auto, description: 压紧螺钉规格，auto 取够用的最小号}
+  - {name: a_mm, type: number, unit: mm, min: 0, max: 150, required: false, default: 0, description: 压点到螺钉距离，0 自动}
+  - {name: b_mm, type: number, unit: mm, min: 0, max: 150, required: false, default: 0, description: 螺钉到支承柱距离，0 自动}
+  - {name: hand_torque_Nm, type: number, unit: N·m, min: 3, max: 60, required: false, default: 25, description: 操作者用内六角扳手可稳定施加的力矩（假设值，须确认）}
+  - {name: torque_factor_low, type: number, min: 0.1, max: 0.3, required: false, default: 0.15, description: 扭矩系数下限（假设值）}
+  - {name: torque_factor_high, type: number, min: 0.1, max: 0.4, required: false, default: 0.25, description: 扭矩系数上限（假设值）}
+  - {name: max_press_N, type: number, unit: N, min: 1, max: 100000, required: false, optional: true, description: 工件受压面允许的最大压紧力，给出则核对}
+  - {name: press_x, type: number, unit: mm, min: -1000, max: 1000, description: 压点 X（夹具坐标）}
+  - {name: press_y, type: number, unit: mm, min: -1000, max: 1000, description: 压点 Y}
+  - {name: support_x, type: number, unit: mm, min: -1000, max: 1000, description: 压点下方支承（支承钉/支承板）中心 X}
+  - {name: support_y, type: number, unit: mm, min: -1000, max: 1000, description: 支承中心 Y}
+  - {name: support_d, type: number, unit: mm, min: 4, max: 200, description: 支承承压面直径}
+  - {name: angle_deg, type: number, unit: °, min: -180, max: 180, required: false, default: 0, description: 从压点指向支承柱的方向（夹具 XY 平面内）}
+  - {name: press_point_has_rigid_support, type: boolean, description: 压点正下方是否有刚性支承且工件在压点处实心、可承压}
+  - {name: clamp_force_lifts_part, type: boolean, description: 夹紧力是否会把工件撬离定位面}
+  - {name: needs_power_clamping, type: boolean, description: 节拍或人机要求是否必须气动/液压夹紧}
+ports:
+  - name: base_face
+    kind: mounting
+    ref: base.MP_Bottom
+    description: 压板底板下面，固定到夹具底板
+    holes: {component: base, feature: Fix, screw: M8}
+    surface_mm: ["${clamp_base_l}", "${clamp_base_w}"]
+action_points:
+  - {name: press, ref: strap.CS_Press, normal: [0, 0, 1], function: clamp}
+select:
+  - name: clamp
+    func: "sizing:strap"
+    args: {clamp_force_N: clamp_force_N, work_height_mm: work_height_mm, edge_mm: edge_mm, retract_mm: retract_mm, screw: screw, a_mm: a_mm, b_mm: b_mm, height_tol_mm: height_tol_mm, hand_torque_Nm: hand_torque_Nm, torque_low: torque_factor_low, torque_high: torque_factor_high, angle_deg: angle_deg, press_x: press_x, press_y: press_y, prefix: prefix, max_press_N: max_press_N}
+  - name: screw_long
+    func: screw_from_library
+    args: {size: clamp_size, grip_mm: clamp_grip, min_engagement_d: 1.2, max_engagement_mm: clamp_base_t - 1}
+  - {name: post, func: screw_from_library, args: {size: "'M8'", grip_mm: clamp_post_grip, min_engagement_d: 1, max_engagement_mm: 16}}
+derived:
+  - {name: off_support, expr: "sqrt((press_x - support_x) ** 2 + (press_y - support_y) ** 2)", unit: mm, description: 压点到支承中心的水平距离}
+checks:
+  - {name: 压点落在支承承压面内, left: off_support, op: "<=", right: support_d / 2, unit: mm}
+  - {name: 螺钉最大预紧力不超过 70% 屈服, left: clamp_screw_force_max_N, op: "<=", right: clamp_screw_allow_N, unit: N}
+  - {name: 所需力矩不超过手动力矩, left: clamp_torque_Nm, op: "<=", right: hand_torque_Nm, unit: N·m}
+  - {name: 压板弯曲应力, left: clamp_strap_stress_MPa, op: "<=", right: "150", unit: MPa}
+  - {name: 压板倾角, left: clamp_tilt_deg, op: "<=", right: "1.5", unit: °}
+acceptance:
+  - 压点落在支承承压面内（偏心 ${off_support} mm），拧紧时工件不翘起、不移位
+  - 以 ${clamp_torque_Nm} N·m 拧紧后，实测压紧力不小于 ${clamp_force_N} N
+  - 松开后压板能后退 ${clamp_retract} mm，工件可直接取放
+  - 压板水平（压点高度偏差引起的倾角不超过 ${clamp_tilt_deg}°），压块底面与工件贴合
+assumptions:
+  - 螺钉为 8.8 级内六角（GB/T 70.1），扭矩系数 ${torque_factor_low}–${torque_factor_high}、手动力矩 ${hand_torque_Nm} N·m 为假设值，须确认或用测力计实测
+  - 按最大扭矩系数给出拧紧力矩；最小扭矩系数时实际压紧力可能达 ${clamp_clamp_force_max_N} N，工件与支承须承受
+  - 压板许用弯曲应力 150 MPa（45# 屈服保守取 300 MPa、安全系数 2）；压板挠度、压块接触应力未校核
+  - 未设抬起压板的弹簧和防转结构，取件时用手扶住压板；振动工况的防松未校核
+  - 支承柱高度按压点名义高度，未设可调；平垫圈为自制件，底板固定螺钉未列入明细表
+  - 支承柱顶与压板下面是面接触（重叠体积 0）。模拟目标只比包围盒，压块使压板的盒子向下多出 3 mm，会报 heel/strap 重叠，属误报；精确干涉检查应为 0，出现非零体积须改设计，不写豁免
+  - 压紧方向竖直向下；切向工艺力靠摩擦或定位元件承受，须另行校核
+hardware:
+  - {code: "${screw_long_code}", component: washer, feature: Bore}
+  - {code: "${post_code}", component: base, feature: PostFix}
+specs:
+  parts: [base.yaml, heel.yaml, strap.yaml, washer.yaml]
+  assembly: assembly.yaml
+  drawings: [base_drawing.yaml, heel_drawing.yaml, strap_drawing.yaml, washer_drawing.yaml, assembly_drawing.yaml]

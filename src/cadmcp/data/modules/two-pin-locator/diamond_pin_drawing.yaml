@@ -1,0 +1,5 @@
+model: ${prefix}_DiamondPin
+title_block: {Project: "${prefix}", Quantity: "1", designer: AI}
+notes:
+  - 整体淬火 40~45HRC，淬火后磨外圆和斜削面。
+  - 菱形截面对称于轴线：刃带弦宽 ${loc_land}，侧尖宽 ${loc_side}；顶端倒钝 C1。

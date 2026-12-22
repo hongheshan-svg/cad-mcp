@@ -1,0 +1,232 @@
+"""安装自检（cadmcp selftest）：不需要授权、不连接 CAD、不启动服务，只核对程序和随包内容是否完整可用。"""
+from __future__ import annotations
+
+import contextlib
+import json
+import os
+import sys
+import tempfile
+import zipfile
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import Any
+
+# 每个内置模板一组能通过校核的输入；rod-pusher 的气缸与 pneumatic-push 这组输入选出的一致
+MODULE_INPUTS: dict[str, dict[str, Any]] = {
+    "base-plate": dict(length_mm=300, width_mm=200, thickness_mm=20, load_is_static=True,
+                       holes=[dict(center_x=0, center_y=0, pitch_x=90, pitch_y=30, screw="M8")]),
+    "four-post-support": dict(passage_width_mm=80, passage_height_mm=60, plate_length_mm=180, plate_width_mm=120,
+                              load_N=500, safety_factor=2, max_deflection_mm=0.1, screw="M8", load_is_static=True,
+                              lateral_load_N=0),
+    "pneumatic-push": dict(stroke_mm=40, thrust_N=150, pressure_MPa=0.5, load_rate=0.5, install_height_mm=250,
+                           side_load_N=0, needs_guide=False, speed_mm_s=100),
+    "rod-pusher": dict(cylinder="CYL-ISO32x50", load_is_centered=True, load_is_static=True),
+    "two-pin-locator": dict(hole1_mm=10, hole1_upper=0.015, hole1_lower=0, hole2_mm=10, hole2_upper=0.015,
+                            hole2_lower=0, x1=-60, y1=0, x2=60, y2=0, pitch_pm_mm=0.1, hole_depth_mm=12,
+                            supports=[dict(x=-60, y=40), dict(x=60, y=40), dict(x=0, y=-40)],
+                            holes_normal_to_locating_face=True, pins_take_process_load=False),
+    "strap-clamp": dict(clamp_force_N=2000, work_height_mm=30, height_tol_mm=0.2, edge_mm=15, retract_mm=12,
+                        press_x=0, press_y=0, support_x=0, support_y=0, support_d=16,
+                        press_point_has_rigid_support=True, clamp_force_lifts_part=False,
+                        needs_power_clamping=False),
+    "guided-push": dict(stroke_mm=50, orientation="horizontal", payload_kg=3, cg_ahead_mm=30, cg_offset_mm=20,
+                        process_force_N=50, speed_mm_s=200, cushion_energy_J=1.0, pressure_MPa=0.4, load_rate=0.5,
+                        load_only_gravity_and_axial=True, torque_about_travel_axis=False, needs_mid_position=False),
+    "parallel-gripper": dict(gripper_model="SAMPLE-20", gripper_source="自检用假定值，非样本数据", body_w_mm=50, body_d_mm=26, body_h_mm=45,
+    jaw_w_mm=14, jaw_open_x_mm=17, stroke_per_jaw_mm=5, jaw_screw="M4", jaw_hole_pitch_mm=12, mount_screw="M5",
+    mount_pitch_x_mm=36, mount_pitch_y_mm=16, mount_thread_depth_mm=8, gripper_mass_kg=0.25, jaw_force_N=50,
+    max_finger_length_mm=60, allow_jaw_moment_Nm=3, part_width_mm=60, part_mass_kg=0.2, cg_offset_mm=2,
+    grip_height_mm=35, pad_height_mm=10, friction=0.2, accel_m_s2=5, friction_grip_external=True,
+    must_hold_on_air_loss=False, internal_grip=False),
+}
+CORE_TOOLS = 40
+_XLSX_MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+_XLSX_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+
+
+def _data() -> str:
+    from .gateway.server import _SKILL_CANDIDATES
+    from .registry import modules
+
+    package = Path(__file__).resolve().parent
+    missing = [name for name in ("data/library.yaml", "data/knowledge", "adapters/solidworks/cadmcp-materials.sldmat")
+               if not (package / name).exists()]
+    skill = next((p for p in _SKILL_CANDIDATES if p.is_file()), None)
+    references = sorted((skill.parent / "references").glob("*.md")) if skill else []
+    if missing or not references:
+        raise RuntimeError(f"缺少随包文件：{missing or '出图技能'}")
+    names = sorted(e.id.partition("/")[2] for e in modules.entries([modules.PACKAGE_ROOT]))
+    if names != sorted(MODULE_INPUTS):
+        raise RuntimeError(f"内置模板与自检清单不一致：{names}")
+    return f"技能参考 {len(references)} 份，模板 {len(names)} 个"
+
+
+def _templates() -> str:
+    from .registry import modules
+
+    for name, inputs in MODULE_INPUTS.items():
+        modules.expand(name, inputs, prefix="SELF")
+    return f"{len(MODULE_INPUTS)} 个模板展开通过"
+
+
+def _catalog() -> str:
+    from .registry import catalog
+
+    value = catalog.catalog()
+    if not value.methods or not value.entries:
+        raise RuntimeError("能力库为空")
+    return f"能力库 {len(value.entries)} 条，其中方法 {len(value.methods)} 个"
+
+
+def _step() -> str:
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from OCP.IFSelect import IFSelect_RetDone
+    from OCP.STEPControl import STEPControl_AsIs, STEPControl_Writer
+
+    from OCP.Message import Message
+
+    from .design.inputs import read_file
+
+    Message.DefaultMessenger_s().ChangePrinters().Clear()  # 写 STEP 的统计信息会混进自检输出
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder).resolve() / "box.step"
+        writer = STEPControl_Writer()
+        writer.Transfer(BRepPrimAPI_MakeBox(60.0, 40.0, 20.0).Shape(), STEPControl_AsIs)
+        if writer.Write(str(path)) != IFSelect_RetDone:
+            raise RuntimeError("OCP 写不出 STEP")
+        row = read_file(str(path), None, "F1", lambda _: None)
+    facts = row["facts"]
+    if row["read_status"] != "read" or facts.get("solids") != 1 or facts.get("bbox_mm") != [60, 40, 20]:
+        raise RuntimeError(f"STEP 读回不符：{row['read_status']} {row['reason']} {facts}")
+    return "OCP 读 STEP：1 个实体，包络 60×40×20 mm"
+
+
+def write_sample_xlsx(path: Path) -> None:
+    def rows(values):
+        out = []
+        for r, line in enumerate(values, 1):
+            cells = "".join(f'<c r="{"AB"[c]}{r}" t="inlineStr"><is><t>{v}</t></is></c>' for c, v in enumerate(line))
+            out.append(f'<row r="{r}">{cells}</row>')
+        return "".join(out)
+
+    rel = ('<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+           f'<Relationship Id="rId1" Type="{_XLSX_REL}/{{}}" Target="{{}}"/></Relationships>')
+    files = {
+        "_rels/.rels": rel.format("officeDocument", "xl/workbook.xml"),
+        "xl/workbook.xml": f'<workbook xmlns="{_XLSX_MAIN}" xmlns:r="{_XLSX_REL}"><sheets>'
+                           '<sheet name="工艺" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        "xl/_rels/workbook.xml.rels": rel.format("worksheet", "worksheets/sheet1.xml"),
+        "xl/worksheets/sheet1.xml": f'<worksheet xmlns="{_XLSX_MAIN}"><sheetData>'
+                                    + rows([("工序号", "工序名称"), ("10", "压装衬套")]) + "</sheetData></worksheet>",
+    }
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, text in files.items():
+            archive.writestr(name, text)
+
+
+def _excel() -> str:
+    from .design import workbook
+
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "process.xlsx"
+        write_sample_xlsx(path)
+        status, reason, _, anchors = workbook.read(path)
+    if status == "unread" or not any("压装衬套" in str(v) for v in anchors.values()):
+        raise RuntimeError(f"Excel 读取不符：{status} {reason}")
+    return "Excel 工艺表解析通过"
+
+
+def _tools() -> str:
+    from .gateway.tool_profile import core_server
+
+    from .gateway import server
+
+    if not server.mcp._tool_manager.get_tool("cad_change_begin").description:
+        raise RuntimeError("工具说明为空：编译时去掉了 docstring")
+    tools = core_server()._tool_manager.list_tools()
+    count = len(tools)
+    if empty := [t.name for t in tools if not t.description]:
+        raise RuntimeError(f"工具缺少说明：{empty}")
+    if count != CORE_TOOLS:
+        raise RuntimeError(f"core 工具目录应为 {CORE_TOOLS} 个，实际 {count} 个")
+    return f"core 工具 {count} 个"
+
+
+def _program() -> str:
+    """接入配置和开机自启用的程序路径必须真实存在（编译后 sys.executable 指向不存在的 python）。"""
+    from .desktop.core import app_executable, is_packaged
+
+    if not is_packaged():
+        return "从源码运行"
+    path = Path(app_executable())
+    if not path.is_file():
+        raise RuntimeError(f"找不到主程序 {path}")
+    return str(path)
+
+
+def _runtime() -> str:
+    """服务和界面要用到、但平时延迟导入的依赖。"""
+    import importlib
+
+    names = ["uvicorn", "cryptography.hazmat.primitives.asymmetric.ed25519", "pypdfium2", "PIL.Image", "xlrd",
+             "ortools.sat.python.cp_model", "ortools.graph.python.linear_sum_assignment", "numpy",
+             "cadmcp.adapters.solidworks.adapter", "cadmcp.gateway.http_auth", "cadmcp.gateway.rest"]
+    if sys.platform == "win32":
+        names += ["pythoncom", "pywintypes", "win32com.client", "win32api", "win32con", "win32process", "winreg"]
+    for name in names:
+        importlib.import_module(name)
+    return f"{len(names)} 个运行依赖可导入"
+
+
+def _com() -> str:
+    """pywin32 生成类型库代码（SolidWorks 走同一路径）。用 Windows 自带的脚本运行库验证，不需要 CAD。"""
+    from win32com.client import gencache
+
+    module = gencache.EnsureModule("{420B2830-E718-11CF-893D-00A0C9054228}", 0, 1, 0, bForDemand=False)
+    if module is None or not hasattr(module, "Dictionary"):
+        raise RuntimeError("类型库代码生成失败")
+    return f"类型库缓存目录 {gencache.GetGeneratePath()}"
+
+
+CHECKS: dict[str, Callable[[], str]] = {
+    "程序路径": _program, "运行依赖": _runtime, "随包数据": _data, "能力模板": _templates, "能力库": _catalog, "STEP 读取": _step,
+    "Excel 解析": _excel, "工具目录": _tools,
+}
+
+
+@contextlib.contextmanager
+def _quiet() -> Iterator[None]:
+    """OCCT 直接往进程的标准输出打印，挡掉它，让自检结果保持为一份 JSON。"""
+    sys.stdout.flush()
+    saved, sink = os.dup(1), os.open(os.devnull, os.O_WRONLY)
+    try:
+        os.dup2(sink, 1)
+        yield
+    finally:
+        os.dup2(saved, 1)
+        os.close(saved)
+        os.close(sink)
+
+
+def run() -> list[dict[str, Any]]:
+    checks = dict(CHECKS)
+    if sys.platform == "win32":
+        checks["SolidWorks 类型库支持"] = _com
+    out = []
+    for name, check in checks.items():
+        try:
+            with _quiet():
+                detail, ok = check(), True
+        except Exception as exc:  # noqa: BLE001  每项独立报告
+            detail, ok = f"{type(exc).__name__}: {exc}", False
+        out.append(dict(check=name, ok=ok, detail=detail))
+    return out
+
+
+def main() -> int:
+    results = run()
+    ok = all(r["ok"] for r in results)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+    print(json.dumps(dict(ok=ok, checks=results), ensure_ascii=False, indent=1))
+    return 0 if ok else 1

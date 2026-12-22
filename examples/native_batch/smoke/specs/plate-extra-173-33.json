@@ -1,0 +1,61 @@
+{
+ "name": "Pplate_extra_173_33",
+ "part_no": "F-33",
+ "title": "测试板",
+ "material": "Q235",
+ "base": {
+  "type": "extrude",
+  "profile": {
+   "shape": "rect",
+   "width": 300,
+   "height": 120
+  },
+  "thickness": 30
+ },
+ "features": [
+  {
+   "feature": "hole",
+   "name": "H0",
+   "type": "counterbore",
+   "size": "M4",
+   "positions": [
+    [
+     -120,
+     0
+    ],
+    [
+     120,
+     0
+    ]
+   ]
+  },
+  {
+   "feature": "pocket",
+   "name": "P",
+   "face": "top",
+   "depth": 15,
+   "profile": {
+    "shape": "rect",
+    "width": 75,
+    "height": 30,
+    "center": [
+     0,
+     0
+    ],
+    "corner_radius": 3
+   }
+  },
+  {
+   "feature": "hole",
+   "name": "PC",
+   "type": "tapped",
+   "size": "M6",
+   "pattern": {
+    "kind": "circular",
+    "radius": 36,
+    "count": 6,
+    "start_angle": 0
+   }
+  }
+ ]
+}

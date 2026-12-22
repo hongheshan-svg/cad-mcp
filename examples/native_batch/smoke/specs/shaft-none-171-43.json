@@ -1,0 +1,43 @@
+{
+ "name": "Pshaft_none_171_43",
+ "part_no": "S-43",
+ "title": "测试轴",
+ "material": "45#",
+ "base": {
+  "type": "shaft",
+  "chamfer": 1.5,
+  "steps": [
+   {
+    "length": 15,
+    "diameter": 47
+   },
+   {
+    "length": 80,
+    "diameter": 52
+   },
+   {
+    "length": 20,
+    "diameter": 60
+   },
+   {
+    "length": 20,
+    "diameter": 52,
+    "tolerance": "h7"
+   }
+  ]
+ },
+ "features": [
+  {
+   "feature": "groove",
+   "name": "G0",
+   "type": "undercut",
+   "step": 0
+  },
+  {
+   "feature": "groove",
+   "name": "G1",
+   "type": "grinding",
+   "step": 1
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+model: ${prefix}_GuidedPush
+sheet: "${unit_asm_sheet}"
+title_block: {Project: "${prefix}", designer: AI}
+dimensions: none
+sections: none
+views: [{type: front}, {type: top}, {type: iso}]
+notes:
+  - 气缸 ${unit_cyl_code}，行程 ${unit_cyl_stroke}，供气 ${pressure_MPa} MPa。
+  - 导杆中心距 ${unit_pitch}，缩回时推板与导向座间距 ${unit_gap}。
+  - 导杆穿入铜套、往复顺畅后再紧固推板螺钉和杆端螺母。

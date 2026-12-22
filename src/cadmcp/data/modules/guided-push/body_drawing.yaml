@@ -1,0 +1,4 @@
+model: ${prefix}_GuideBody
+title_block: {Project: "${prefix}", Quantity: "1", designer: AI}
+notes:
+  - 两导套孔一次装夹镗出，中心距 ${unit_pitch}±0.02。

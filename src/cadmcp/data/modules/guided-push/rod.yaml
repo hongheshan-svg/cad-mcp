@@ -1,0 +1,13 @@
+name: ${prefix}_GuideRod
+part_no: ${prefix}-03
+title: 导杆
+material: "45#"
+surface_treatment: 镀硬铬
+base:
+  type: shaft
+  chamfer: 0.5
+  steps:
+    - {length: "${unit_rod_l}", diameter: "${unit_rod_d}", tolerance: g6}
+  end_holes: [{side: end, size: "${unit_rod_screw_size}", depth: "${unit_rod_thread_depth}"}]
+roughness:
+  - {target: "step:0", ra: 0.4}

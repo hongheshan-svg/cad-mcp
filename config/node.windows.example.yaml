@@ -1,0 +1,90 @@
+# Windows 测试机节点配置（复制为 D:/cadmcp/node.yaml 后按实际修改）
+node_id: test-ws-01
+workspace_root: "D:/cadmcp/workspaces"
+policy: "D:/cadmcp/policy.yaml"
+# 同一项目使用一个 SolidWorks 实例，内存预算决定并行预检数量。
+# project_drawing:
+#   # 重复整套装配可选 assembly_calibration，由 AssemblyCalibration.from_journal 从完整实测记录生成。
+#   # 仅匹配同一 SW 进程、项目指纹及目标的另一次运行。保留系统预留，实测峰值上涨时提高预算。
+#   reserve_mb: 5120     # 预留系统内存与提交额度（MiB）
+#   planning_mb: 256     # 单个规格预检的估算内存（MiB）
+#   native_step_mb: 2048    # 单个 SW 零件或工程图操作的最低增量预算（MiB）
+#   assembly_step_mb: 4096  # 装配、干涉、装配图及未知引用的最低增量预算（MiB）
+#   memory_wait_s: 30       # 已锁定 SW 的单步等待秒数，恢复后复核文件，0 表示立即暂停
+#   process_planning: true  # 可选。用独立 Python 进程预检复杂图，入口须支持 spawn，禁止在模块顶层启动 CAD
+# learn_dir: "D:/cadmcp/learned"     # 学习现有项目的结果（docs/LEARN.md）；默认工作区旁的 learned/
+workers:
+  - id: sw2024
+    adapter: solidworks
+    cad: solidworks
+    version: "2024"
+    visible: true                # 测试时可见，便于观察
+    holes_via: cut               # cut = 拉伸切除做孔（稳妥）；wizard = 孔向导（待实机核对）
+    # 桌面 SW 复用唯一实例，内存不足时暂停，不按占用或次数退出。
+    # 以下两个回收阈值仅适用于设置 memory_hard_limit_mb 的独占后台进程，
+    # 只在未锁定项目且无打开文档、无执行中命令时生效。0 表示不使用该阈值。
+    recycle_memory_mb: 6000
+    recycle_every: 40
+    # 独占后台批次设 visible: false 并启用两个内存参数。需要 CAD 尚未运行，由本节点启动唯一实例。
+    # memory_hard_limit_mb: 10240  # Windows Job Object 提交内存上限，超过上限的分配会失败
+    # memory_reserve_mb: 4096      # 主机剩余物理内存和提交额度的保留值，持续触底时停止专用实例
+    # drawing_frame_left_mm: 25      # 最小左边距。SolidWorks 装配图测得的原生左内框更宽时，按实测尺寸排版。
+    # part_drawing_frame_left_mm: 25 # 零件图使用不同装订边时单独覆盖
+    templates:                   # 留空则用 SolidWorks 默认模板（工具-选项-默认模板）
+      part: ""
+      assembly: ""
+      drawing_A4: ""             # 公司 GB 图框模板，如 "D:/templates/GB_A4.drwdot"
+      drawing_A3: ""
+      drawing_A2: ""
+      # .drwdot 内嵌图框的尺寸、方向须与规划一致；不符时用对应 .slddrt 替换。
+      # sheet_format_A4: "D:/templates/a4 - gb.slddrt"  # A4 纵向 210 × 297 mm
+      # drawing_A4_landscape: "D:/templates/GB_A4_landscape.drwdot"
+      # sheet_format_A4_landscape: "D:/templates/GB_A4_landscape.slddrt"  # A4 横向 297 × 210 mm
+      # sheet_format_A3: "D:/templates/a3 - gb.slddrt"
+      bom: ""
+      # revision_table: "D:/templates/GBT.sldrevtbt"  # 可用包含版本、说明、日期和批准栏的原生修订表模板
+    library_root: "D:/cadmcp/library/solidworks"   # 标准件库（<编码>.SLDPRT，含 CS_ 基准）
+    # material_map:              # 平台材料名 → [SW 材料库名, 材料名]，不填用内置映射
+    #   Q235: ["SOLIDWORKS Materials", "AISI 1020"]
+    # view_map:                  # 如中文版视图名不同或方向不对，在此覆盖
+    #   top: ["*前视", 0]
+  - id: creo10
+    adapter: creo
+    cad: creo
+    version: "10.0"
+    creoson: { host: localhost, port: 9056 }
+    # Creo TOOLKIT 服务（creo_toolkit/README.md）：配置后从零建模与出图细节走 cadmcp_tk
+    toolkit: { host: 127.0.0.1, port: 9057, timeout: 60 }
+    # 图纸模板的标题栏引用图纸参数，例如 &CADMCP_PART_NO:d（见 docs/WINDOWS_TEST.md）
+    # templates: { drawing_A3: a3_gb.drw, drawing_A4: a4_gb.drw, assembly_bom_table: "D:/templates/assembly_bom.tbl" }
+  - id: inventor2026
+    adapter: inventor
+    cad: inventor
+    version: "2026"
+    visible: true
+    # templates: { part: "D:/templates/Standard.ipt", assembly: "D:/templates/Standard.iam", drawing: "D:/templates/ISO.idw" }
+    # templates.sheet_metal 可指定公制钣金 IPT 起始件，留空使用 Inventor 的默认钣金模板。
+  # - id: nx2312
+  #   adapter: nx
+  #   cad: nx
+  #   version: "2312"
+  #   run_journal: "C:/Program Files/Siemens/NX2312/NXBIN/run_journal.exe"
+  #   timeout: 120
+  #   step_settings: "D:/cadmcp/tools/step242ug.def"  # 可选，留空使用安装默认值
+  # - id: solidedge
+  #   adapter: solidedge
+  #   cad: solidedge
+  #   version: "224"              # 改为 Solid Edge Application.Version 首段的实际构建序列
+  #   visible: true
+  #   part_template: ""           # 可选。空白、有 XY 和 XZ 原点基准面的 .par 模板
+  #   draft_template: ""          # 可选。带公制制图样式的空白 .dft 模板
+  #   assembly_template: ""       # 可选。无已有实例的空白 .asm 模板
+  # - id: catia-v5
+  #   adapter: catia
+  #   cad: catia
+  #   version: "34"               # 改为本机 CATIA.SystemConfiguration.Release 的实际值
+  #   visible: true
+  - id: mock-sw2024              # 对照：不依赖 CAD 的模拟目标
+    adapter: mock
+    cad: solidworks
+    version: "2024"

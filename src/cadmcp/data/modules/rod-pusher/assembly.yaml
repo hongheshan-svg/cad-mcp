@@ -1,0 +1,7 @@
+name: ${prefix}_Pusher
+part_no: ${prefix}-00
+title: 气缸推头组件
+components:
+  - {id: head, source: "part:${prefix}_RodHead"}
+bom_extras:  # 杆端件不建位姿（与紧固件同例），螺母占用的位置由推块的 CS_Rod 表示
+  - {source: "lib:${rod_nut_code}", qty: 1, note: 杆端防松}

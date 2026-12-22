@@ -1,0 +1,5 @@
+name: ${prefix}_Frame
+part_no: ${prefix}-00
+title: 机架底板组件
+components:
+  - {id: base, source: "part:${prefix}_BasePlate"}

@@ -1,0 +1,94 @@
+{
+ "name": "Pplate_none_138_84",
+ "part_no": "F-84",
+ "title": "测试板",
+ "material": "Q235",
+ "base": {
+  "type": "extrude",
+  "profile": {
+   "shape": "rect",
+   "width": 300,
+   "height": 120
+  },
+  "thickness": 8
+ },
+ "features": [
+  {
+   "feature": "hole",
+   "name": "H0",
+   "type": "clearance",
+   "size": "M10",
+   "positions": [
+    [
+     -120,
+     -30
+    ],
+    [
+     -120,
+     30
+    ],
+    [
+     120,
+     -30
+    ],
+    [
+     120,
+     30
+    ]
+   ]
+  },
+  {
+   "feature": "hole",
+   "name": "H1",
+   "type": "simple",
+   "size": 5,
+   "positions": [
+    [
+     98,
+     23
+    ]
+   ],
+   "tolerance": "H7"
+  },
+  {
+   "feature": "hole",
+   "name": "H2",
+   "type": "clearance",
+   "size": "M6",
+   "positions": [
+    [
+     -120,
+     -30
+    ],
+    [
+     -120,
+     30
+    ],
+    [
+     120,
+     -30
+    ],
+    [
+     120,
+     30
+    ]
+   ]
+  },
+  {
+   "feature": "hole",
+   "name": "H3",
+   "type": "countersink",
+   "size": "M6",
+   "positions": [
+    [
+     -120,
+     0
+    ],
+    [
+     120,
+     0
+    ]
+   ]
+  }
+ ]
+}

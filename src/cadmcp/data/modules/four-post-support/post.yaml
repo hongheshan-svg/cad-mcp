@@ -1,0 +1,10 @@
+name: ${prefix}_Post
+part_no: ${prefix}-03
+title: 支架立柱
+material: "45#"
+surface_treatment: 发黑
+parameters: {H: "${post_H}", D: "${post_D}", Deep: "${tap_depth}", Thread: "${thread_depth}"}
+base: {type: shaft, steps: [{length: H, diameter: D}]}
+features:
+  - {feature: hole, name: TapBottom, type: tapped, size: "${screw}", face: bottom, depth: Deep, thread_depth: Thread, positions: [[0, 0]]}
+  - {feature: hole, name: TapTop, type: tapped, size: "${screw}", face: top, depth: Deep, thread_depth: Thread, positions: [[0, 0]]}

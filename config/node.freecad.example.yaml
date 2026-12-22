@@ -1,0 +1,8 @@
+workers:
+  - id: freecad11
+    adapter: freecad
+    version: "1.1"
+    # FreeCAD 官方 Apple Silicon 应用包内的 Python 及其模块目录
+    python: /Applications/FreeCAD.app/Contents/Resources/bin/python
+    module_path: /Applications/FreeCAD.app/Contents/Resources/lib
+    gui: /Applications/FreeCAD.app/Contents/MacOS/FreeCAD

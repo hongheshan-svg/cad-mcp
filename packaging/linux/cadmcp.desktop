@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=CadMCP
+Comment=AI 驱动机械 CAD 建模与出图（MCP 服务，托盘常驻）
+Exec=/opt/cadmcp/CadMCPApp
+Icon=cadmcp
+Terminal=false
+Categories=Graphics;Engineering;

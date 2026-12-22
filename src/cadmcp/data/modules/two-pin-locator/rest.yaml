@@ -1,0 +1,12 @@
+name: ${prefix}_Rest
+part_no: ${prefix}-04
+title: 支承钉
+material: "45#"
+surface_treatment: 发黑
+base:
+  type: shaft
+  steps:
+    - {length: "${loc_shank}", diameter: "${loc_rest_d}", tolerance: p6}
+    - {length: "${loc_rest_h}", diameter: "${loc_rest_head}"}
+roughness:
+  - {target: "step:0", ra: 0.8}

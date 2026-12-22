@@ -1,0 +1,10 @@
+name: ${prefix}_RodHead
+part_no: ${prefix}-01
+title: 气缸推头
+material: "45#"
+surface_treatment: 发黑
+parameters: {S: "${rod_side}", H: "${rod_height}", M: "${rod_nut_m}"}
+base: {type: extrude, thickness: H, profile: {shape: rect, width: S, height: S}}
+features: "${rod_features}"
+references:
+  - {name: CS_Rod, origin: [0, 0, -M]}  # 杆肩平面：推块下面之下一个螺母厚

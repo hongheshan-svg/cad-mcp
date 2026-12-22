@@ -1,0 +1,8 @@
+name: ${prefix}_ClampBase
+part_no: ${prefix}-01
+title: 压板座
+material: "45#"
+surface_treatment: 发黑
+parameters: {L: "${clamp_base_l}", W: "${clamp_base_w}", T: "${clamp_base_t}"}
+base: {type: extrude, thickness: T, profile: {shape: rect, width: L, height: W}}
+features: "${clamp_base_features}"

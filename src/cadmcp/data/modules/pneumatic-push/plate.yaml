@@ -1,0 +1,12 @@
+name: ${prefix}_CylPlate
+part_no: ${prefix}-02
+title: 气缸安装板
+material: AL6061-T6
+surface_treatment: 阳极氧化黑
+parameters: {L: "${plate_L}", W: "${plate_W}", T: "${plate_T}", pitch: "${pitch}"}
+base: {type: extrude, thickness: T, profile: {shape: rect, width: L, height: W}}
+features:
+  - {feature: hole, name: Post, type: counterbore, size: M8, positions: [["-pitch/2", 0], ["pitch/2", 0]]}
+  - {feature: mount, name: Cyl, item: "${cyl_code}", face: bottom}
+references:
+  - {name: CS_PostL, origin: ["-pitch/2", 0, 0]}

@@ -1,0 +1,16 @@
+name: ${prefix}_GripAdapter
+part_no: ${prefix}-01
+title: 气爪安装板
+material: AL6061-T6
+surface_treatment: 阳极氧化黑
+parameters: {L: "${grip_plate_l}", W: "${grip_plate_w}", T: "${grip_plate_t}"}
+base: {type: extrude, thickness: T, profile: {shape: rect, width: L, height: W}}
+features:
+  - {feature: hole, name: Gripper, type: counterbore, size: "${mount_screw}", face: bottom, positions: [["-${grip_mount_x}", "-${grip_mount_y}"], ["${grip_mount_x}", "-${grip_mount_y}"], ["-${grip_mount_x}", "${grip_mount_y}"], ["${grip_mount_x}", "${grip_mount_y}"]]}
+  - {feature: hole, name: Fix, type: counterbore, size: M6, positions: [["-${grip_fix_x}", "-${grip_fix_y}"], ["${grip_fix_x}", "-${grip_fix_y}"], ["-${grip_fix_x}", "${grip_fix_y}"], ["${grip_fix_x}", "${grip_fix_y}"]]}
+datums:
+  - {name: A, target: "face:top"}
+tolerances:
+  - {type: flatness, value: 0.05, target: "face:top"}
+roughness:
+  - {target: "face:top", ra: 1.6}

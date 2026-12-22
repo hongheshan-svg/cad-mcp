@@ -1,0 +1,5 @@
+model: ${prefix}_Rest
+title_block: {Project: "${prefix}", Quantity: "${loc_support_count}", designer: AI}
+notes:
+  - 整体淬火 40~45HRC。
+  - 头部高度留 0.2 磨量，装入底板后与其余支承钉一起磨平。

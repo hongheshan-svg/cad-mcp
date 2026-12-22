@@ -1,0 +1,171 @@
+{
+ "requirements": {
+  "processes": [
+   {
+    "id": "P10",
+    "action": "放件",
+    "after": [],
+    "input_state": "工件在手中",
+    "output_state": "工件放在支架顶面",
+    "functions": [
+     "support"
+    ],
+    "anchors": [
+     "F2#工艺!B2"
+    ],
+    "quantities": {
+     "load": {
+      "value": 500,
+      "unit": "N",
+      "origin": "client",
+      "anchor": "F2#工艺!F2",
+      "basis": "工艺表 静载荷(N)=500"
+     }
+    }
+   },
+   {
+    "id": "P20",
+    "action": "目检",
+    "after": [
+     "P10"
+    ],
+    "input_state": "工件放在支架顶面",
+    "output_state": "目检完成",
+    "functions": [
+     "support"
+    ],
+    "anchors": [
+     "F2#工艺!B3"
+    ],
+    "quantities": {}
+   }
+  ],
+  "takt": {
+   "value": 30,
+   "unit": "s",
+   "origin": "client",
+   "anchor": "F2#工艺!E2",
+   "basis": "工艺表 节拍(s)=30"
+  },
+  "datums": [
+   {
+    "id": "D1",
+    "description": "产品底面",
+    "anchor": "F2#工艺!I2"
+   }
+  ],
+  "acceptance": [
+   {
+    "id": "A1",
+    "criterion": "放件后产品不晃动",
+    "processes": [
+     "P10"
+    ],
+    "anchor": "F2#工艺!J2"
+   }
+  ]
+ },
+ "stations": {
+  "stations": [
+   {
+    "id": "S1",
+    "processes": [
+     {
+      "id": "P10",
+      "time": {
+       "value": 10,
+       "unit": "s",
+       "origin": "client",
+       "anchor": "F2#工艺!D2",
+       "basis": "工艺表 时间(s)=10"
+      }
+     },
+     {
+      "id": "P20",
+      "time": {
+       "value": 10,
+       "unit": "s",
+       "origin": "client",
+       "anchor": "F2#工艺!D3",
+       "basis": "工艺表 时间(s)=10"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "concept": {
+  "instances": [
+   {
+    "id": "Frame",
+    "template": "module/four-post-support",
+    "reason": "静载、下方需贯通通道，四柱支架即可",
+    "serves": [
+     {
+      "process": "P10",
+      "function": "support"
+     },
+     {
+      "process": "P20",
+      "function": "support"
+     }
+    ],
+    "inputs": {
+     "passage_width_mm": {
+      "value": 80,
+      "origin": "client",
+      "anchor": "F2#工艺!G2",
+      "basis": "工艺表 通道净宽(mm)=80"
+     },
+     "passage_height_mm": {
+      "value": 60,
+      "origin": "client",
+      "anchor": "F2#工艺!H2",
+      "basis": "工艺表 通道净高(mm)=60"
+     },
+     "load_N": {
+      "value": 500,
+      "origin": "client",
+      "anchor": "F2#工艺!F2",
+      "basis": "工艺表 静载荷(N)=500"
+     },
+     "plate_length_mm": {
+      "value": 180,
+      "origin": "assumed",
+      "basis": "虚构验收取值"
+     },
+     "plate_width_mm": {
+      "value": 120,
+      "origin": "assumed",
+      "basis": "虚构验收取值"
+     },
+     "safety_factor": {
+      "value": 2,
+      "origin": "assumed",
+      "basis": "虚构验收取值"
+     },
+     "max_deflection_mm": {
+      "value": 0.1,
+      "origin": "assumed",
+      "basis": "虚构验收取值"
+     },
+     "screw": {
+      "value": "M8",
+      "origin": "assumed",
+      "basis": "虚构验收取值"
+     },
+     "load_is_static": {
+      "value": true,
+      "origin": "assumed",
+      "basis": "人工轻放，按静载"
+     },
+     "lateral_load_N": {
+      "value": 0,
+      "origin": "assumed",
+      "basis": "人工轻放，无水平载荷"
+     }
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,4481 @@
+{
+ "$defs": {
+  "BoreSpline": {
+   "additionalProperties": false,
+   "description": "孔内矩形花键（GB/T 1144-2001，小径定心）：孔径 = 小径 d；一般用公差带 d H7、D H10、B H9（拉削后热处理 H11）。",
+   "properties": {
+    "heat_treated": {
+     "default": false,
+     "description": "拉削后热处理：键槽宽 B 取 H11（否则 H9）",
+     "title": "Heat Treated",
+     "type": "boolean"
+    },
+    "series": {
+     "anyOf": [
+      {
+       "enum": [
+        "light",
+        "medium"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "轻/中系列，缺省轻系列（小径 11–21 只有中系列）",
+     "title": "Series"
+    },
+    "size": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "N×d×D×B，如 6×23×26×6；缺省按孔径（小径）查表",
+     "title": "Size"
+    }
+   },
+   "title": "BoreSpline",
+   "type": "object"
+  },
+  "Boss": {
+   "additionalProperties": false,
+   "description": "Material addition by a profile sketched on a face.",
+   "properties": {
+    "at": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "非外表面时：面所在平面在法向轴上的坐标",
+     "title": "At"
+    },
+    "face": {
+     "default": "top",
+     "enum": [
+      "top",
+      "bottom",
+      "front",
+      "back",
+      "left",
+      "right"
+     ],
+     "title": "Face",
+     "type": "string"
+    },
+    "feature": {
+     "const": "boss",
+     "default": "boss",
+     "title": "Feature",
+     "type": "string"
+    },
+    "height": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "title": "Height"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "profile": {
+     "discriminator": {
+      "mapping": {
+       "circle": "#/$defs/Circle",
+       "polygon": "#/$defs/Polygon",
+       "rect": "#/$defs/Rect",
+       "slot": "#/$defs/Slot"
+      },
+      "propertyName": "shape"
+     },
+     "oneOf": [
+      {
+       "$ref": "#/$defs/Rect"
+      },
+      {
+       "$ref": "#/$defs/Circle"
+      },
+      {
+       "$ref": "#/$defs/Slot"
+      },
+      {
+       "$ref": "#/$defs/Polygon"
+      }
+     ],
+     "title": "Profile"
+    }
+   },
+   "required": [
+    "name",
+    "profile",
+    "height"
+   ],
+   "title": "Boss",
+   "type": "object"
+  },
+  "CastingSpec": {
+   "additionalProperties": false,
+   "description": "铸件：spec 描述加工后的零件；平台据此生成毛坯（加工面加余量、小孔不铸出、铸孔留加工量）。",
+   "properties": {
+    "allowance": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "单边加工余量 mm；默认 砂型 3 / 精铸 1 / 压铸 0.5",
+     "title": "Allowance"
+    },
+    "blank_of": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "（平台内部）本件是该零件的毛坯",
+     "title": "Blank Of"
+    },
+    "draft_deg": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "拔模斜度；默认 砂型 1.5° / 精铸 0.5° / 压铸 1°",
+     "title": "Draft Deg"
+    },
+    "fillet": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "default": 3.0,
+     "description": "未注铸造圆角 R",
+     "title": "Fillet"
+    },
+    "machined_faces": {
+     "default": [],
+     "description": "机加工面（加余量）",
+     "items": {
+      "enum": [
+       "top",
+       "bottom",
+       "front",
+       "back",
+       "left",
+       "right"
+      ],
+      "type": "string"
+     },
+     "title": "Machined Faces",
+     "type": "array"
+    },
+    "min_cast_hole": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "小于此直径的孔不铸出、铸后钻；默认 砂型 25 / 精铸 8 / 压铸 4",
+     "title": "Min Cast Hole"
+    },
+    "process": {
+     "default": "sand",
+     "description": "砂型 / 熔模精铸 / 压铸",
+     "enum": [
+      "sand",
+      "investment",
+      "die"
+     ],
+     "title": "Process",
+     "type": "string"
+    }
+   },
+   "title": "CastingSpec",
+   "type": "object"
+  },
+  "CenterHoles": {
+   "additionalProperties": false,
+   "properties": {
+    "d": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "A/B 型：中心孔公称直径 1/1.6/2/2.5/3.15/4/6.3/10；缺省按轴端直径推荐",
+     "title": "D"
+    },
+    "ends": {
+     "default": "both",
+     "enum": [
+      "both",
+      "start",
+      "end"
+     ],
+     "title": "Ends",
+     "type": "string"
+    },
+    "keep": {
+     "default": "optional",
+     "description": "完工零件上：required 要求保留、optional 可以保留、forbidden 不允许保留",
+     "enum": [
+      "required",
+      "optional",
+      "forbidden"
+     ],
+     "title": "Keep",
+     "type": "string"
+    },
+    "thread": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "C 型：螺纹规格 M3/M4/M5/M6/M8/M10/M12/M16/M20/M24（必填）",
+     "title": "Thread"
+    },
+    "thread_length": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "C 型：螺纹长度 L（必填，标记 CM10L30/16.3 中的 30）",
+     "title": "Thread Length"
+    },
+    "type": {
+     "default": "B",
+     "description": "A 不带护锥；B 带 120° 护锥（完工后保留时常用）；C 带螺纹（端部可装压板/吊装，需 thread 与 thread_length）",
+     "enum": [
+      "A",
+      "B",
+      "C"
+     ],
+     "title": "Type",
+     "type": "string"
+    }
+   },
+   "title": "CenterHoles",
+   "type": "object"
+  },
+  "Circle": {
+   "additionalProperties": false,
+   "properties": {
+    "center": {
+     "default": [
+      0.0,
+      0.0
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "prefixItems": [
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      }
+     ],
+     "title": "Center",
+     "type": "array"
+    },
+    "diameter": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "title": "Diameter"
+    },
+    "shape": {
+     "const": "circle",
+     "default": "circle",
+     "title": "Shape",
+     "type": "string"
+    }
+   },
+   "required": [
+    "diameter"
+   ],
+   "title": "Circle",
+   "type": "object"
+  },
+  "CircularPattern": {
+   "additionalProperties": false,
+   "properties": {
+    "center": {
+     "default": [
+      0.0,
+      0.0
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "prefixItems": [
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      }
+     ],
+     "title": "Center",
+     "type": "array"
+    },
+    "count": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "title": "Count"
+    },
+    "kind": {
+     "const": "circular",
+     "default": "circular",
+     "title": "Kind",
+     "type": "string"
+    },
+    "radius": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "title": "Radius"
+    },
+    "start_angle": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "default": 0.0,
+     "title": "Start Angle"
+    }
+   },
+   "required": [
+    "radius",
+    "count"
+   ],
+   "title": "CircularPattern",
+   "type": "object"
+  },
+  "Counterbore": {
+   "additionalProperties": false,
+   "properties": {
+    "depth": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "title": "Depth"
+    },
+    "depth_tolerance": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/SizeDeviation"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "沉孔轴向深度的上下偏差，mm"
+    },
+    "diameter": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "title": "Diameter"
+    },
+    "intermediate": {
+     "description": "锥底盲孔从外向内的附加台阶，直径递减，累计深度递增",
+     "items": {
+      "$ref": "#/$defs/RecessLevel"
+     },
+     "maxItems": 16,
+     "title": "Intermediate",
+     "type": "array"
+    }
+   },
+   "required": [
+    "diameter",
+    "depth"
+   ],
+   "title": "Counterbore",
+   "type": "object"
+  },
+  "CrossHole": {
+   "additionalProperties": false,
+   "description": "轴上径向横孔：孔轴线沿主视图投射方向（主视图上是圆）。diameter（光孔）与 size（螺孔，如 M6）二选一；\ndepth 省略 = 通孔（穿过轴线两侧）；盲孔从主视图朝向观察者的一侧钻入。",
+   "properties": {
+    "at_assembly": {
+     "default": false,
+     "description": "装配时与相配件一起配钻（配铰）：标注加\"配作\"，技术要求注明，零件图上不注定位尺寸",
+     "title": "At Assembly",
+     "type": "boolean"
+    },
+    "depth": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "孔深（螺孔为螺纹深）；省略 = 通孔",
+     "title": "Depth"
+    },
+    "diameter": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "光孔直径（销孔常配 tolerance H7）",
+     "title": "Diameter"
+    },
+    "direction": {
+     "default": "view",
+     "description": "孔轴线方向：view = 沿主视图投射方向（主视图画圆）；vertical = 主视图上竖直（与 view 成 90°，主视图局部剖表达，盲孔从主视图上方钻入）",
+     "enum": [
+      "view",
+      "vertical"
+     ],
+     "title": "Direction",
+     "type": "string"
+    },
+    "drill_depth": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "螺孔底孔深；缺省 = 螺纹深 + 0.5d（取整）",
+     "title": "Drill Depth"
+    },
+    "position": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "孔心距该轴段起点的距离；缺省为轴段中点",
+     "title": "Position"
+    },
+    "size": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "螺孔：M6 或 M6x0.75",
+     "title": "Size"
+    },
+    "step": {
+     "title": "Step",
+     "type": "integer"
+    },
+    "tolerance": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "光孔公差带（如 H7）；螺孔缺省 6H",
+     "title": "Tolerance"
+    }
+   },
+   "required": [
+    "step"
+   ],
+   "title": "CrossHole",
+   "type": "object"
+  },
+  "CylinderSeat": {
+   "additionalProperties": false,
+   "description": "Fixed, seated cylinder with two shoulder flats parallel to the slot walls.",
+   "properties": {
+    "across_flats_max_mm": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Across Flats Max Mm"
+    },
+    "across_flats_mm": {
+     "exclusiveMinimum": 0,
+     "title": "Across Flats Mm",
+     "type": "number"
+    },
+    "basis": {
+     "minLength": 1,
+     "pattern": "\\S",
+     "title": "Basis",
+     "type": "string"
+    },
+    "bore": {
+     "minLength": 1,
+     "title": "Bore",
+     "type": "string"
+    },
+    "bore_min_mm": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Bore Min Mm"
+    },
+    "channel": {
+     "minLength": 1,
+     "title": "Channel",
+     "type": "string"
+    },
+    "channel_width_min_mm": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Channel Width Min Mm"
+    },
+    "end_distance_min_mm": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "End Distance Min Mm"
+    },
+    "flat_length_mm": {
+     "exclusiveMinimum": 0,
+     "title": "Flat Length Mm",
+     "type": "number"
+    },
+    "nut_span_mm": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Nut Span Mm"
+    },
+    "offset_bound_mm": {
+     "default": 0.0,
+     "minimum": 0,
+     "title": "Offset Bound Mm",
+     "type": "number"
+    },
+    "pilot_diameter_mm": {
+     "exclusiveMinimum": 0,
+     "title": "Pilot Diameter Mm",
+     "type": "number"
+    },
+    "pilot_length_mm": {
+     "exclusiveMinimum": 0,
+     "title": "Pilot Length Mm",
+     "type": "number"
+    },
+    "pilot_max_mm": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Pilot Max Mm"
+    },
+    "required_gap_mm": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Required Gap Mm"
+    },
+    "root_radius_max_mm": {
+     "anyOf": [
+      {
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Root Radius Max Mm"
+    },
+    "rotation_bound_deg": {
+     "default": 0.0,
+     "maximum": 90,
+     "minimum": 0,
+     "title": "Rotation Bound Deg",
+     "type": "number"
+    },
+    "shoulder_diameter_max_mm": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Shoulder Diameter Max Mm"
+    },
+    "shoulder_diameter_mm": {
+     "exclusiveMinimum": 0,
+     "title": "Shoulder Diameter Mm",
+     "type": "number"
+    }
+   },
+   "required": [
+    "basis",
+    "channel",
+    "bore",
+    "shoulder_diameter_mm",
+    "across_flats_mm",
+    "pilot_diameter_mm",
+    "flat_length_mm",
+    "pilot_length_mm"
+   ],
+   "title": "CylinderSeat",
+   "type": "object"
+  },
+  "Datum": {
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "description": "基准字母（不用 I、O）",
+     "pattern": "^[A-HJ-NP-Z]$",
+     "title": "Name",
+     "type": "string"
+    },
+    "target": {
+     "description": "被标注对象：face:<top|bottom|front|back|left|right>（外表面）、hole:<孔特征名>（孔轴线/孔壁）、pocket:<型腔名>（顶面盲型腔底面；仅粗糙度）、step:<段号>（轴段圆柱面/轴线）、bore:<内孔序号，从 0 起>（套类内孔孔壁/轴线）、shoulder:<i>（第 i 与 i+1 段之间的轴肩端面；仅几何公差，如轴承定位轴肩的端面圆跳动）、keyway:<键槽名>（键槽中心平面；仅几何公差，如对称度，画在断面图槽宽尺寸线上）",
+     "title": "Target",
+     "type": "string"
+    }
+   },
+   "required": [
+    "name",
+    "target"
+   ],
+   "title": "Datum",
+   "type": "object"
+  },
+  "EdgeFinish": {
+   "additionalProperties": false,
+   "properties": {
+    "arc_points": {
+     "description": "拉伸件按点倒角时另选圆弧边，每条弧取一个内部点（模型坐标，mm）。",
+     "items": {
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+       {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       },
+       {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       },
+       {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       }
+      ],
+      "type": "array"
+     },
+     "title": "Arc Points",
+     "type": "array"
+    },
+    "edges": {
+     "enum": [
+      "outer_vertical",
+      "top_outer",
+      "bottom_outer",
+      "sheet_metal_free_corners",
+      "points"
+     ],
+     "title": "Edges",
+     "type": "string"
+    },
+    "feature": {
+     "enum": [
+      "fillet",
+      "chamfer"
+     ],
+     "title": "Feature",
+     "type": "string"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "points": {
+     "description": "按模型坐标给出加工前的直边中点（mm），用于 edges='points'。",
+     "items": {
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+       {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       },
+       {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       },
+       {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       }
+      ],
+      "type": "array"
+     },
+     "title": "Points",
+     "type": "array"
+    },
+    "size": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "title": "Size"
+    }
+   },
+   "required": [
+    "feature",
+    "name",
+    "edges",
+    "size"
+   ],
+   "title": "EdgeFinish",
+   "type": "object"
+  },
+  "EndHole": {
+   "additionalProperties": false,
+   "properties": {
+    "depth": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "description": "螺纹深度",
+     "title": "Depth"
+    },
+    "drill_depth": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "底孔深度；缺省 = 螺纹深度 + 0.5d（取整）",
+     "title": "Drill Depth"
+    },
+    "side": {
+     "default": "start",
+     "enum": [
+      "start",
+      "end"
+     ],
+     "title": "Side",
+     "type": "string"
+    },
+    "size": {
+     "description": "M8 或 M8x1",
+     "title": "Size",
+     "type": "string"
+    },
+    "tolerance": {
+     "default": "6H",
+     "title": "Tolerance",
+     "type": "string"
+    }
+   },
+   "required": [
+    "size",
+    "depth"
+   ],
+   "title": "EndHole",
+   "type": "object"
+  },
+  "ExtrudeBase": {
+   "additionalProperties": false,
+   "description": "Plates, blocks, brackets: a 2D profile extruded along +Z.",
+   "properties": {
+    "profile": {
+     "discriminator": {
+      "mapping": {
+       "circle": "#/$defs/Circle",
+       "polygon": "#/$defs/Polygon",
+       "rect": "#/$defs/Rect",
+       "slot": "#/$defs/Slot"
+      },
+      "propertyName": "shape"
+     },
+     "oneOf": [
+      {
+       "$ref": "#/$defs/Rect"
+      },
+      {
+       "$ref": "#/$defs/Circle"
+      },
+      {
+       "$ref": "#/$defs/Slot"
+      },
+      {
+       "$ref": "#/$defs/Polygon"
+      }
+     ],
+     "title": "Profile"
+    },
+    "thickness": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "title": "Thickness"
+    },
+    "type": {
+     "const": "extrude",
+     "default": "extrude",
+     "title": "Type",
+     "type": "string"
+    }
+   },
+   "required": [
+    "profile",
+    "thickness"
+   ],
+   "title": "ExtrudeBase",
+   "type": "object"
+  },
+  "Flange": {
+   "additionalProperties": false,
+   "properties": {
+    "angle": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "default": 90.0,
+     "title": "Angle"
+    },
+    "direction": {
+     "default": "up",
+     "enum": [
+      "up",
+      "down"
+     ],
+     "title": "Direction",
+     "type": "string"
+    },
+    "edge": {
+     "enum": [
+      "front",
+      "back",
+      "left",
+      "right"
+     ],
+     "title": "Edge",
+     "type": "string"
+    },
+    "length": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "description": "outer flange height, mm",
+     "title": "Length"
+    }
+   },
+   "required": [
+    "edge",
+    "length"
+   ],
+   "title": "Flange",
+   "type": "object"
+  },
+  "FlangeHoles": {
+   "additionalProperties": false,
+   "description": "法兰/端盖上的轴向均布通孔：贯穿某一轴段（该段两侧须是更小的轴段或端面），孔心在分布圆上均布。\n图上按 GB/T 4458.1 规定画法旋转到剖切平面画出，左视图注 n×Φd EQS 与分布圆直径。",
+   "properties": {
+    "count": {
+     "maximum": 36,
+     "minimum": 2,
+     "title": "Count",
+     "type": "integer"
+    },
+    "diameter": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "description": "孔径（通孔）",
+     "title": "Diameter"
+    },
+    "offset_deg": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "default": 0,
+     "description": "第一个孔相对主视图正上方的转角（度）",
+     "title": "Offset Deg"
+    },
+    "pcd": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "description": "分布圆直径",
+     "title": "Pcd"
+    },
+    "step": {
+     "title": "Step",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "step",
+    "count",
+    "pcd",
+    "diameter"
+   ],
+   "title": "FlangeHoles",
+   "type": "object"
+  },
+  "GearSpec": {
+   "additionalProperties": false,
+   "description": "渐开线直齿圆柱外齿轮（GB/T 1356 标准齿廓）。底座写 extrude + circle：直径 = 齿顶圆 da = m(z + 2 + 2x)，\n厚度 = 齿宽 b；孔、键槽（贯通型腔）、减重孔照常写在 features 里。平台按渐开线生成真实齿形建模，\n出图按 GB/T 4459.2 规定画法并在右上角附参数表。",
+   "properties": {
+    "accuracy": {
+     "default": "8 GB/T 10095.1",
+     "description": "精度等级",
+     "title": "Accuracy",
+     "type": "string"
+    },
+    "blank_tolerances": {
+     "default": true,
+     "description": "自动标齿坯公差：轴孔为基准 A，齿顶圆径向圆跳动、基准端面圆跳动（按分度圆直径与精度等级查表）",
+     "title": "Blank Tolerances",
+     "type": "boolean"
+    },
+    "bore_spline": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/BoreSpline"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "轴孔为矩形内花键（GB/T 1144）：中心孔直径 = 小径 d，孔不写 tolerance 或写 H7，不再开轮毂键槽"
+    },
+    "flank_ra": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "default": 1.6,
+     "description": "齿面粗糙度 Ra",
+     "title": "Flank Ra"
+    },
+    "mate": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "配对齿轮图号（参数表可选行）",
+     "title": "Mate"
+    },
+    "module": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "description": "模数 m（GB/T 1357 系列）",
+     "title": "Module"
+    },
+    "pressure_angle": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "default": 20.0,
+     "title": "Pressure Angle"
+    },
+    "shift": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "default": 0.0,
+     "description": "变位系数 x",
+     "title": "Shift"
+    },
+    "teeth": {
+     "description": "齿数 z",
+     "minimum": 6,
+     "title": "Teeth",
+     "type": "integer"
+    },
+    "tip_tolerance": {
+     "default": "h11",
+     "description": "齿顶圆直径公差带",
+     "title": "Tip Tolerance",
+     "type": "string"
+    }
+   },
+   "required": [
+    "module",
+    "teeth"
+   ],
+   "title": "GearSpec",
+   "type": "object"
+  },
+  "GeoTol": {
+   "additionalProperties": false,
+   "properties": {
+    "datums": {
+     "default": [],
+     "description": "基准字母，按主次顺序",
+     "items": {
+      "type": "string"
+     },
+     "title": "Datums",
+     "type": "array"
+    },
+    "target": {
+     "description": "被标注对象：face:<top|bottom|front|back|left|right>（外表面）、hole:<孔特征名>（孔轴线/孔壁）、pocket:<型腔名>（顶面盲型腔底面；仅粗糙度）、step:<段号>（轴段圆柱面/轴线）、bore:<内孔序号，从 0 起>（套类内孔孔壁/轴线）、shoulder:<i>（第 i 与 i+1 段之间的轴肩端面；仅几何公差，如轴承定位轴肩的端面圆跳动）、keyway:<键槽名>（键槽中心平面；仅几何公差，如对称度，画在断面图槽宽尺寸线上）",
+     "title": "Target",
+     "type": "string"
+    },
+    "type": {
+     "enum": [
+      "flatness",
+      "straightness",
+      "roundness",
+      "cylindricity",
+      "parallelism",
+      "perpendicularity",
+      "angularity",
+      "position",
+      "coaxiality",
+      "symmetry",
+      "circular_runout",
+      "total_runout"
+     ],
+     "title": "Type",
+     "type": "string"
+    },
+    "value": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "description": "公差值 mm",
+     "title": "Value"
+    }
+   },
+   "required": [
+    "type",
+    "value",
+    "target"
+   ],
+   "title": "GeoTol",
+   "type": "object"
+  },
+  "GridPattern": {
+   "additionalProperties": false,
+   "properties": {
+    "dx": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "default": 0.0,
+     "title": "Dx"
+    },
+    "dy": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "default": 0.0,
+     "title": "Dy"
+    },
+    "kind": {
+     "const": "grid",
+     "default": "grid",
+     "title": "Kind",
+     "type": "string"
+    },
+    "nx": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "default": 1.0,
+     "title": "Nx"
+    },
+    "ny": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "default": 1.0,
+     "title": "Ny"
+    },
+    "origin": {
+     "maxItems": 2,
+     "minItems": 2,
+     "prefixItems": [
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      }
+     ],
+     "title": "Origin",
+     "type": "array"
+    }
+   },
+   "required": [
+    "origin"
+   ],
+   "title": "GridPattern",
+   "type": "object"
+  },
+  "Groove": {
+   "additionalProperties": false,
+   "description": "轴上环槽：circlip=轴用弹性挡圈槽（GB/T 894 查表），undercut=退刀槽（宽×深），\ngrinding=砂轮越程槽（GB/T 6403.5 磨外圆，按轴径查 b×h；缺省放在靠轴肩的一端，配局部放大图）。",
+   "properties": {
+    "depth": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "undercut 默认 0.5；grinding 默认查表；circlip 见 width",
+     "title": "Depth"
+    },
+    "feature": {
+     "const": "groove",
+     "title": "Feature",
+     "type": "string"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "position": {
+     "anyOf": [
+      {
+       "enum": [
+        "start",
+        "end"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "槽在轴段中的位置：start/end 或距轴段起点的距离；缺省 end（grinding 缺省靠轴肩一端）",
+     "title": "Position"
+    },
+    "step": {
+     "title": "Step",
+     "type": "integer"
+    },
+    "type": {
+     "enum": [
+      "circlip",
+      "undercut",
+      "grinding"
+     ],
+     "title": "Type",
+     "type": "string"
+    },
+    "width": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "undercut 默认 2；grinding 默认查表；circlip 与 depth 同时给出时不查 GB/T 894（非标/按挡圈样本）",
+     "title": "Width"
+    }
+   },
+   "required": [
+    "feature",
+    "name",
+    "type",
+    "step"
+   ],
+   "title": "Groove",
+   "type": "object"
+  },
+  "HeatTreatment": {
+   "additionalProperties": false,
+   "description": "整体热处理 + 局部表面淬火。整体硬度缺省按材料取经验值（45# 调质 220~250HBW）。",
+   "properties": {
+    "hardness": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Hardness"
+    },
+    "local": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/LocalHardening"
+     },
+     "title": "Local",
+     "type": "array"
+    },
+    "process": {
+     "default": "quench_temper",
+     "description": "调质 / 正火 / 不做整体热处理",
+     "enum": [
+      "quench_temper",
+      "normalize",
+      "none"
+     ],
+     "title": "Process",
+     "type": "string"
+    }
+   },
+   "title": "HeatTreatment",
+   "type": "object"
+  },
+  "Hole": {
+   "additionalProperties": false,
+   "description": "Hole group. Positions are 2D in the face's own frame:\ntop/bottom → (x, y); front/back → (x, z); left/right → (y, z).",
+   "properties": {
+    "at": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "非外表面时：该面所在平面在其法向轴上的坐标（如台阶面 z=10、L 形内侧面 y=8）",
+     "title": "At"
+    },
+    "chamfer": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "孔口倒角 C 值（90° 锥口），螺纹孔按大径、其它按孔径加 2C；仅 simple/clearance/tapped",
+     "title": "Chamfer"
+    },
+    "counterbore": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Counterbore"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "明确指定柱形沉孔的大径和深度，单位 mm。省略时使用公制规格表。"
+    },
+    "depth": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "const": "through",
+       "type": "string"
+      }
+     ],
+     "default": "through",
+     "title": "Depth"
+    },
+    "diameter_tolerance": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/SizeDeviation"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "简单圆孔的孔径上、下偏差，单位 mm，如 {upper: 0.02, lower: 0}。与配合代号 tolerance 互斥。"
+    },
+    "drill_point_angle": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "盲圆孔钻尖或盲长圆槽 V 底的全角（度）。depth 为直壁深度，尖端另算。",
+     "title": "Drill Point Angle"
+    },
+    "drill_point_breakthrough": {
+     "default": false,
+     "description": "明确允许顶面或底面圆孔的钻尖穿出对面。圆柱段必须留在板内，需给出钻尖全角。",
+     "title": "Drill Point Breakthrough",
+     "type": "boolean"
+    },
+    "face": {
+     "default": "top",
+     "enum": [
+      "top",
+      "bottom",
+      "front",
+      "back",
+      "left",
+      "right"
+     ],
+     "title": "Face",
+     "type": "string"
+    },
+    "feature": {
+     "const": "hole",
+     "default": "hole",
+     "title": "Feature",
+     "type": "string"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "pattern": {
+     "anyOf": [
+      {
+       "discriminator": {
+        "mapping": {
+         "circular": "#/$defs/CircularPattern",
+         "grid": "#/$defs/GridPattern"
+        },
+        "propertyName": "kind"
+       },
+       "oneOf": [
+        {
+         "$ref": "#/$defs/GridPattern"
+        },
+        {
+         "$ref": "#/$defs/CircularPattern"
+        }
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Pattern"
+    },
+    "pilot_depth_tolerance": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/SizeDeviation"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "盲螺纹底孔或仅钻尖穿出的简单圆孔的直壁深度上下偏差，钻尖另算，mm"
+    },
+    "position_overrides": {
+     "additionalProperties": {
+      "maxItems": 2,
+      "minItems": 2,
+      "prefixItems": [
+       {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      ],
+      "type": "array"
+     },
+     "description": "按展开后的 1 起始孔序号覆盖单个坐标；null 继承原位置或阵列表达式",
+     "title": "Position Overrides",
+     "type": "object"
+    },
+    "positions": {
+     "default": [],
+     "items": {
+      "maxItems": 2,
+      "minItems": 2,
+      "prefixItems": [
+       {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       },
+       {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       }
+      ],
+      "type": "array"
+     },
+     "title": "Positions",
+     "type": "array"
+    },
+    "size": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "number"
+      }
+     ],
+     "description": "\"M6\" for metric types. A numeric diameter in mm is allowed for simple holes, slots and the pilot of a counterbore with explicit diameter and depth.",
+     "title": "Size"
+    },
+    "slot_angle": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "default": 0.0,
+     "description": "腰型孔方向，相对面内第一轴，度",
+     "title": "Slot Angle"
+    },
+    "slot_length": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "腰型孔两端圆心距，mm。槽总长等于圆心距加槽宽，实际行程须另算。",
+     "title": "Slot Length"
+    },
+    "thread_depth": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Thread Depth"
+    },
+    "thread_depth_tolerance": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/SizeDeviation"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "盲螺纹孔攻牙深度上下偏差，mm"
+    },
+    "tolerance": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "fit, e.g. \"H7\" for dowel holes",
+     "title": "Tolerance"
+    },
+    "type": {
+     "description": "slot = 腰型孔（调节孔）：size 为螺钉规格(取过孔宽)或宽度 mm，slot_length 为中心距",
+     "enum": [
+      "simple",
+      "clearance",
+      "tapped",
+      "counterbore",
+      "countersink",
+      "slot"
+     ],
+     "title": "Type",
+     "type": "string"
+    }
+   },
+   "required": [
+    "name",
+    "type",
+    "size"
+   ],
+   "title": "Hole",
+   "type": "object"
+  },
+  "Keyway": {
+   "additionalProperties": false,
+   "description": "轴上普通平键键槽（A 型，圆头），位于 +X 方向（angle 绕轴旋转）。宽、深默认按 GB/T 1095 查表。",
+   "properties": {
+    "angle": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "default": 0.0,
+     "title": "Angle"
+    },
+    "depth": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "轴槽深 t1",
+     "title": "Depth"
+    },
+    "feature": {
+     "const": "keyway",
+     "title": "Feature",
+     "type": "string"
+    },
+    "length": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "description": "键槽长度，取 GB/T 1096 长度系列",
+     "title": "Length"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "offset": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "键槽起点距该轴段起点的距离；默认居中",
+     "title": "Offset"
+    },
+    "step": {
+     "description": "所在轴段序号（从 0 起）",
+     "title": "Step",
+     "type": "integer"
+    },
+    "width": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Width"
+    }
+   },
+   "required": [
+    "feature",
+    "name",
+    "step",
+    "length"
+   ],
+   "title": "Keyway",
+   "type": "object"
+  },
+  "LocalHardening": {
+   "additionalProperties": false,
+   "description": "局部表面淬火：整段轴颈（step:i），图上沿表面画粗点画线（GB/T 4457.4），技术要求写硬度与淬硬层深。",
+   "properties": {
+    "depth": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "淬硬层深，如 1~1.5（mm）；缺省按材料",
+     "title": "Depth"
+    },
+    "hardness": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "如 50~55HRC；缺省按材料取经验值",
+     "title": "Hardness"
+    },
+    "method": {
+     "default": "induction",
+     "description": "induction=高频感应淬火，flame=火焰淬火",
+     "enum": [
+      "induction",
+      "flame"
+     ],
+     "title": "Method",
+     "type": "string"
+    },
+    "target": {
+     "description": "step:<段号>",
+     "title": "Target",
+     "type": "string"
+    }
+   },
+   "required": [
+    "target"
+   ],
+   "title": "LocalHardening",
+   "type": "object"
+  },
+  "Mount": {
+   "additionalProperties": false,
+   "description": "外购件安装接口：按标准件库登记的接口自动开螺钉孔 + 止口/让位孔，并生成装配用坐标系 CS_<name>\n（z 沿面外法向；把外购件的接口坐标系对齐到它即可装配）。",
+   "properties": {
+    "center": {
+     "default": [
+      0.0,
+      0.0
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "prefixItems": [
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      }
+     ],
+     "title": "Center",
+     "type": "array"
+    },
+    "depth": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "const": "through",
+       "type": "string"
+      }
+     ],
+     "default": "through",
+     "title": "Depth"
+    },
+    "face": {
+     "default": "top",
+     "enum": [
+      "top",
+      "bottom"
+     ],
+     "title": "Face",
+     "type": "string"
+    },
+    "feature": {
+     "const": "mount",
+     "title": "Feature",
+     "type": "string"
+    },
+    "item": {
+     "description": "库编码（可带参数，如 'LGR-15?L=400'），见 cad_search_library",
+     "title": "Item",
+     "type": "string"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "pilot": {
+     "default": true,
+     "description": "是否开止口/让位孔（库中登记了 pilot 时）",
+     "title": "Pilot",
+     "type": "boolean"
+    },
+    "rotate": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "default": 0.0,
+     "description": "绕面法向旋转角，度",
+     "title": "Rotate"
+    },
+    "screw_hole": {
+     "default": "clearance",
+     "description": "螺钉从本零件穿过 clearance/counterbore；外购件螺钉拧入本零件 tapped",
+     "enum": [
+      "clearance",
+      "counterbore",
+      "tapped"
+     ],
+     "title": "Screw Hole",
+     "type": "string"
+    },
+    "thread_depth": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Thread Depth"
+    }
+   },
+   "required": [
+    "feature",
+    "name",
+    "item"
+   ],
+   "title": "Mount",
+   "type": "object"
+  },
+  "OpenFlatEnd": {
+   "additionalProperties": false,
+   "description": "Flats through the end, with a 45° bore transition and entry chamfer.",
+   "properties": {
+    "mouth_chamfer": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "title": "Mouth Chamfer"
+    }
+   },
+   "required": [
+    "mouth_chamfer"
+   ],
+   "title": "OpenFlatEnd",
+   "type": "object"
+  },
+  "OpenTray": {
+   "additionalProperties": false,
+   "description": "Three-sided tray with the end on low X and matching side flanges on low and high Y.",
+   "properties": {
+    "edge_break": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "default": 0,
+     "description": "Perimeter fillet applied after cutting and forming, mm",
+     "title": "Edge Break"
+    },
+    "end_angle": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "description": "End flange bend angle from the base plane, degrees",
+     "title": "End Angle"
+    },
+    "end_holes": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/TrayEndHoles"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "end_length": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "description": "End flange length from the inner virtual sharp, mm",
+     "title": "End Length"
+    },
+    "far_corner_radius": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "default": 0,
+     "description": "Corner radius at the open ends of the two side lips, mm",
+     "title": "Far Corner Radius"
+    },
+    "near_corner_radius": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "default": 0,
+     "description": "End lip and adjacent side lip corner radius, mm",
+     "title": "Near Corner Radius"
+    },
+    "side_angle": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "description": "Side flange bend angle from the base plane, degrees",
+     "title": "Side Angle"
+    },
+    "side_length": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "description": "Side flange length from the outer virtual sharp, mm",
+     "title": "Side Length"
+    }
+   },
+   "required": [
+    "end_length",
+    "end_angle",
+    "side_length",
+    "side_angle"
+   ],
+   "title": "OpenTray",
+   "type": "object"
+  },
+  "OpposedFlats": {
+   "additionalProperties": false,
+   "description": "Mill symmetric flats at y = ±across/2 between offset and offset+length.",
+   "properties": {
+    "across": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "title": "Across"
+    },
+    "length": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "title": "Length"
+    },
+    "offset": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "title": "Offset"
+    },
+    "open_end": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/OpenFlatEnd"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "side": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "菱形（削边）定位销两侧尖点间宽度 B：给出时 across 为两段圆柱刃带的弦宽 b，刃带端点斜削到 (±B/2, 0)；省略 = 两个平行削平面。只用于阶梯轴末段",
+     "title": "Side"
+    }
+   },
+   "required": [
+    "across",
+    "offset",
+    "length"
+   ],
+   "title": "OpposedFlats",
+   "type": "object"
+  },
+  "PlateHole": {
+   "additionalProperties": false,
+   "description": "焊接板上的孔：位置相对板中心，在板面内（水平板 (x, y)；立板 (横向, z)）。",
+   "properties": {
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "positions": {
+     "items": {
+      "maxItems": 2,
+      "minItems": 2,
+      "prefixItems": [
+       {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       },
+       {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       }
+      ],
+      "type": "array"
+     },
+     "minItems": 1,
+     "title": "Positions",
+     "type": "array"
+    },
+    "size": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "number"
+      }
+     ],
+     "title": "Size"
+    },
+    "tolerance": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Tolerance"
+    },
+    "type": {
+     "default": "clearance",
+     "enum": [
+      "simple",
+      "clearance",
+      "tapped",
+      "counterbore",
+      "countersink"
+     ],
+     "title": "Type",
+     "type": "string"
+    }
+   },
+   "required": [
+    "name",
+    "size",
+    "positions"
+   ],
+   "title": "PlateHole",
+   "type": "object"
+  },
+  "Pocket": {
+   "additionalProperties": false,
+   "description": "Material removal by a profile sketched on a face (cut-extrude).",
+   "properties": {
+    "at": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "非外表面时：面所在平面在法向轴上的坐标",
+     "title": "At"
+    },
+    "depth": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "const": "through",
+       "type": "string"
+      }
+     ],
+     "title": "Depth"
+    },
+    "entry_flare": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/PocketEntry"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "圆角矩形盲腔的外扩入口，直壁轮廓与总深度保持不变。"
+    },
+    "face": {
+     "default": "top",
+     "enum": [
+      "top",
+      "bottom",
+      "front",
+      "back",
+      "left",
+      "right"
+     ],
+     "title": "Face",
+     "type": "string"
+    },
+    "feature": {
+     "const": "pocket",
+     "default": "pocket",
+     "title": "Feature",
+     "type": "string"
+    },
+    "floor_thickness_tolerance": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/SizeDeviation"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "从毛坯顶面或底面加工的盲型腔，槽底至相对外表面的厚度偏差"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "profile": {
+     "discriminator": {
+      "mapping": {
+       "circle": "#/$defs/Circle",
+       "polygon": "#/$defs/Polygon",
+       "rect": "#/$defs/Rect",
+       "slot": "#/$defs/Slot"
+      },
+      "propertyName": "shape"
+     },
+     "oneOf": [
+      {
+       "$ref": "#/$defs/Rect"
+      },
+      {
+       "$ref": "#/$defs/Circle"
+      },
+      {
+       "$ref": "#/$defs/Slot"
+      },
+      {
+       "$ref": "#/$defs/Polygon"
+      }
+     ],
+     "title": "Profile"
+    },
+    "width_tolerance": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/SizeDeviation"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "两端贯通槽或凸形毛坯上单端开口直槽的宽度偏差"
+    }
+   },
+   "required": [
+    "name",
+    "profile",
+    "depth"
+   ],
+   "title": "Pocket",
+   "type": "object"
+  },
+  "PocketEntry": {
+   "additionalProperties": false,
+   "properties": {
+    "depth": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "description": "入口斜面沿切深方向的高度，mm",
+     "title": "Depth"
+    },
+    "offset": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "description": "孔口相对型腔直壁的单边外扩量，mm",
+     "title": "Offset"
+    }
+   },
+   "required": [
+    "depth",
+    "offset"
+   ],
+   "title": "PocketEntry",
+   "type": "object"
+  },
+  "Polygon": {
+   "additionalProperties": false,
+   "properties": {
+    "points": {
+     "description": "closed polygon, counter-clockwise, mm",
+     "items": {
+      "maxItems": 2,
+      "minItems": 2,
+      "prefixItems": [
+       {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       },
+       {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       }
+      ],
+      "type": "array"
+     },
+     "minItems": 3,
+     "title": "Points",
+     "type": "array"
+    },
+    "shape": {
+     "const": "polygon",
+     "default": "polygon",
+     "title": "Shape",
+     "type": "string"
+    }
+   },
+   "required": [
+    "points"
+   ],
+   "title": "Polygon",
+   "type": "object"
+  },
+  "RecessLevel": {
+   "additionalProperties": false,
+   "properties": {
+    "depth": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "description": "从孔入口面到本级台阶的累计深度，mm",
+     "title": "Depth"
+    },
+    "diameter": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "title": "Diameter"
+    }
+   },
+   "required": [
+    "diameter",
+    "depth"
+   ],
+   "title": "RecessLevel",
+   "type": "object"
+  },
+  "Rect": {
+   "additionalProperties": false,
+   "properties": {
+    "center": {
+     "default": [
+      0.0,
+      0.0
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "prefixItems": [
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      }
+     ],
+     "title": "Center",
+     "type": "array"
+    },
+    "corner_radius": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "default": 0.0,
+     "title": "Corner Radius"
+    },
+    "height": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "description": "Y size, mm",
+     "title": "Height"
+    },
+    "shape": {
+     "const": "rect",
+     "default": "rect",
+     "title": "Shape",
+     "type": "string"
+    },
+    "width": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "description": "X size, mm",
+     "title": "Width"
+    }
+   },
+   "required": [
+    "width",
+    "height"
+   ],
+   "title": "Rect",
+   "type": "object"
+  },
+  "RefSpec": {
+   "additionalProperties": false,
+   "description": "Named reference used for assembly placement. Prefix sets the kind:\nCS_ coordinate system (origin+rotate), MP_ plane (face), AX_ axis (hole instance\nor origin+direction), PT_ point (origin).",
+   "properties": {
+    "direction": {
+     "anyOf": [
+      {
+       "maxItems": 3,
+       "minItems": 3,
+       "prefixItems": [
+        {
+         "anyOf": [
+          {
+           "type": "number"
+          },
+          {
+           "type": "string"
+          }
+         ]
+        },
+        {
+         "anyOf": [
+          {
+           "type": "number"
+          },
+          {
+           "type": "string"
+          }
+         ]
+        },
+        {
+         "anyOf": [
+          {
+           "type": "number"
+          },
+          {
+           "type": "string"
+          }
+         ]
+        }
+       ],
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Direction"
+    },
+    "face": {
+     "anyOf": [
+      {
+       "enum": [
+        "top",
+        "bottom",
+        "front",
+        "back",
+        "left",
+        "right"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Face"
+    },
+    "hole": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Hole"
+    },
+    "index": {
+     "default": 0,
+     "title": "Index",
+     "type": "integer"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "origin": {
+     "anyOf": [
+      {
+       "maxItems": 3,
+       "minItems": 3,
+       "prefixItems": [
+        {
+         "anyOf": [
+          {
+           "type": "number"
+          },
+          {
+           "type": "string"
+          }
+         ]
+        },
+        {
+         "anyOf": [
+          {
+           "type": "number"
+          },
+          {
+           "type": "string"
+          }
+         ]
+        },
+        {
+         "anyOf": [
+          {
+           "type": "number"
+          },
+          {
+           "type": "string"
+          }
+         ]
+        }
+       ],
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Origin"
+    },
+    "rotate": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "maxItems": 3,
+     "minItems": 3,
+     "prefixItems": [
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      }
+     ],
+     "title": "Rotate",
+     "type": "array"
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "title": "RefSpec",
+   "type": "object"
+  },
+  "Roughness": {
+   "additionalProperties": false,
+   "properties": {
+    "ra": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "description": "Ra 值 μm，优先 0.4/0.8/1.6/3.2/6.3/12.5",
+     "title": "Ra"
+    },
+    "target": {
+     "description": "被标注对象：face:<top|bottom|front|back|left|right>（外表面）、hole:<孔特征名>（孔轴线/孔壁）、pocket:<型腔名>（顶面盲型腔底面；仅粗糙度）、step:<段号>（轴段圆柱面/轴线）、bore:<内孔序号，从 0 起>（套类内孔孔壁/轴线）、shoulder:<i>（第 i 与 i+1 段之间的轴肩端面；仅几何公差，如轴承定位轴肩的端面圆跳动）、keyway:<键槽名>（键槽中心平面；仅几何公差，如对称度，画在断面图槽宽尺寸线上）",
+     "title": "Target",
+     "type": "string"
+    }
+   },
+   "required": [
+    "target",
+    "ra"
+   ],
+   "title": "Roughness",
+   "type": "object"
+  },
+  "ShaftBase": {
+   "additionalProperties": false,
+   "description": "Turned parts: coaxial cylinders stacked along +Z starting at Z=0.",
+   "properties": {
+    "bores": {
+     "default": [],
+     "description": "内孔（套类/空心轴）：从轴端起的同轴圆孔；有内孔时主视图全剖",
+     "items": {
+      "$ref": "#/$defs/ShaftBore"
+     },
+     "title": "Bores",
+     "type": "array"
+    },
+    "center_holes": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/CenterHoles"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "轴端中心孔（GB/T 145，图上按 GB/T 4459.5 简化标注）"
+    },
+    "chamfer": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "default": 0.0,
+     "description": "两端倒角 C 值（mm），0 为不倒角",
+     "title": "Chamfer"
+    },
+    "cross_holes": {
+     "default": [],
+     "description": "径向横孔（销孔/油孔/紧定螺钉孔）：孔轴线垂直于主视图，主视图上画成圆并引线标注，另注孔心到轴段起点的定位尺寸",
+     "items": {
+      "$ref": "#/$defs/CrossHole"
+     },
+     "title": "Cross Holes",
+     "type": "array"
+    },
+    "end_holes": {
+     "default": [],
+     "description": "轴端螺孔（装挡圈/压板），主视图细虚线 + 端面引线标注",
+     "items": {
+      "$ref": "#/$defs/EndHole"
+     },
+     "title": "End Holes",
+     "type": "array"
+    },
+    "end_tapers": {
+     "description": "按端面长度和理论端径定义定位锥面",
+     "items": {
+      "$ref": "#/$defs/ShaftEndTaper"
+     },
+     "title": "End Tapers",
+     "type": "array"
+    },
+    "flange_holes": {
+     "default": [],
+     "description": "法兰/端盖轴向均布通孔（需有内孔，主视图全剖）",
+     "items": {
+      "$ref": "#/$defs/FlangeHoles"
+     },
+     "title": "Flange Holes",
+     "type": "array"
+    },
+    "opposed_flats": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/OpposedFlats"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "shoulder_fillet": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "default": 0.0,
+     "description": "轴肩根部过渡圆角 R（mm，所有轴肩；靠轴肩有环槽处不倒）；图上不画，技术要求注\"未注轴肩圆角 R…\"；0 = 不倒",
+     "title": "Shoulder Fillet"
+    },
+    "steps": {
+     "items": {
+      "$ref": "#/$defs/ShaftStep"
+     },
+     "minItems": 1,
+     "title": "Steps",
+     "type": "array"
+    },
+    "type": {
+     "const": "shaft",
+     "default": "shaft",
+     "title": "Type",
+     "type": "string"
+    }
+   },
+   "required": [
+    "steps"
+   ],
+   "title": "ShaftBase",
+   "type": "object"
+  },
+  "ShaftBore": {
+   "additionalProperties": false,
+   "properties": {
+    "diameter": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "title": "Diameter"
+    },
+    "keyway": {
+     "default": false,
+     "description": "孔内轮毂键槽（GB/T 1095，按孔径查槽宽 b 与槽深 t2，贯通孔长，槽宽 JS9）",
+     "title": "Keyway",
+     "type": "boolean"
+    },
+    "keyway_width": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "键槽宽，缺省按孔径查表",
+     "title": "Keyway Width"
+    },
+    "length": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "孔深（平底）；省略 = 通孔",
+     "title": "Length"
+    },
+    "side": {
+     "default": "start",
+     "description": "从哪一端起（z=0 为 start）",
+     "enum": [
+      "start",
+      "end"
+     ],
+     "title": "Side",
+     "type": "string"
+    },
+    "spline": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/BoreSpline"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "孔内矩形花键（内花键，须为通孔，孔径 = 小径，不再写 tolerance/keyway）"
+    },
+    "tolerance": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "孔公差带，如 H7",
+     "title": "Tolerance"
+    }
+   },
+   "required": [
+    "diameter"
+   ],
+   "title": "ShaftBore",
+   "type": "object"
+  },
+  "ShaftEndTaper": {
+   "additionalProperties": false,
+   "properties": {
+    "end_diameter": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "description": "未加过渡圆角时端面处的理论直径，mm",
+     "title": "End Diameter"
+    },
+    "length": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "description": "从所选轴端至锥面与圆柱理论交线的轴向长度，mm",
+     "title": "Length"
+    },
+    "side": {
+     "enum": [
+      "start",
+      "end"
+     ],
+     "title": "Side",
+     "type": "string"
+    }
+   },
+   "required": [
+    "side",
+    "length",
+    "end_diameter"
+   ],
+   "title": "ShaftEndTaper",
+   "type": "object"
+  },
+  "ShaftGear": {
+   "additionalProperties": false,
+   "description": "齿轮轴：在某轴段上加工直齿（渐开线标准齿廓，GB/T 1356）。该段直径 = 齿顶圆 da = m(z + 2 + 2x)，\n齿宽 = 该段长度。出图按 GB/T 4459.2（齿顶线粗实线、分度线细点画线、齿根线细实线）并附参数表。",
+   "properties": {
+    "accuracy": {
+     "default": "8 GB/T 10095.1",
+     "title": "Accuracy",
+     "type": "string"
+    },
+    "feature": {
+     "const": "gear",
+     "title": "Feature",
+     "type": "string"
+    },
+    "flank_ra": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "default": 1.6,
+     "title": "Flank Ra"
+    },
+    "mate": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Mate"
+    },
+    "module": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "title": "Module"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "pressure_angle": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "default": 20.0,
+     "title": "Pressure Angle"
+    },
+    "shift": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "default": 0.0,
+     "title": "Shift"
+    },
+    "step": {
+     "title": "Step",
+     "type": "integer"
+    },
+    "teeth": {
+     "minimum": 6,
+     "title": "Teeth",
+     "type": "integer"
+    },
+    "tip_tolerance": {
+     "default": "h11",
+     "title": "Tip Tolerance",
+     "type": "string"
+    }
+   },
+   "required": [
+    "feature",
+    "name",
+    "step",
+    "module",
+    "teeth"
+   ],
+   "title": "ShaftGear",
+   "type": "object"
+  },
+  "ShaftSpline": {
+   "additionalProperties": false,
+   "description": "矩形外花键（GB/T 1144-2001，小径定心）：铣/滚在某轴段上，该段直径 = 花键大径 D。规格按大径查表（轻/中系列都有该\n大径时须给 series），或直接给 size。出图按 GB/T 4459.3：大径粗实线、小径细实线、工作长度终止端细实线，\n花键标记引出标注（如 6×23f7×26a11×6d10 GB/T 1144-2001），右上角花键参数表写全极限偏差。",
+   "properties": {
+    "feature": {
+     "const": "spline",
+     "title": "Feature",
+     "type": "string"
+    },
+    "fit": {
+     "default": "sliding",
+     "description": "装配形式（一般用）：滑动 f7/a11/d10、紧滑动 g7/a11/f9、固定 h7/a11/h10",
+     "enum": [
+      "sliding",
+      "close_sliding",
+      "fixed"
+     ],
+     "title": "Fit",
+     "type": "string"
+    },
+    "length": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "花键工作长度；默认整个轴段",
+     "title": "Length"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "series": {
+     "anyOf": [
+      {
+       "enum": [
+        "light",
+        "medium"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "轻系列 / 中系列（大径两系列都有时必填）",
+     "title": "Series"
+    },
+    "side": {
+     "anyOf": [
+      {
+       "enum": [
+        "start",
+        "end"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "从轴段哪一端起；默认靠轴端的一侧",
+     "title": "Side"
+    },
+    "size": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "规格 N×d×D×B，如 6×23×26×6；缺省按轴段直径（大径）查表",
+     "title": "Size"
+    },
+    "step": {
+     "title": "Step",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "feature",
+    "name",
+    "step"
+   ],
+   "title": "ShaftSpline",
+   "type": "object"
+  },
+  "ShaftStep": {
+   "additionalProperties": false,
+   "properties": {
+    "diameter": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "title": "Diameter"
+    },
+    "diameter_tolerance": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/SizeDeviation"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "外径的数值上下偏差（mm）；与配合公差带择一填写"
+    },
+    "length": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "title": "Length"
+    },
+    "tolerance": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "配合公差带，如 k6、h7、f7；标在直径后",
+     "title": "Tolerance"
+    }
+   },
+   "required": [
+    "length",
+    "diameter"
+   ],
+   "title": "ShaftStep",
+   "type": "object"
+  },
+  "ShaftThread": {
+   "additionalProperties": false,
+   "description": "轴上外螺纹（普通螺纹 GB/T 193/196）：车在某轴段上（该段直径 = 螺纹公称直径），从轴段一端起。\n图上螺纹代号替代该段直径尺寸（如 M20×1.5-6g），未满整段时另注螺纹长度。",
+   "properties": {
+    "feature": {
+     "const": "thread",
+     "title": "Feature",
+     "type": "string"
+    },
+    "length": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "螺纹长度；默认整个轴段",
+     "title": "Length"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "side": {
+     "anyOf": [
+      {
+       "enum": [
+        "start",
+        "end"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "从轴段哪一端起；默认靠轴端的一侧",
+     "title": "Side"
+    },
+    "size": {
+     "description": "M20（粗牙）或 M20x1.5（细牙）",
+     "title": "Size",
+     "type": "string"
+    },
+    "step": {
+     "title": "Step",
+     "type": "integer"
+    },
+    "tolerance": {
+     "default": "6g",
+     "description": "外螺纹公差带",
+     "title": "Tolerance",
+     "type": "string"
+    }
+   },
+   "required": [
+    "feature",
+    "name",
+    "step",
+    "size"
+   ],
+   "title": "ShaftThread",
+   "type": "object"
+  },
+  "SheetMetalBase": {
+   "additionalProperties": false,
+   "description": "Sheet metal: a flat base flange in XY plus edge flanges on its outline edges.",
+   "properties": {
+    "bend_radius": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "default = thickness",
+     "title": "Bend Radius"
+    },
+    "flanges": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/Flange"
+     },
+     "title": "Flanges",
+     "type": "array"
+    },
+    "k_factor": {
+     "default": 0.44,
+     "title": "K Factor",
+     "type": "number"
+    },
+    "open_tray": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/OpenTray"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "profile": {
+     "discriminator": {
+      "mapping": {
+       "circle": "#/$defs/Circle",
+       "polygon": "#/$defs/Polygon",
+       "rect": "#/$defs/Rect",
+       "slot": "#/$defs/Slot"
+      },
+      "propertyName": "shape"
+     },
+     "oneOf": [
+      {
+       "$ref": "#/$defs/Rect"
+      },
+      {
+       "$ref": "#/$defs/Circle"
+      },
+      {
+       "$ref": "#/$defs/Slot"
+      },
+      {
+       "$ref": "#/$defs/Polygon"
+      }
+     ],
+     "title": "Profile"
+    },
+    "thickness": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "title": "Thickness"
+    },
+    "type": {
+     "const": "sheet_metal",
+     "default": "sheet_metal",
+     "title": "Type",
+     "type": "string"
+    }
+   },
+   "required": [
+    "profile",
+    "thickness"
+   ],
+   "title": "SheetMetalBase",
+   "type": "object"
+  },
+  "SizeDeviation": {
+   "additionalProperties": false,
+   "properties": {
+    "lower": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "default": 0,
+     "description": "Lower deviation, in mm",
+     "title": "Lower"
+    },
+    "upper": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "default": 0,
+     "description": "Upper deviation, in mm",
+     "title": "Upper"
+    }
+   },
+   "title": "SizeDeviation",
+   "type": "object"
+  },
+  "Slot": {
+   "additionalProperties": false,
+   "properties": {
+    "angle": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "default": 0.0,
+     "title": "Angle"
+    },
+    "center": {
+     "default": [
+      0.0,
+      0.0
+     ],
+     "maxItems": 2,
+     "minItems": 2,
+     "prefixItems": [
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      }
+     ],
+     "title": "Center",
+     "type": "array"
+    },
+    "length": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "description": "overall length incl. round ends, mm",
+     "title": "Length"
+    },
+    "shape": {
+     "const": "slot",
+     "default": "slot",
+     "title": "Shape",
+     "type": "string"
+    },
+    "width": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "title": "Width"
+    }
+   },
+   "required": [
+    "length",
+    "width"
+   ],
+   "title": "Slot",
+   "type": "object"
+  },
+  "TrayEndHoles": {
+   "additionalProperties": false,
+   "properties": {
+    "diameter": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "title": "Diameter"
+    },
+    "positions": {
+     "description": "(y, distance along the flange from the inner virtual sharp), mm",
+     "items": {
+      "maxItems": 2,
+      "minItems": 2,
+      "prefixItems": [
+       {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       },
+       {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       }
+      ],
+      "type": "array"
+     },
+     "minItems": 1,
+     "title": "Positions",
+     "type": "array"
+    }
+   },
+   "required": [
+    "diameter",
+    "positions"
+   ],
+   "title": "TrayEndHoles",
+   "type": "object"
+  },
+  "WeldMember": {
+   "additionalProperties": false,
+   "description": "型钢杆件：start/end 为两端面中心（只支持沿 X/Y/Z 轴向）。下料长度 = |end − start|。",
+   "properties": {
+    "end": {
+     "maxItems": 3,
+     "minItems": 3,
+     "prefixItems": [
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      }
+     ],
+     "title": "End",
+     "type": "array"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "rotate": {
+     "default": 0,
+     "description": "截面绕杆件轴转 90°（矩形管/槽钢换向）",
+     "enum": [
+      0,
+      90
+     ],
+     "title": "Rotate",
+     "type": "integer"
+    },
+    "section": {
+     "description": "方管 \"SHS40x3\"、矩形管 \"RHS60x40x3\"（高×宽×壁厚）、角钢 \"L50x5\"、圆管 \"CHS48x3\"、扁钢 \"FB50x6\"、槽钢 \"C10\"、工字钢 \"I14\"",
+     "title": "Section",
+     "type": "string"
+    },
+    "start": {
+     "maxItems": 3,
+     "minItems": 3,
+     "prefixItems": [
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      }
+     ],
+     "title": "Start",
+     "type": "array"
+    }
+   },
+   "required": [
+    "name",
+    "section",
+    "start",
+    "end"
+   ],
+   "title": "WeldMember",
+   "type": "object"
+  },
+  "WeldPlate": {
+   "additionalProperties": false,
+   "description": "焊接板（安装板、地脚板、筋板、封板）：center 为板体中心，normal 为板厚方向。",
+   "properties": {
+    "center": {
+     "maxItems": 3,
+     "minItems": 3,
+     "prefixItems": [
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      }
+     ],
+     "title": "Center",
+     "type": "array"
+    },
+    "holes": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/PlateHole"
+     },
+     "title": "Holes",
+     "type": "array"
+    },
+    "machined": {
+     "default": false,
+     "description": "焊后加工（安装基准面）：图上注明焊后加工与平面度",
+     "title": "Machined",
+     "type": "boolean"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "normal": {
+     "default": "z",
+     "enum": [
+      "x",
+      "y",
+      "z"
+     ],
+     "title": "Normal",
+     "type": "string"
+    },
+    "size": {
+     "description": "板面尺寸 (a, b)：水平板 (X, Y)；normal=y 的立板 (X, Z)；normal=x 的立板 (Y, Z)",
+     "maxItems": 2,
+     "minItems": 2,
+     "prefixItems": [
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      }
+     ],
+     "title": "Size",
+     "type": "array"
+    },
+    "thickness": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "title": "Thickness"
+    }
+   },
+   "required": [
+    "name",
+    "size",
+    "thickness",
+    "center"
+   ],
+   "title": "WeldPlate",
+   "type": "object"
+  },
+  "WeldmentBase": {
+   "additionalProperties": false,
+   "description": "焊接件：型钢杆件 + 板件焊成一体（多实体零件）。焊缝由平台按接触自动识别。",
+   "properties": {
+    "end_caps": {
+     "default": false,
+     "description": "敞口管端加塑料堵头（否则报 W003 提醒）",
+     "title": "End Caps",
+     "type": "boolean"
+    },
+    "members": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/WeldMember"
+     },
+     "title": "Members",
+     "type": "array"
+    },
+    "plates": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/WeldPlate"
+     },
+     "title": "Plates",
+     "type": "array"
+    },
+    "stress_relief": {
+     "default": false,
+     "title": "Stress Relief",
+     "type": "boolean"
+    },
+    "type": {
+     "const": "weldment",
+     "default": "weldment",
+     "title": "Type",
+     "type": "string"
+    },
+    "weld_process": {
+     "default": "135",
+     "description": "焊接方法（GB/T 5185）：135 MAG/CO2 气保焊、111 焊条电弧焊、141 TIG",
+     "enum": [
+      "135",
+      "111",
+      "141"
+     ],
+     "title": "Weld Process",
+     "type": "string"
+    },
+    "weld_size": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "角焊缝焊脚 K（mm）；默认按较薄件自动取",
+     "title": "Weld Size"
+    }
+   },
+   "title": "WeldmentBase",
+   "type": "object"
+  }
+ },
+ "additionalProperties": false,
+ "properties": {
+  "auto_precision": {
+   "default": false,
+   "description": "按工程惯例自动补精度，已写的基准/公差不改动。轴类：两端轴承位 A、B、轴承位圆柱度与定位轴肩端面跳动（GB/T 275）、其余配合段/齿轮段径向圆跳动（GB/T 1184）、键槽对称度、配合面粗糙度；套类/盘盖见 skill；板块类：配合孔（IT≤7）对底面 A/左面 B/前面 C 的位置度 Φ0.03 与孔 Ra",
+   "title": "Auto Precision",
+   "type": "boolean"
+  },
+  "base": {
+   "discriminator": {
+    "mapping": {
+     "extrude": "#/$defs/ExtrudeBase",
+     "shaft": "#/$defs/ShaftBase",
+     "sheet_metal": "#/$defs/SheetMetalBase",
+     "weldment": "#/$defs/WeldmentBase"
+    },
+    "propertyName": "type"
+   },
+   "oneOf": [
+    {
+     "$ref": "#/$defs/ExtrudeBase"
+    },
+    {
+     "$ref": "#/$defs/ShaftBase"
+    },
+    {
+     "$ref": "#/$defs/SheetMetalBase"
+    },
+    {
+     "$ref": "#/$defs/WeldmentBase"
+    }
+   ],
+   "title": "Base"
+  },
+  "casting": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/CastingSpec"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "description": "铸件（category=casting）：加工面、余量、拔模、最小铸孔"
+  },
+  "category": {
+   "default": "machined",
+   "enum": [
+    "machined",
+    "sheet_metal",
+    "weldment",
+    "casting",
+    "purchased",
+    "standard"
+   ],
+   "title": "Category",
+   "type": "string"
+  },
+  "cylinder_seat": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/CylinderSeat"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
+  },
+  "datums": {
+   "default": [],
+   "description": "基准；几何公差引用其字母",
+   "items": {
+    "$ref": "#/$defs/Datum"
+   },
+   "title": "Datums",
+   "type": "array"
+  },
+  "features": {
+   "default": [],
+   "items": {
+    "discriminator": {
+     "mapping": {
+      "boss": "#/$defs/Boss",
+      "chamfer": "#/$defs/EdgeFinish",
+      "fillet": "#/$defs/EdgeFinish",
+      "gear": "#/$defs/ShaftGear",
+      "groove": "#/$defs/Groove",
+      "hole": "#/$defs/Hole",
+      "keyway": "#/$defs/Keyway",
+      "mount": "#/$defs/Mount",
+      "pocket": "#/$defs/Pocket",
+      "spline": "#/$defs/ShaftSpline",
+      "thread": "#/$defs/ShaftThread"
+     },
+     "propertyName": "feature"
+    },
+    "oneOf": [
+     {
+      "$ref": "#/$defs/Hole"
+     },
+     {
+      "$ref": "#/$defs/Pocket"
+     },
+     {
+      "$ref": "#/$defs/Boss"
+     },
+     {
+      "$ref": "#/$defs/EdgeFinish"
+     },
+     {
+      "$ref": "#/$defs/Keyway"
+     },
+     {
+      "$ref": "#/$defs/Groove"
+     },
+     {
+      "$ref": "#/$defs/ShaftThread"
+     },
+     {
+      "$ref": "#/$defs/ShaftGear"
+     },
+     {
+      "$ref": "#/$defs/ShaftSpline"
+     },
+     {
+      "$ref": "#/$defs/Mount"
+     }
+    ]
+   },
+   "title": "Features",
+   "type": "array"
+  },
+  "gear": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/GearSpec"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "description": "直齿圆柱齿轮：底座为 extrude + circle（直径 = 齿顶圆）"
+  },
+  "heat_treatment": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/HeatTreatment"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "description": "热处理（调质/正火 + 轴颈局部淬火）→ 技术要求与粗点画线"
+  },
+  "kind": {
+   "const": "part",
+   "default": "part",
+   "title": "Kind",
+   "type": "string"
+  },
+  "material": {
+   "title": "Material",
+   "type": "string"
+  },
+  "material_density_kg_m3": {
+   "anyOf": [
+    {
+     "exclusiveMinimum": 0,
+     "type": "number"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "description": "已确认的零件材料密度，kg/m³；省略时使用牌号的名义密度",
+   "title": "Material Density Kg M3"
+  },
+  "name": {
+   "description": "file base name, e.g. 'J9901-020-003_MountPlate'",
+   "title": "Name",
+   "type": "string"
+  },
+  "parameters": {
+   "additionalProperties": {
+    "anyOf": [
+     {
+      "type": "number"
+     },
+     {
+      "type": "string"
+     }
+    ]
+   },
+   "default": {},
+   "description": "driving parameters → SW global variables / Creo parameters",
+   "title": "Parameters",
+   "type": "object"
+  },
+  "part_no": {
+   "description": "drawing / ERP number",
+   "title": "Part No",
+   "type": "string"
+  },
+  "properties": {
+   "additionalProperties": {
+    "type": "string"
+   },
+   "default": {},
+   "title": "Properties",
+   "type": "object"
+  },
+  "references": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/RefSpec"
+   },
+   "title": "References",
+   "type": "array"
+  },
+  "roughness": {
+   "default": [],
+   "description": "个别表面粗糙度；其余表面按出图 surface_finish",
+   "items": {
+    "$ref": "#/$defs/Roughness"
+   },
+   "title": "Roughness",
+   "type": "array"
+  },
+  "surface_treatment": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "description": "e.g. '阳极氧化黑', '镀锌'",
+   "title": "Surface Treatment"
+  },
+  "title": {
+   "description": "part name shown on drawing/BOM, e.g. '气缸安装板'",
+   "title": "Title",
+   "type": "string"
+  },
+  "tolerances": {
+   "default": [],
+   "description": "几何公差（形位公差）",
+   "items": {
+    "$ref": "#/$defs/GeoTol"
+   },
+   "title": "Tolerances",
+   "type": "array"
+  },
+  "tube_stock": {
+   "default": false,
+   "description": "等壁圆角矩形管，贯穿内轮廓为管材空腔，侧面圆孔仅穿近壁",
+   "title": "Tube Stock",
+   "type": "boolean"
+  }
+ },
+ "required": [
+  "name",
+  "part_no",
+  "title",
+  "material",
+  "base"
+ ],
+ "title": "PartSpec",
+ "type": "object"
+}

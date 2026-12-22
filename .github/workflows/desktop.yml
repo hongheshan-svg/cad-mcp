@@ -1,0 +1,86 @@
+name: desktop
+# 安装包：手动触发时默认只构建 Windows（可选其他系统）；推送 v* 标签时三平台构建并附到 GitHub Release。
+# 不需要授权的自检总会执行；完整的 stdio 服务冒烟要仓库密钥 CADMCP_LICENSE（版权方签发的 CI 用授权码）。
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: 构建哪个系统
+        type: choice
+        default: windows
+        options: [windows, macos, linux, all]
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        # ubuntu-22.04：较老的 glibc，兼容面更广；macos-latest 是 Apple Silicon
+        os: ${{ fromJSON((github.event_name == 'push' || inputs.platform == 'all') && '["windows-latest","macos-latest","ubuntu-22.04"]' || inputs.platform == 'macos' && '["macos-latest"]' || inputs.platform == 'linux' && '["ubuntu-22.04"]' || '["windows-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      CADMCP_LICENSE: ${{ secrets.CADMCP_LICENSE }}
+      CADMCP_COMPANY: ${{ vars.CADMCP_COMPANY || 'CadMCP' }}
+      NUITKA_CACHE_DIR: ${{ github.workspace }}/.nuitka-cache
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Linux build deps
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y patchelf libxcb-cursor0 libegl1 dpkg-dev ccache
+      - name: Inno Setup Chinese messages
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Invoke-WebRequest -Uri https://raw.githubusercontent.com/jrsoftware/issrc/is-6_7_1/Files/Languages/Unofficial/ChineseSimplified.isl -OutFile packaging/windows/ChineseSimplified.isl
+      - name: Sync
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then uv sync --extra desktop --extra step --extra windows --group build; else uv sync --extra desktop --extra step --group build; fi
+      # 保存 C 编译结果和字节码，下次打包直接用
+      - uses: actions/cache/restore@v4
+        with:
+          path: .nuitka-cache
+          key: nuitka-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: nuitka-${{ matrix.os }}-
+      - name: Build
+        id: build
+        run: uv run --no-sync python packaging/build.py
+      - uses: actions/cache/save@v4
+        if: ${{ !cancelled() && steps.build.outcome != 'skipped' }}  # 打包后面的步骤失败时，已编译的部分也留着
+        with:
+          path: .nuitka-cache
+          key: nuitka-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CadMCP-${{ runner.os }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    # 只发布三个平台的安装包；三个都打包成功才发布
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            out/*-setup.exe
+            out/*.dmg
+            out/*.deb
+          fail_on_unmatched_files: true

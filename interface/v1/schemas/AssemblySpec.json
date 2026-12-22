@@ -1,0 +1,868 @@
+{
+ "$defs": {
+  "BomExtra": {
+   "additionalProperties": false,
+   "description": "不建模、只进明细表的件（角码、T 型螺母、螺钉、扎带…）。",
+   "properties": {
+    "note": {
+     "default": "",
+     "title": "Note",
+     "type": "string"
+    },
+    "qty": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "title": "Qty"
+    },
+    "source": {
+     "description": "\"lib:<code>\"",
+     "title": "Source",
+     "type": "string"
+    }
+   },
+   "required": [
+    "source",
+    "qty"
+   ],
+   "title": "BomExtra",
+   "type": "object"
+  },
+  "ClearanceGroove": {
+   "additionalProperties": false,
+   "description": "Round groove in the joint plane cutting the small clearance bore.",
+   "properties": {
+    "basis": {
+     "description": "Source of this specific groove requirement",
+     "minLength": 1,
+     "title": "Basis",
+     "type": "string"
+    },
+    "offset_mm": {
+     "description": "Assembly-frame perpendicular from hole entry to groove axis. The groove runs normal to both this vector and inward.",
+     "maxItems": 3,
+     "minItems": 3,
+     "prefixItems": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "number"
+      },
+      {
+       "type": "number"
+      }
+     ],
+     "title": "Offset Mm",
+     "type": "array"
+    },
+    "radius_mm": {
+     "exclusiveMinimum": 0,
+     "title": "Radius Mm",
+     "type": "number"
+    }
+   },
+   "required": [
+    "basis",
+    "offset_mm",
+    "radius_mm"
+   ],
+   "title": "ClearanceGroove",
+   "type": "object"
+  },
+  "ComponentSpec": {
+   "additionalProperties": false,
+   "properties": {
+    "array": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/LinearArray"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "expected_native": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/NativeVersion"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "id": {
+     "description": "unique instance id, used in placements and BOM balloons",
+     "title": "Id",
+     "type": "string"
+    },
+    "place": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Placement"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "omit → fixed at assembly origin"
+    },
+    "source": {
+     "description": "\"part:<name>\" (built in this session), \"asm:<name>\", \"lib:<code>\" (standard library) or \"file:<path>\"",
+     "title": "Source",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "source"
+   ],
+   "title": "ComponentSpec",
+   "type": "object"
+  },
+  "DrillProfile": {
+   "additionalProperties": false,
+   "description": "Two conical bands and a flat terminal disk. Depths start at the joint plane.",
+   "properties": {
+    "end_depth_mm": {
+     "exclusiveMinimum": 0.02,
+     "title": "End Depth Mm",
+     "type": "number"
+    },
+    "end_diameter_mm": {
+     "exclusiveMinimum": 0.02,
+     "title": "End Diameter Mm",
+     "type": "number"
+    },
+    "entrance_depth_mm": {
+     "exclusiveMinimum": 0.02,
+     "title": "Entrance Depth Mm",
+     "type": "number"
+    },
+    "mouth_diameter_mm": {
+     "exclusiveMinimum": 0.02,
+     "title": "Mouth Diameter Mm",
+     "type": "number"
+    }
+   },
+   "required": [
+    "mouth_diameter_mm",
+    "entrance_depth_mm",
+    "end_depth_mm",
+    "end_diameter_mm"
+   ],
+   "title": "DrillProfile",
+   "type": "object"
+  },
+  "InsertSite": {
+   "additionalProperties": false,
+   "description": "One cylindrical insert seated against a flat bore bottom, in assembly mm.",
+   "properties": {
+    "bore_diameter_mm": {
+     "exclusiveMinimum": 0.02,
+     "title": "Bore Diameter Mm",
+     "type": "number"
+    },
+    "depth_mm": {
+     "exclusiveMinimum": 0.02,
+     "title": "Depth Mm",
+     "type": "number"
+    },
+    "depth_parameter": {
+     "anyOf": [
+      {
+       "minLength": 1,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Assembly parameter driving nominal bore depth",
+     "title": "Depth Parameter"
+    },
+    "end_round_mm": {
+     "default": 0,
+     "minimum": 0,
+     "title": "End Round Mm",
+     "type": "number"
+    },
+    "entry_chamfer_mm": {
+     "default": 0,
+     "minimum": 0,
+     "title": "Entry Chamfer Mm",
+     "type": "number"
+    },
+    "entry_mm": {
+     "maxItems": 3,
+     "minItems": 3,
+     "prefixItems": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "number"
+      },
+      {
+       "type": "number"
+      }
+     ],
+     "title": "Entry Mm",
+     "type": "array"
+    },
+    "insert": {
+     "minLength": 1,
+     "title": "Insert",
+     "type": "string"
+    },
+    "insert_diameter_mm": {
+     "exclusiveMinimum": 0.02,
+     "title": "Insert Diameter Mm",
+     "type": "number"
+    },
+    "inward": {
+     "maxItems": 3,
+     "minItems": 3,
+     "prefixItems": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "number"
+      },
+      {
+       "type": "number"
+      }
+     ],
+     "title": "Inward",
+     "type": "array"
+    },
+    "length_mm": {
+     "exclusiveMinimum": 0.02,
+     "title": "Length Mm",
+     "type": "number"
+    },
+    "length_parameter": {
+     "anyOf": [
+      {
+       "minLength": 1,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Assembly parameter driving nominal insert length",
+     "title": "Length Parameter"
+    },
+    "seat": {
+     "minLength": 1,
+     "title": "Seat",
+     "type": "string"
+    }
+   },
+   "required": [
+    "seat",
+    "insert",
+    "entry_mm",
+    "inward",
+    "bore_diameter_mm",
+    "depth_mm",
+    "insert_diameter_mm",
+    "length_mm"
+   ],
+   "title": "InsertSite",
+   "type": "object"
+  },
+  "LinearArray": {
+   "additionalProperties": false,
+   "properties": {
+    "count": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "title": "Count"
+    },
+    "step": {
+     "description": "offset between instances, mm, in assembly frame",
+     "maxItems": 3,
+     "minItems": 3,
+     "prefixItems": [
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      }
+     ],
+     "title": "Step",
+     "type": "array"
+    }
+   },
+   "required": [
+    "count",
+    "step"
+   ],
+   "title": "LinearArray",
+   "type": "object"
+  },
+  "MountingSite": {
+   "additionalProperties": false,
+   "description": "Nominal bore spans in assembly mm. Only an explicit plain hole omits the seat.",
+   "properties": {
+    "clearance_diameter_mm": {
+     "exclusiveMinimum": 0.02,
+     "title": "Clearance Diameter Mm",
+     "type": "number"
+    },
+    "clearance_groove": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ClearanceGroove"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Round groove locally interrupting the counterbore's clearance wall at the joint. Omit to require a full cylindrical clearance wall."
+    },
+    "drill_depth_mm": {
+     "description": "Depth to the end of the cylindrical wall from the joint plane",
+     "exclusiveMinimum": 0.02,
+     "title": "Drill Depth Mm",
+     "type": "number"
+    },
+    "drill_diameter_mm": {
+     "exclusiveMinimum": 0.02,
+     "title": "Drill Diameter Mm",
+     "type": "number"
+    },
+    "drill_profile": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/DrillProfile"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Explicit conical entrance, straight wall, truncated end cone and flat disk. Omit to require an uninterrupted cylinder starting at the joint plane."
+    },
+    "entry_mm": {
+     "description": "Drill entry at joint plane",
+     "maxItems": 3,
+     "minItems": 3,
+     "prefixItems": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "number"
+      },
+      {
+       "type": "number"
+      }
+     ],
+     "title": "Entry Mm",
+     "type": "array"
+    },
+    "hole_type": {
+     "default": "counterbore",
+     "enum": [
+      "counterbore",
+      "plain"
+     ],
+     "title": "Hole Type",
+     "type": "string"
+    },
+    "inward": {
+     "description": "Unit vector into drilled part",
+     "maxItems": 3,
+     "minItems": 3,
+     "prefixItems": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "number"
+      },
+      {
+       "type": "number"
+      }
+     ],
+     "title": "Inward",
+     "type": "array"
+    },
+    "notch_fit": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/NotchFit"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "plate": {
+     "description": "Top-level clearance hole part instance ID",
+     "minLength": 1,
+     "title": "Plate",
+     "type": "string"
+    },
+    "seat_depth_mm": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0.02,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Seat Depth Mm"
+    },
+    "seat_diameter_mm": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0.02,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Seat Diameter Mm"
+    },
+    "tap": {
+     "description": "Top-level drilled part instance ID",
+     "minLength": 1,
+     "title": "Tap",
+     "type": "string"
+    },
+    "web_mm": {
+     "description": "Clearance length from joint to shoulder, or full thickness for plain holes",
+     "exclusiveMinimum": 0.02,
+     "title": "Web Mm",
+     "type": "number"
+    }
+   },
+   "required": [
+    "tap",
+    "plate",
+    "entry_mm",
+    "inward",
+    "drill_diameter_mm",
+    "drill_depth_mm",
+    "clearance_diameter_mm",
+    "web_mm"
+   ],
+   "title": "MountingSite",
+   "type": "object"
+  },
+  "NativeVersion": {
+   "additionalProperties": false,
+   "description": "Required identity of a workspace file used for planning the assembly.",
+   "properties": {
+    "configuration": {
+     "minLength": 1,
+     "pattern": "\\S",
+     "title": "Configuration",
+     "type": "string"
+    },
+    "sha256": {
+     "pattern": "^[0-9a-f]{64}$",
+     "title": "Sha256",
+     "type": "string"
+    }
+   },
+   "required": [
+    "sha256",
+    "configuration"
+   ],
+   "title": "NativeVersion",
+   "type": "object"
+  },
+  "NotchFit": {
+   "additionalProperties": false,
+   "description": "Finished edge departures from the tapped part's local low/high span limits.",
+   "properties": {
+    "axis": {
+     "enum": [
+      "x",
+      "y"
+     ],
+     "title": "Axis",
+     "type": "string"
+    },
+    "basis": {
+     "minLength": 1,
+     "pattern": "^\\S(?:.*\\S)?$",
+     "title": "Basis",
+     "type": "string"
+    },
+    "insert_outward_mm": {
+     "maxItems": 2,
+     "minItems": 2,
+     "prefixItems": [
+      {
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "minimum": 0,
+       "type": "number"
+      }
+     ],
+     "title": "Insert Outward Mm",
+     "type": "array"
+    },
+    "notch": {
+     "minLength": 1,
+     "pattern": "^\\S(?:.*\\S)?$",
+     "title": "Notch",
+     "type": "string"
+    },
+    "notch_inward_mm": {
+     "maxItems": 2,
+     "minItems": 2,
+     "prefixItems": [
+      {
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "minimum": 0,
+       "type": "number"
+      }
+     ],
+     "title": "Notch Inward Mm",
+     "type": "array"
+    },
+    "offset_bound_mm": {
+     "minimum": 0,
+     "title": "Offset Bound Mm",
+     "type": "number"
+    },
+    "required_gap_mm": {
+     "exclusiveMinimum": 0,
+     "title": "Required Gap Mm",
+     "type": "number"
+    }
+   },
+   "required": [
+    "notch",
+    "axis",
+    "basis",
+    "notch_inward_mm",
+    "insert_outward_mm",
+    "offset_bound_mm",
+    "required_gap_mm"
+   ],
+   "title": "NotchFit",
+   "type": "object"
+  },
+  "ParameterLink": {
+   "additionalProperties": false,
+   "properties": {
+    "expression": {
+     "minLength": 1,
+     "title": "Expression",
+     "type": "string"
+    },
+    "inputs": {
+     "additionalProperties": {
+      "$ref": "#/$defs/ParameterRef"
+     },
+     "minProperties": 1,
+     "title": "Inputs",
+     "type": "object"
+    },
+    "target": {
+     "$ref": "#/$defs/ParameterRef"
+    }
+   },
+   "required": [
+    "target",
+    "inputs",
+    "expression"
+   ],
+   "title": "ParameterLink",
+   "type": "object"
+  },
+  "ParameterRef": {
+   "additionalProperties": false,
+   "properties": {
+    "model": {
+     "minLength": 1,
+     "title": "Model",
+     "type": "string"
+    },
+    "parameter": {
+     "minLength": 1,
+     "title": "Parameter",
+     "type": "string"
+    }
+   },
+   "required": [
+    "model",
+    "parameter"
+   ],
+   "title": "ParameterRef",
+   "type": "object"
+  },
+  "Placement": {
+   "additionalProperties": false,
+   "description": "Align component reference `align` onto `to` (\"<component_id>.<CS_name>\" or\n\"ASM.CS_Origin\"), then apply offset (mm, in `to` frame) and rotate (deg, XYZ).",
+   "properties": {
+    "align": {
+     "default": "CS_Origin",
+     "title": "Align",
+     "type": "string"
+    },
+    "mode": {
+     "default": "coordinate",
+     "description": "offset_csys uses an editable assembly coordinate system on supporting CAD targets",
+     "enum": [
+      "coordinate",
+      "fixed",
+      "offset_csys"
+     ],
+     "title": "Mode",
+     "type": "string"
+    },
+    "offset": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "maxItems": 3,
+     "minItems": 3,
+     "prefixItems": [
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      }
+     ],
+     "title": "Offset",
+     "type": "array"
+    },
+    "rotate": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "maxItems": 3,
+     "minItems": 3,
+     "prefixItems": [
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      }
+     ],
+     "title": "Rotate",
+     "type": "array"
+    },
+    "to": {
+     "default": "ASM.CS_Origin",
+     "title": "To",
+     "type": "string"
+    }
+   },
+   "title": "Placement",
+   "type": "object"
+  }
+ },
+ "additionalProperties": false,
+ "properties": {
+  "bom_extras": {
+   "default": [],
+   "description": "只进 BOM 不建模的紧固件/附件",
+   "items": {
+    "$ref": "#/$defs/BomExtra"
+   },
+   "title": "Bom Extras",
+   "type": "array"
+  },
+  "components": {
+   "items": {
+    "$ref": "#/$defs/ComponentSpec"
+   },
+   "minItems": 1,
+   "title": "Components",
+   "type": "array"
+  },
+  "insert_sites": {
+   "description": "Verify a cylindrical insert and its flat seat from measured faces",
+   "items": {
+    "$ref": "#/$defs/InsertSite"
+   },
+   "title": "Insert Sites",
+   "type": "array"
+  },
+  "kind": {
+   "const": "assembly",
+   "default": "assembly",
+   "title": "Kind",
+   "type": "string"
+  },
+  "mounting_sites": {
+   "description": "Verify native counterbored or explicit plain mounting sites before drawing and release",
+   "items": {
+    "$ref": "#/$defs/MountingSite"
+   },
+   "title": "Mounting Sites",
+   "type": "array"
+  },
+  "name": {
+   "title": "Name",
+   "type": "string"
+  },
+  "parameter_links": {
+   "description": "Cross-model driving formulas for this assembly and its registered direct components",
+   "items": {
+    "$ref": "#/$defs/ParameterLink"
+   },
+   "title": "Parameter Links",
+   "type": "array"
+  },
+  "parameters": {
+   "additionalProperties": {
+    "anyOf": [
+     {
+      "type": "number"
+     },
+     {
+      "type": "string"
+     }
+    ]
+   },
+   "default": {},
+   "title": "Parameters",
+   "type": "object"
+  },
+  "part_no": {
+   "title": "Part No",
+   "type": "string"
+  },
+  "properties": {
+   "additionalProperties": {
+    "type": "string"
+   },
+   "default": {},
+   "title": "Properties",
+   "type": "object"
+  },
+  "title": {
+   "title": "Title",
+   "type": "string"
+  }
+ },
+ "required": [
+  "name",
+  "part_no",
+  "title",
+  "components"
+ ],
+ "title": "AssemblySpec",
+ "type": "object"
+}

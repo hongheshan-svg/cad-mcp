@@ -1,0 +1,85 @@
+{
+  "request": {
+    "basis": "独立几何测试，非生产设计",
+    "diameter_mm": 18,
+    "length_mm": 36,
+    "chamfer_mm": 0.5,
+    "flats": [
+      {
+        "side": "+Z",
+        "start_mm": -4,
+        "end_mm": 7,
+        "radius_mm": 7
+      }
+    ],
+    "ports": [
+      {
+        "name": "Left",
+        "side": "-X",
+        "bands": [
+          {
+            "diameter_mm": 4,
+            "length_mm": 11
+          }
+        ],
+        "point_deg": 118,
+        "x_mm": null
+      },
+      {
+        "name": "Feed",
+        "side": "+X",
+        "bands": [
+          {
+            "diameter_mm": 4,
+            "length_mm": 12
+          }
+        ],
+        "point_deg": 118,
+        "x_mm": null
+      },
+      {
+        "name": "Branch",
+        "side": "+Z",
+        "bands": [
+          {
+            "diameter_mm": 3,
+            "length_mm": 8
+          }
+        ],
+        "point_deg": 118,
+        "x_mm": 1.5
+      }
+    ],
+    "pairs": [
+      {
+        "first": "Left",
+        "second": "Feed",
+        "intent": "isolate",
+        "minimum_web_mm": 3
+      },
+      {
+        "first": "Left",
+        "second": "Branch",
+        "intent": "isolate",
+        "minimum_web_mm": 3
+      },
+      {
+        "first": "Feed",
+        "second": "Branch",
+        "intent": "connect",
+        "junction_diameter_mm": 1.5
+      }
+    ]
+  },
+  "depth": {
+    "basis": "虚拟钻削范围",
+    "port": "Feed",
+    "shortest_mm": 10,
+    "longest_mm": 24,
+    "step_mm": 0.1,
+    "error_mm": 0.15,
+    "point_min_deg": 116,
+    "point_max_deg": 120
+  },
+  "solidworks_plan": true
+}

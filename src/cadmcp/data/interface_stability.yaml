@@ -1,0 +1,74 @@
+# 标准接口 v1 稳定性登记（稳定元素白名单）。不在本表里的元素一律是“实验性”。
+#
+# 判定依据：
+#   * 稳定 = 已发布的稳定承诺，同一主版本内只加不删（breaking_changes 门禁）。
+#   * 实验性 = 允许在验证前调整；调整须在 interface/v1/CHANGELOG.md 记录。
+#   * 不经适配器的平台约定（信封、单位、错误码、REST 绑定，以及不碰适配器的工具）：
+#     由 tests/test_interface.py 的“绊线测试”保证——在“除 info()/capabilities() 外任何方法一调就抛错”的适配器上
+#     调用每个登记为稳定的工具，全部成功才算数。通过后即可登记稳定。
+#   * 触碰 CAD 的元素（工具、入参、能力项、spec/模型字段、SDK 方法）：必须有 SolidWorks 或 Creo 真机证据才能升为稳定：
+#     interface/v1/evidence/*.json 里 `elements` 含该元素（整类通配 <类>:* 不算）、`adapter` 是 solidworks 或 creo
+#     （真机；可直接放 scripts/win/verify_interface.py 报告的 adapter 段，模拟目标和其他 CAD 不算）、`commit` 以提交哈希开头，
+#     否则 `cadmcp interface export` 拒绝、tests/test_interface.py 也报。目前没有任何真机证据，故一律不在本表。
+#   * 免证据名单 = 下面的 `tripwire` 列表（由绊线测试保证不碰适配器的工具）加所有 platform:*；
+#     稳定元素既不在 tripwire 也不是 platform:* 就必须有证据。tripwire 只能登记整个工具（tool:<名>），必须同时在 stable 里，
+#     且 tests/test_interface.py 的绊线测试要有它的调用：合起来用到全部入参、每次成功，
+#     没有变更会话、空会话、会话里已有模型三种状态各跑一遍。
+#     只在某些入参下才碰 CAD 的工具（如 cad_change_begin 给了 sources 才碰）不属于这里。
+#   * 门禁（breaking_changes）从**旧快照**读稳定集合：只对稳定元素报不兼容，实验性元素改/删放行
+#     （仍须升次版本——只升修订号不算——并在 interface/v1/CHANGELOG.md 记一节）；
+#     稳定降回实验性算不兼容；旧快照没有 stability 段按全部稳定处理。
+#
+# 元素写法：
+#   tool:<名>                 整个工具（含其全部入参，入参里嵌套的 spec 结构也整棵算稳定）
+#   tool:<名>#<入参>           单个入参（工具本身仍实验性时可单独稳定某入参）
+#   capability:<名>
+#   schema:<模型>.<字段>       spec 模型字段，可用 .* 表示全部，如 schema:PartSpec.*；
+#                             嵌套模型按 $defs 名各自登记（schema:Hole.at），PartSpec.* 只管 PartSpec 自己那一层
+#   model:<名>.<字段>          统一原语返回模型字段
+#   sdk:<方法>                 适配器 SDK 方法
+#   platform:envelope|units|errors|rest
+#   通配：<类>:*（如 sdk:*）覆盖该类全部；tool:<名> 覆盖其全部入参。platform 四项逐个写，不用通配（测试会拦）
+# cad_calc 不碰适配器但暂不登记：它的 kind 里还有只服务个别结构的算法，登记后就不能迁出；迁完再升稳定。
+#
+# 不碰适配器、但仍是实验性的主流程工具（理由；转稳定条件。详见 docs/INTERFACE.md“稳定性与版本”）：
+#   cad_project_begin/get/put/check/expand  设计项目对象和字段还在调整（1.681.0 刚加产品几何引用）；
+#                     连续两个次版本入参不变，且按安装版用真实产品走通一遍全流程后登记。
+#   cad_plan_workflow  activities 枚举里有只服务个别结构的取值；这些取值迁出后登记。
+#   cad_apply          执行写工作区或驱动 CAD 的方法，算触碰 CAD；要真机证据。
+stable:
+  - platform:envelope
+  - platform:units
+  - platform:errors
+  - platform:rest
+  - tool:cad_get_interface
+  - tool:cad_get_workflow
+  - tool:cad_list_targets
+  - tool:cad_select_target
+  - tool:cad_get_capabilities
+  - tool:cad_search_library
+  - tool:cad_job_status
+  - tool:cad_job_cancel
+  - tool:cad_get_conventions
+  - tool:cad_find_similar
+  - tool:cad_find
+  - tool:cad_describe
+  - tool:cad_read
+  - tool:cad_run
+
+# 绊线测试覆盖的元素（免真机证据）
+tripwire:
+  - tool:cad_get_interface
+  - tool:cad_get_workflow
+  - tool:cad_list_targets
+  - tool:cad_select_target
+  - tool:cad_get_capabilities
+  - tool:cad_search_library
+  - tool:cad_job_status
+  - tool:cad_job_cancel
+  - tool:cad_get_conventions
+  - tool:cad_find_similar
+  - tool:cad_find
+  - tool:cad_describe
+  - tool:cad_read
+  - tool:cad_run

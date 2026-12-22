@@ -1,0 +1,331 @@
+{
+ "$defs": {
+  "Component": {
+   "additionalProperties": true,
+   "properties": {
+    "code": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Code"
+    },
+    "file": {
+     "default": "",
+     "title": "File",
+     "type": "string"
+    },
+    "instance": {
+     "title": "Instance",
+     "type": "string"
+    },
+    "suppressed": {
+     "default": false,
+     "title": "Suppressed",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "instance"
+   ],
+   "title": "Component",
+   "type": "object"
+  },
+  "Dimension": {
+   "additionalProperties": true,
+   "properties": {
+    "driven": {
+     "default": false,
+     "title": "Driven",
+     "type": "boolean"
+    },
+    "feature": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Feature"
+    },
+    "name": {
+     "description": "CAD 原生全名（SW D1@凸台-拉伸1；Creo d12 或命名尺寸）",
+     "title": "Name",
+     "type": "string"
+    },
+    "unit": {
+     "default": "mm",
+     "enum": [
+      "mm",
+      "deg",
+      ""
+     ],
+     "title": "Unit",
+     "type": "string"
+    },
+    "value": {
+     "title": "Value",
+     "type": "number"
+    }
+   },
+   "required": [
+    "name",
+    "value"
+   ],
+   "title": "Dimension",
+   "type": "object"
+  },
+  "Equation": {
+   "additionalProperties": true,
+   "properties": {
+    "lhs": {
+     "title": "Lhs",
+     "type": "string"
+    },
+    "rhs": {
+     "default": "",
+     "title": "Rhs",
+     "type": "string"
+    }
+   },
+   "required": [
+    "lhs"
+   ],
+   "title": "Equation",
+   "type": "object"
+  },
+  "Feature": {
+   "additionalProperties": true,
+   "properties": {
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "parents": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Parents",
+     "type": "array"
+    },
+    "suppressed": {
+     "default": false,
+     "title": "Suppressed",
+     "type": "boolean"
+    },
+    "type": {
+     "default": "",
+     "title": "Type",
+     "type": "string"
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "title": "Feature",
+   "type": "object"
+  },
+  "Property": {
+   "additionalProperties": true,
+   "properties": {
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "raw_value": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Raw Value"
+    },
+    "value": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Value"
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "title": "Property",
+   "type": "object"
+  },
+  "Variable": {
+   "additionalProperties": true,
+   "properties": {
+    "equation": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Equation"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "value": {
+     "title": "Value",
+     "type": "number"
+    }
+   },
+   "required": [
+    "name",
+    "value"
+   ],
+   "title": "Variable",
+   "type": "object"
+  }
+ },
+ "additionalProperties": true,
+ "properties": {
+  "bbox_mm": {
+   "anyOf": [
+    {
+     "items": {
+      "type": "number"
+     },
+     "type": "array"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Bbox Mm"
+  },
+  "components": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/Component"
+   },
+   "title": "Components",
+   "type": "array"
+  },
+  "configuration": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Configuration"
+  },
+  "dimensions": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/Dimension"
+   },
+   "title": "Dimensions",
+   "type": "array"
+  },
+  "equations": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/Equation"
+   },
+   "title": "Equations",
+   "type": "array"
+  },
+  "features": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/Feature"
+   },
+   "title": "Features",
+   "type": "array"
+  },
+  "kind": {
+   "enum": [
+    "part",
+    "assembly",
+    "drawing"
+   ],
+   "title": "Kind",
+   "type": "string"
+  },
+  "mass_kg": {
+   "anyOf": [
+    {
+     "type": "number"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Mass Kg"
+  },
+  "material": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Material"
+  },
+  "properties": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/Property"
+   },
+   "title": "Properties",
+   "type": "array"
+  },
+  "references": {
+   "default": [],
+   "items": {
+    "type": "string"
+   },
+   "title": "References",
+   "type": "array"
+  },
+  "variables": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/Variable"
+   },
+   "title": "Variables",
+   "type": "array"
+  }
+ },
+ "required": [
+  "kind"
+ ],
+ "title": "DocumentInfo",
+ "type": "object"
+}

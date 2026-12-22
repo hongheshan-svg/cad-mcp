@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+probe_report_*.json
+.remember/
+.claude/worktrees/
+
+# 桌面安装包构建
+build/
+dist/
+packaging/assets/
+packaging/windows/ChineseSimplified.isl
+.cache/
+.nuitka-cache/

@@ -1,0 +1,65 @@
+{
+ "name": "Pfix_cut_letter_vs_ext",
+ "part_no": "S-115",
+ "title": "测试轴",
+ "material": "45#",
+ "base": {
+  "type": "shaft",
+  "chamfer": 1.5,
+  "steps": [
+   {
+    "length": 60,
+    "diameter": 27,
+    "tolerance": "h7"
+   },
+   {
+    "length": 60,
+    "diameter": 30
+   },
+   {
+    "length": 60,
+    "diameter": 35.0
+   },
+   {
+    "length": 60,
+    "diameter": 19
+   },
+   {
+    "length": 30,
+    "diameter": 14,
+    "tolerance": "k6"
+   },
+   {
+    "length": 60,
+    "diameter": 12
+   }
+  ]
+ },
+ "features": [
+  {
+   "feature": "groove",
+   "name": "G0",
+   "type": "grinding",
+   "step": 0
+  },
+  {
+   "feature": "keyway",
+   "name": "K3",
+   "step": 3,
+   "length": 45
+  },
+  {
+   "feature": "groove",
+   "name": "G4",
+   "type": "undercut",
+   "step": 4
+  },
+  {
+   "feature": "gear",
+   "name": "Z2",
+   "step": 2,
+   "module": 2.5,
+   "teeth": 12
+  }
+ ]
+}

@@ -1,0 +1,48 @@
+{
+ "name": "Pshaft_extra3_278_106",
+ "part_no": "S-106",
+ "title": "测试轴",
+ "material": "45#",
+ "base": {
+  "type": "shaft",
+  "chamfer": 1.5,
+  "steps": [
+   {
+    "length": 20,
+    "diameter": 12,
+    "tolerance": "js6"
+   },
+   {
+    "length": 50,
+    "diameter": 16,
+    "tolerance": "js6"
+   },
+   {
+    "length": 60,
+    "diameter": 19
+   },
+   {
+    "length": 30,
+    "diameter": 22,
+    "tolerance": "f7"
+   },
+   {
+    "length": 50,
+    "diameter": 30
+   },
+   {
+    "length": 40,
+    "diameter": 25
+   }
+  ]
+ },
+ "features": [
+  {
+   "feature": "spline",
+   "name": "SP5",
+   "step": 5,
+   "fit": "sliding",
+   "length": 28
+  }
+ ]
+}

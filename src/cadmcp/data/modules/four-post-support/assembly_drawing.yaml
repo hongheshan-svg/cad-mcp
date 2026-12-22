@@ -1,0 +1,6 @@
+model: ${prefix}_Support
+title_block: {Project: "${prefix}", designer: AI}
+sections: none
+notes:
+  - 沿板宽方向通道净宽不小于 ${passage_width_mm} mm，净高不小于 ${passage_height_mm} mm。
+  - 顶板静载不超过 ${load_N} N。

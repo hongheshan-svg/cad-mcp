@@ -1,0 +1,7 @@
+name: ${prefix}_Gripping
+part_no: ${prefix}-00
+title: 气爪抓取组件
+components: "${grip_components}"
+bom_extras:
+  - {source: "lib:${grip_jaw_screw_code}", qty: 4, note: 手指固定到爪}
+  - {source: "lib:${grip_mount_screw_code}", qty: 4, note: 安装板背面拧入气爪}

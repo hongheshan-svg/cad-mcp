@@ -1,0 +1,4 @@
+model: ${prefix}_Station
+title_block: {Project: "${prefix}", designer: AI}
+notes:
+  - 气缸行程 ${cyl_stroke} mm，供气 ${pressure_MPa} MPa，活塞杆向上推，不得承受侧向力。

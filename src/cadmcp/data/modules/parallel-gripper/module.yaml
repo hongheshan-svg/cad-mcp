@@ -1,0 +1,97 @@
+entry:
+  id: module/parallel-gripper
+  title: 平行气爪抓取（外购气爪 + 一对直角手指 + 安装板，外夹）
+  summary: 气爪是外购件，外形、行程、夹持力、爪根许用力矩由调用方按厂家样本给出；生成两个手指和安装板，校核夹持力、偏载扭矩、手指强度与变形、爪根力矩和开合行程。
+  applies_when: ["friction_grip_external"]
+  excludes_when: ["must_hold_on_air_loss", "internal_grip"]
+  stages: [concept, detail]
+  functions: [grip]
+  tags: [气爪, 夹爪, 抓取, 手指, 取放]
+  related: [card/gripping, card/interference-access]
+  source: src/cadmcp/fixture_calc.py gripper_grip（力平衡、扭转摩擦、悬臂梁基本式）
+inputs:
+  - {name: gripper_model, type: string, description: 气爪订货型号（外购件，按样本填写）}
+  - {name: gripper_source, type: string, description: 下列气爪参数的出处（厂家样本名称与页码或图号）}
+  - {name: body_w_mm, type: number, unit: mm, min: 15, max: 200, description: 气爪本体沿开合方向的宽}
+  - {name: body_d_mm, type: number, unit: mm, min: 8, max: 120, description: 本体厚（垂直开合方向）}
+  - {name: body_h_mm, type: number, unit: mm, min: 15, max: 200, description: 安装底面到爪顶面的高度}
+  - {name: jaw_w_mm, type: number, unit: mm, min: 4, max: 60, description: 单个爪顶面沿开合方向的长}
+  - {name: jaw_open_x_mm, type: number, unit: mm, min: 3, max: 100, description: 张开时爪顶面安装孔组中心到气爪中心的距离}
+  - {name: stroke_per_jaw_mm, type: number, unit: mm, min: 1, max: 50, description: 单爪行程}
+  - {name: jaw_screw, type: string, choices: [M3, M4, M5], description: 爪顶面螺孔规格（每爪两个）}
+  - {name: jaw_hole_pitch_mm, type: number, unit: mm, min: 4, max: 60, description: 爪顶面两螺孔中心距（垂直开合方向）}
+  - {name: mount_screw, type: string, choices: [M3, M4, M5, M6], description: 气爪底面螺孔规格（4 个）}
+  - {name: mount_pitch_x_mm, type: number, unit: mm, min: 6, max: 180, description: 底面螺孔沿开合方向的孔距}
+  - {name: mount_pitch_y_mm, type: number, unit: mm, min: 4, max: 100, description: 底面螺孔另一方向的孔距}
+  - {name: mount_thread_depth_mm, type: number, unit: mm, min: 3, max: 20, description: 气爪底面螺孔有效深度}
+  - {name: gripper_mass_kg, type: number, unit: kg, min: 0.01, max: 20, description: 气爪质量}
+  - {name: jaw_force_N, type: number, unit: N, min: 1, max: 5000, description: 样本中本工作气压、本夹持点长度下的单指闭合力}
+  - {name: max_finger_length_mm, type: number, unit: mm, min: 5, max: 300, description: 样本允许的最大夹持点长度}
+  - {name: allow_jaw_moment_Nm, type: number, unit: N·m, min: 0.05, max: 200, description: 样本给出的爪根许用静力矩}
+  - {name: part_width_mm, type: number, unit: mm, min: 3, max: 200, description: 工件被夹两面间的宽度}
+  - {name: part_mass_kg, type: number, unit: kg, min: 0.001, max: 10, description: 工件质量}
+  - {name: cg_offset_mm, type: number, unit: mm, min: 0, max: 100, description: 工件重心偏离两指夹持轴线的距离}
+  - {name: grip_height_mm, type: number, unit: mm, min: 8, max: 150, description: 接触面中心高出爪顶面的距离（夹持点长度）}
+  - {name: pad_height_mm, type: number, unit: mm, min: 3, max: 40, description: 手指与工件接触面高度}
+  - {name: friction, type: number, min: 0.05, max: 0.8, description: 手指与工件摩擦系数（假设值，须确认）}
+  - {name: accel_m_s2, type: number, unit: m/s², min: 0, max: 30, description: 搬运最大加速度（含急停）}
+  - {name: safety_factor, type: number, min: 2, max: 8, required: false, default: 4, description: 夹持安全系数（经验取值）}
+  - {name: max_part_force_N, type: number, unit: N, min: 1, max: 10000, required: false, optional: true, description: 工件受夹面允许的最大单面力}
+  - {name: open_clearance_mm, type: number, unit: mm, min: 0.5, max: 20, required: false, default: 1, description: 张开时每侧离工件的最小间隙}
+  - {name: max_deflection_mm, type: number, unit: mm, min: 0.01, max: 1, required: false, default: 0.1, description: 手指允许变形}
+  - {name: friction_grip_external, type: boolean, description: 是否从外侧夹持并靠摩擦保持（无形锁）}
+  - {name: must_hold_on_air_loss, type: boolean, description: 失压时是否必须保持工件}
+  - {name: internal_grip, type: boolean, description: 是否为内撑}
+ports:
+  - name: base_face
+    kind: mounting
+    ref: adapter.MP_Bottom
+    description: 安装板背面，固定到机械手或直线单元
+    holes: {component: adapter, feature: Fix, screw: M6}
+    surface_mm: ["${grip_plate_l}", "${grip_plate_w}"]
+motions:
+  - name: jaw1
+    kind: linear
+    from: gripper.CS_J1Open
+    to: gripper.CS_J1Close
+    states: {open: 0, closed: 1}
+    default: open
+  - name: jaw2
+    kind: linear
+    from: gripper.CS_J2Open
+    to: gripper.CS_J2Close
+    states: {open: 0, closed: 1}
+    default: open
+action_points:
+  - {name: grip1, ref: finger1.CS_Grip, normal: [-1, 0, 0], function: grip, moves_with: jaw1}
+  - {name: grip2, ref: finger2.CS_Grip, normal: [1, 0, 0], function: grip, moves_with: jaw2}
+select:
+  - name: grip
+    func: "sizing:gripper"
+    args: {gripper_model: gripper_model, body_w_mm: body_w_mm, body_d_mm: body_d_mm, body_h_mm: body_h_mm, jaw_w_mm: jaw_w_mm, jaw_open_x_mm: jaw_open_x_mm, stroke_per_jaw_mm: stroke_per_jaw_mm, jaw_screw: jaw_screw, jaw_hole_pitch_mm: jaw_hole_pitch_mm, mount_screw: mount_screw, mount_pitch_x_mm: mount_pitch_x_mm, mount_pitch_y_mm: mount_pitch_y_mm, mount_thread_depth_mm: mount_thread_depth_mm, gripper_mass_kg: gripper_mass_kg, jaw_force_N: jaw_force_N, part_width_mm: part_width_mm, part_mass_kg: part_mass_kg, cg_offset_mm: cg_offset_mm, grip_height_mm: grip_height_mm, pad_height_mm: pad_height_mm, friction: friction, accel_m_s2: accel_m_s2, safety_factor: safety_factor, open_clearance_mm: open_clearance_mm, max_deflection_mm: max_deflection_mm, prefix: prefix, max_part_force_N: max_part_force_N}
+checks:
+  - {name: 单指闭合力不小于需要的夹持力, left: jaw_force_N, op: ">=", right: grip_required_force_N, unit: N}
+  - {name: 直线与扭转摩擦合成利用率, left: grip_combined_utilization, op: "<=", right: "1"}
+  - {name: 爪根力矩, left: grip_jaw_moment_Nm, op: "<=", right: allow_jaw_moment_Nm, unit: N·m}
+  - {name: 夹持点长度不超过样本允许值, left: grip_height_mm, op: "<=", right: max_finger_length_mm, unit: mm}
+  - {name: 手指弯曲应力, left: grip_finger_stress_MPa, op: "<=", right: "80", unit: MPa}
+  - {name: 手指变形, left: grip_finger_deflection_mm, op: "<=", right: max_deflection_mm, unit: mm}
+  - {name: 单爪行程够张开和夹紧余量, left: stroke_per_jaw_mm, op: ">=", right: open_clearance_mm + 1, unit: mm}
+acceptance:
+  - 张开时两指间距 ${grip_open_gap} mm，闭合到底 ${grip_closed_gap} mm，工件宽 ${part_width_mm} mm
+  - 夹住工件在最大加速度下搬运和急停不滑移、不翻转
+assumptions:
+  - 气爪参数出处：${gripper_source}。本模板不核实样本数值，须由人核对
+  - 摩擦系数 ${friction}、安全系数 ${safety_factor} 为假设值；手指许用应力 80 MPa（6061-T6 保守取值）
+  - 占位块按气爪质量折算密度（规则 R018 会提示密度与铝材不同，属预期）
+  - 气爪在模型里只是外形占位块，爪、气口、传感器槽未建模；干涉须用厂家模型复核
+  - 失压保持未考虑；需要时另选带弹簧保持的气爪或加机械保持
+  - 爪部定位销、防松、手指装配后的同步磨削未设计
+hardware:
+  - {code: "${grip_jaw_screw_code}", component: finger1, feature: Jaw}
+  - {code: "${grip_jaw_screw_code}", component: finger2, feature: Jaw}
+  - {code: "${grip_mount_screw_code}", component: adapter, feature: Gripper}
+specs:
+  parts: [gripper.yaml, finger.yaml, adapter.yaml]
+  assembly: assembly.yaml
+  drawings: [finger_drawing.yaml, adapter_drawing.yaml, assembly_drawing.yaml]

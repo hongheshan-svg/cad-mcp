@@ -1,0 +1,104 @@
+entry:
+  id: module/pneumatic-push
+  title: 气缸直推（立柱式竖直上推工位）
+  summary: 底板、两根 4040 型材立柱和安装板；ISO 15552 气缸前盖贴安装板下面挂装，活塞杆穿过安装板竖直向上直推，按推力和行程选缸。
+  applies_when: ["side_load_N == 0"]
+  excludes_when: ["needs_guide", "speed_mm_s > 500"]
+  stages: [concept, detail]
+  functions: [push]
+  tags: [气缸, 直推, 工位]
+  source: examples/cylinder_station.py；src/cadmcp/calc.py cylinder；library.yaml CYL-ISO*（厂家样本两来源核对）
+inputs:
+  - {name: stroke_mm, type: number, unit: mm, min: 1, max: 2000, description: 所需工作行程}
+  - {name: thrust_N, type: number, unit: N, min: 1, max: 100000, description: 伸出（向上）方向所需推力（含工件和推头重量、摩擦）}
+  - {name: pressure_MPa, type: number, unit: MPa, min: 0.15, max: 0.9, description: 气缸处最低供气表压（本模板校核范围 0.15–0.9）}
+  - {name: load_rate, type: number, min: 0.1, max: 0.85, description: 气缸负载率上限，无默认值，由使用者给出依据}
+  - {name: install_height_mm, type: number, unit: mm, min: 80, max: 600, description: 底板下面到气缸前盖安装面（即安装板下面）的高度；缸体挂在其下方，活塞杆向上伸出}
+  - {name: side_load_N, type: number, unit: N, min: 0, description: 作用于活塞杆的侧向力；本结构不承受侧载，须为 0}
+  - {name: needs_guide, type: boolean, description: 是否要求导向或防转}
+  - {name: speed_mm_s, type: number, unit: mm/s, min: 0, description: 所需速度；超过 500 需缓冲与动能校核，本模板不覆盖}
+ports:
+  - name: base_face
+    kind: mounting
+    ref: base.MP_Bottom
+    description: 底板下面，固定到机架
+    holes: {component: base, feature: Fix, screw: M8}
+    surface_mm: ["${base_L}", "${base_W}"]
+  - name: rod_end
+    kind: output
+    ref: cyl.CS_RodEnd
+    description: 活塞杆螺纹根部（缩回位置；伸出位置为 cyl.CS_RodEndExt），连接推头
+    normal: [0, 0, -1]
+    moves_with: rod
+motions:
+  - name: rod
+    kind: linear
+    from: cyl.CS_RodEnd
+    to: cyl.CS_RodEndExt
+    # required = 工艺行程终点；extended = 气缸走到底，有超行程时须靠限位避免到达
+    states: {retracted: 0, required: "${required_ratio}", extended: 1}
+    default: retracted
+    section_mm: "${cyl_rod_dia}"
+    tip_mm: "${cyl_rod_am}"
+action_points:
+  - {name: push, ref: cyl.CS_RodEnd, normal: [0, 0, -1], moves_with: rod, function: push}
+select:
+  - name: cyl
+    func: cylinder_from_library
+    args: {stroke_mm: stroke_mm, thrust_N: thrust_N, pressure_MPa: pressure_MPa, load_rate: load_rate}
+  - {name: post, func: metric_holes, args: {size: "'M8'"}}
+  - {name: seat, func: counterbore_plate, args: {size: "'M8'"}}
+  - name: post_base_screw
+    func: screw_from_library
+    args: {size: "'M8'", grip_mm: base_T - post_cbore_depth, min_engagement_d: 1, max_engagement_mm: 20}
+  - name: post_top_screw
+    func: screw_from_library
+    args: {size: "'M8'", grip_mm: plate_T - post_cbore_depth, min_engagement_d: 1, max_engagement_mm: 20}
+  - name: cyl_screw
+    func: screw_from_library
+    args: {size: cyl_thread, grip_mm: plate_T, min_engagement_d: 1, max_engagement_mm: cyl_thread_depth - 2}
+derived:
+  - {name: base_T, expr: "15", unit: mm, description: 底板厚}
+  - {name: plate_T, expr: seat_T, unit: mm, description: 气缸安装板厚}
+  - {name: post_L, expr: install_height_mm - base_T, unit: mm, description: 立柱下料长度}
+  - {name: overtravel, expr: cyl_stroke - stroke_mm, unit: mm, description: 气缸行程超出工艺行程的量（须限位）}
+  - {name: required_ratio, expr: stroke_mm / cyl_stroke, description: 工艺行程终点的运动比例}
+  - {name: rear_gap, expr: post_L - cyl_rear_length, unit: mm, description: 缸体后端到底板上面的净距}
+  - {name: rod_above, expr: cyl_rod_retract - plate_T, unit: mm, description: 缩回时活塞杆螺纹根部高出安装板上面}
+  - {name: pitch, expr: "ceil((cyl_body_width + 80) / 10) * 10", unit: mm, description: 立柱中心距}
+  - {name: plate_L, expr: pitch + 40, unit: mm, description: 安装板长}
+  - {name: plate_W, expr: "ceil((cyl_body_width + 30) / 10) * 10", unit: mm, description: 安装板宽}
+  - {name: base_L, expr: plate_L + 100, unit: mm, description: 底板长}
+  - {name: base_W, expr: plate_W + 100, unit: mm, description: 底板宽}
+checks:
+  - {name: 理论推力乘负载率不小于所需推力, left: cyl_available_N, op: ">=", right: thrust_N, unit: N}
+  - {name: 气缸行程不小于所需行程, left: cyl_stroke, op: ">=", right: stroke_mm, unit: mm}
+  - {name: 气缸安装板沉孔头下余厚, left: plate_T - post_cbore_depth, op: ">=", right: seat_min_floor, unit: mm}
+  - {name: 底板沉孔头下余厚, left: base_T - post_cbore_depth, op: ">=", right: seat_min_floor, unit: mm}
+  - {name: 缸体后端与底板上面净距, left: rear_gap, op: ">=", right: "10", unit: mm}
+  - {name: 缩回时杆端高出气缸螺钉头, left: rod_above, op: ">=", right: cyl_screw_dia + 2, unit: mm}
+acceptance:
+  - 气缸前盖安装面（安装板下面）距底板下面 ${install_height_mm} mm，活塞杆经安装板止口孔向上穿出
+  - 缩回时活塞杆螺纹根部高出安装板上面 ${rod_above} mm，缸体后端与底板净距 ${rear_gap} mm
+  - 气缸全行程 ${cyl_stroke} mm 往复无卡滞，活塞杆不受侧向力
+  - 工艺行程 ${stroke_mm} mm（运动状态 required）；气缸行程超出 ${overtravel} mm，超出量不为 0 时须由外部限位挡住
+  - 在 ${pressure_MPa} MPa 下实测推力不小于 ${thrust_N} N
+assumptions:
+  - 推送方向竖直向上（伸出为上推，按整缸径面积计算）；缩回靠气缸拉回，未校核缩回力
+  - 沉孔头下余厚不小于螺钉直径一半（与 base-plate 固定孔同一准则，经验值）；安装板取满足它的最薄档位 ${plate_T} mm
+  - 运动状态 extended 是气缸自身行程终点，超出工艺行程时不是正常工作位置；本模板未设计限位件
+  - 板厚（底板 15）、立柱两侧装拆余量 20 mm、板边余量、缸后端净距 10 mm 按经验取值，未做刚度计算
+  - 立柱型材按 4040 端面中心攻 M8；立柱稳定性和整架刚度未校核
+  - 气缸螺钉从安装板上面穿过拧入前盖，钉头露出板面；拧入长度不少于 1 倍直径且比前盖螺孔深 ${cyl_thread_depth} mm 少 2 mm 以上
+  - 上推时气缸螺钉受拉，未做强度和预紧校核
+  - 气缸安装尺寸取多家样本一致值（未核对 ISO 15552 原文），订货型号的气口朝向、缸体截面须按供应商样本核对
+  - 行程按公称值比较，未留缓冲和超程余量；推力按静态计算，未计背压和惯性
+  - 底板固定到机架的螺钉未列入明细表
+hardware:
+  - {code: "${post_base_screw_code}", component: base, feature: Post}
+  - {code: "${post_top_screw_code}", component: plate, feature: Post}
+  - {code: "${cyl_screw_code}", component: plate, feature: Cyl_Screw, seat: exit}
+specs:
+  parts: [base.yaml, plate.yaml]
+  assembly: assembly.yaml
+  drawings: [base_drawing.yaml, plate_drawing.yaml, assembly_drawing.yaml]

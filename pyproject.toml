@@ -1,0 +1,53 @@
+[project]
+name = "cadmcp"
+version = "0.1.1"
+description = "Unified MCP platform for SolidWorks and Creo (spec-driven modeling and drawings)"
+requires-python = ">=3.12"
+readme = "README.md"
+license = "LicenseRef-Proprietary"
+license-files = ["LICENSE"]
+dependencies = [
+    "cryptography>=43",
+    "httpx>=0.27",
+    "mcp>=1.20",
+    "ortools>=9.10",
+    "pillow>=11",
+    "pydantic>=2.9",
+    "pypdfium2>=5",
+    "pyyaml>=6",
+    "xlrd>=2.0.1",
+]
+
+[project.optional-dependencies]
+step = ["cadquery-ocp-novtk==8.0.1.1.0; python_version < '3.15'"]
+windows = ["pywin32>=306; sys_platform == 'win32'", "creopyson>=0.7"]
+desktop = [
+    "pyside6-essentials>=6.8",
+]
+
+[project.scripts]
+cadmcp = "cadmcp.cli:main"
+cadmcp-desktop = "cadmcp.desktop.app:main"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+# Install the same skill tree that the desktop build embeds.
+data = { purelib = "skills" }
+wheel-exclude = ["**/__pycache__/**", "**/*.pyc"]
+source-exclude = ["**/__pycache__/**", "**/*.pyc"]
+
+[dependency-groups]
+build = [
+    "nuitka>=2.5",
+]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-xdist>=3.8.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

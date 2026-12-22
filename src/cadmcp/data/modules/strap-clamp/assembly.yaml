@@ -1,0 +1,7 @@
+name: ${prefix}_StrapClamp
+part_no: ${prefix}-00
+title: 螺旋压板组件
+components: "${clamp_components}"
+bom_extras:
+  - {source: "lib:${screw_long_code}", qty: 1, note: 压紧螺钉（加自制垫圈）}
+  - {source: "lib:${post_code}", qty: 1, note: 支承柱固定}

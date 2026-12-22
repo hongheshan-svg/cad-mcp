@@ -1,0 +1,1 @@
+"""Native FreeCAD adapter."""

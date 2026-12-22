@@ -1,0 +1,13 @@
+name: ${prefix}_Support
+part_no: ${prefix}-00
+title: 双板四柱支架
+parameters: {PX: "${PX}", PY: "${PY}", T: "${plate_T}", H: "${post_H}"}
+components:
+  - {id: Bottom, source: "part:${prefix}_Bottom"}
+  - {id: Post1, source: "part:${prefix}_Post", place: {offset: ["-PX/2", "-PY/2", T], mode: fixed}}
+  - {id: Post2, source: "part:${prefix}_Post", place: {offset: ["PX/2", "-PY/2", T], mode: fixed}}
+  - {id: Post3, source: "part:${prefix}_Post", place: {offset: ["-PX/2", "PY/2", T], mode: fixed}}
+  - {id: Post4, source: "part:${prefix}_Post", place: {offset: ["PX/2", "PY/2", T], mode: fixed}}
+  - {id: Top, source: "part:${prefix}_Top", place: {offset: [0, 0, T+H], mode: fixed}}
+bom_extras:
+  - {source: "lib:${fastener_code}", qty: 8, note: 两端固定立柱}

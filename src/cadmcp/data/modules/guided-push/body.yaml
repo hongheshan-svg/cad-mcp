@@ -1,0 +1,18 @@
+name: ${prefix}_GuideBody
+part_no: ${prefix}-01
+title: 导向座
+material: AL6061-T6
+surface_treatment: 阳极氧化黑
+parameters: {L: "${unit_body_l}", W: "${unit_body_w}", T: "${unit_body_t}", P: "${unit_pitch}"}
+base: {type: extrude, thickness: T, profile: {shape: rect, width: L, height: W}}
+features:
+  - {feature: mount, name: Cyl, item: "${unit_cyl_code}", face: bottom}
+  - {feature: hole, name: Bush, type: simple, size: "${unit_bush_od}", tolerance: H7, chamfer: 0.5, positions: [["-P/2", 0], ["P/2", 0]]}
+  - {feature: hole, name: Fix, type: counterbore, size: M8, positions: [["-${unit_mx}", "-${unit_my}"], ["${unit_mx}", "-${unit_my}"], ["-${unit_mx}", "${unit_my}"], ["${unit_mx}", "${unit_my}"]]}
+datums:
+  - {name: A, target: "face:bottom"}
+tolerances:
+  - {type: perpendicularity, value: 0.02, target: "hole:Bush", datums: [A]}
+roughness:
+  - {target: "face:bottom", ra: 1.6}
+  - {target: "hole:Bush", ra: 1.6}

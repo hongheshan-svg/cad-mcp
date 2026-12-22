@@ -1,0 +1,14 @@
+[project]
+name = "cadmcp-example-cad"
+version = "0.1.0"
+description = "CAD-MCP 适配器模板：复制本目录，改名后逐项实现"
+requires-python = ">=3.12"
+dependencies = ["cadmcp"]
+
+# 关键：登记入口点。节点配置 workers 里写 adapter: example-cad 即可使用本适配器。
+[project.entry-points."cadmcp.adapters"]
+example-cad = "cadmcp_example_cad.adapter:ExampleCadAdapter"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"

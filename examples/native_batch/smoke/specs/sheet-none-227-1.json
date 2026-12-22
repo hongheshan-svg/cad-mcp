@@ -1,0 +1,40 @@
+{
+ "name": "Psheet_none_227_1",
+ "part_no": "SM-1",
+ "title": "测试钣金",
+ "material": "SPCC",
+ "category": "sheet_metal",
+ "base": {
+  "type": "sheet_metal",
+  "profile": {
+   "shape": "rect",
+   "width": 150,
+   "height": 40
+  },
+  "thickness": 1.5,
+  "flanges": [
+   {
+    "edge": "left",
+    "length": 15
+   },
+   {
+    "edge": "back",
+    "length": 30
+   }
+  ]
+ },
+ "features": [
+  {
+   "feature": "hole",
+   "name": "H",
+   "type": "simple",
+   "size": 6,
+   "positions": [
+    [
+     0,
+     0
+    ]
+   ]
+  }
+ ]
+}

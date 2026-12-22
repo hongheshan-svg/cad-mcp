@@ -1,0 +1,60 @@
+entry:
+  id: module/rod-pusher
+  title: 气缸推头（杆端螺纹连接的方形推块）
+  summary: 方钢推块下端盲螺纹孔旋在气缸活塞杆端，杆端细牙薄螺母并紧防松；上面为平面，可带四个连接螺孔。
+  applies_when: ["load_is_centered", "load_is_static"]
+  stages: [concept, detail]
+  functions: [push]
+  tags: [气缸, 推头, 杆端]
+  source: library.yaml CYL-ISO*（杆端螺纹与长度）、NUT-*-thin；standards.py 细牙螺纹表
+inputs:
+  - {name: cylinder, type: string, description: 气缸库编码（与推送机构选中的气缸一致），杆端螺纹规格和长度从库里读取}
+  - {name: top_screw, type: string, choices: [none, M4, M5, M6, M8], required: false, default: none, description: 上面连接螺孔规格（四个，正方形分布），none 不开}
+  - {name: top_pitch_mm, type: number, unit: mm, min: 0, max: 200, required: false, default: 0, description: 上面螺孔正方形孔距，0 取避开中心螺纹孔、且对接板沉孔间壁不小于 2 mm 的最小值}
+  - {name: side_mm, type: number, unit: mm, min: 0, max: 55, required: false, default: 0, description: 推块边长（同时是扳手对边），0 按最小壁厚取扳手系列值}
+  - {name: min_engagement_d, type: number, min: 1, max: 2, required: false, default: 1, description: 杆端螺纹旋合长度下限（倍直径）}
+  - {name: load_is_centered, type: boolean, description: 载荷合力是否通过活塞杆轴线（无偏心、无倾覆力矩）}
+  - {name: load_is_static, type: boolean, description: 载荷是否无冲击、无交变}
+ports:
+  - name: rod_socket
+    kind: mounting
+    ref: head.CS_Rod
+    description: 杆端螺纹根部（杆肩）平面，与气缸 rod_end 相配；薄螺母占 ${rod_nut_m} mm，推块下面在其上
+    normal: [0, 0, -1]
+    dof: fixed
+    thread: "${rod_thread}"
+  - name: top_face
+    kind: output
+    ref: head.MP_Top
+    description: 推块上面，推送承载面
+    holes: "${rod_top_holes}"
+    surface_mm: ["${rod_side}", "${rod_side}"]
+action_points:
+  - {name: push, ref: head.MP_Top, function: push}
+select:
+  - name: rod
+    func: "sizing:rod_head"
+    args: {cylinder: cylinder, top_screw: top_screw, top_pitch_mm: top_pitch_mm, side_mm: side_mm, min_engagement_d: min_engagement_d}
+checks:
+  - {name: 杆端螺纹旋合长度, left: rod_engagement, op: ">=", right: rod_min_engagement, unit: mm}
+  - {name: 盲孔螺纹深度留有余量（杆端不顶死）, left: rod_thread_depth - rod_am, op: ">=", right: "2", unit: mm}
+  - {name: 中心螺纹孔最小壁厚, left: rod_wall, op: ">=", right: rod_min_wall, unit: mm}
+  - {name: 推块对边不小于锁紧螺母对边, left: rod_side, op: ">=", right: rod_nut_s, unit: mm}
+acceptance:
+  - 推块拧到 ${rod_thread} 杆端后不顶死杆端，薄螺母与推块下面并紧，上面与活塞杆轴线垂直
+  - 推块下面到杆肩距离不小于螺母厚 ${rod_nut_m} mm，旋合长度不小于 ${rod_min_engagement} mm
+  - 扳手对边 ${rod_side} mm，螺母对边 ${rod_nut_s} mm
+assumptions:
+  - 截面取方形：方钢下料即得两对扳手平面和四孔安装面，不需车削加铣扁
+  - 只适用于载荷合力通过活塞杆轴线的静载；不导向、不防转，偏心载荷或侧向力须另设导向机构
+  - 材料 45#、发黑；螺纹和推块强度、并紧力矩未校核
+  - 防松靠杆端薄螺母并紧推块下面，螺母按贴住杆肩的最低位置建模；上调高度会减少旋合长度
+  - 最小壁厚取 max(4, 0.5d)、孔底余厚取 max(4, 0.5d)、盲孔螺纹深取杆端螺纹长加 2 mm、底孔比螺纹深多 max(0.5d, 3P)，均为经验取值
+  - 上面螺孔螺纹深取 2d（经验取值），连接螺钉由总装按夹持厚度选取
+  - 孔口倒角未建模；推块高度已计入底孔钻尖深度
+hardware:
+  - {code: "${rod_nut_code}", component: head, feature: RodThread}
+specs:
+  parts: [head.yaml]
+  assembly: assembly.yaml
+  drawings: [head_drawing.yaml, assembly_drawing.yaml]

@@ -1,0 +1,72 @@
+{
+ "name": "Pplate_cast_19_33",
+ "part_no": "F-33",
+ "title": "测试板",
+ "material": "ZG270-500",
+ "base": {
+  "type": "extrude",
+  "profile": {
+   "shape": "rect",
+   "width": 80,
+   "height": 200
+  },
+  "thickness": 5
+ },
+ "features": [
+  {
+   "feature": "hole",
+   "name": "H0",
+   "type": "countersink",
+   "size": "M10",
+   "positions": [
+    [
+     -20,
+     -80
+    ],
+    [
+     -20,
+     80
+    ],
+    [
+     20,
+     -80
+    ],
+    [
+     20,
+     80
+    ]
+   ]
+  },
+  {
+   "feature": "hole",
+   "name": "H1",
+   "type": "simple",
+   "size": 12,
+   "positions": [
+    [
+     -20,
+     -80
+    ],
+    [
+     -20,
+     80
+    ],
+    [
+     20,
+     -80
+    ],
+    [
+     20,
+     80
+    ]
+   ]
+  }
+ ],
+ "category": "casting",
+ "casting": {
+  "process": "sand",
+  "machined_faces": [
+   "top"
+  ]
+ }
+}

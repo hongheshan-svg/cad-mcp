@@ -1,0 +1,17 @@
+name: ${prefix}_Base
+part_no: ${prefix}-01
+title: 底板
+material: Q235
+surface_treatment: 发黑
+parameters: {L: "${base_L}", W: "${base_W}", T: "${base_T}", e: 20, pitch: "${pitch}"}
+base: {type: extrude, thickness: T, profile: {shape: rect, width: L, height: W, corner_radius: 5}}
+features:
+  - feature: hole
+    name: Fix
+    type: counterbore
+    size: M8
+    pattern: {kind: grid, origin: ["-L/2+e", "-W/2+e"], nx: 2, ny: 2, dx: L-2*e, dy: W-2*e}
+  - {feature: hole, name: Post, type: counterbore, size: M8, face: bottom, positions: [["-pitch/2", 0], ["pitch/2", 0]]}
+references:
+  - {name: CS_PostL, origin: ["-pitch/2", 0, T]}
+  - {name: CS_PostR, origin: ["pitch/2", 0, T]}

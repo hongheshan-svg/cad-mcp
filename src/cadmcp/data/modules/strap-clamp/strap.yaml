@@ -1,0 +1,12 @@
+name: ${prefix}_Strap
+part_no: ${prefix}-03
+title: 长槽压板
+material: "45#"
+surface_treatment: 发黑
+parameters: {L: "${clamp_length}", B: "${clamp_width}", H: "${clamp_thickness}"}
+base: {type: extrude, thickness: H, profile: {shape: rect, width: L, height: B, center: ["${clamp_center_x}", 0]}}
+features:
+  - {feature: pocket, name: Slot, depth: through, profile: {shape: slot, length: "${clamp_slot_length}", width: "${clamp_slot}", center: ["${clamp_slot_center}", 0]}}
+  - {feature: boss, name: Pad, face: top, height: "${clamp_pad_h}", profile: {shape: rect, width: "${clamp_pad_l}", height: B}}
+references:
+  - {name: CS_Press, origin: [0, 0, "${clamp_thickness}+${clamp_pad_h}"]}

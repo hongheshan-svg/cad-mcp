@@ -1,0 +1,9 @@
+name: ${prefix}_Heel
+part_no: ${prefix}-02
+title: 压板支承柱
+material: "45#"
+surface_treatment: 发黑
+parameters: {H: "${clamp_heel_h}", D: "${clamp_post}"}
+base: {type: shaft, steps: [{length: H, diameter: D}]}
+features:
+  - {feature: hole, name: TapBottom, type: tapped, size: M8, face: bottom, depth: 20, thread_depth: 16, positions: [[0, 0]]}

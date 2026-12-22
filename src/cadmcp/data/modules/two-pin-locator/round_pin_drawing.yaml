@@ -1,0 +1,4 @@
+model: ${prefix}_RoundPin
+title_block: {Project: "${prefix}", Quantity: "1", designer: AI}
+notes:
+  - 整体淬火 40~45HRC，淬火后磨外圆。

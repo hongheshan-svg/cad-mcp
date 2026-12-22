@@ -1,0 +1,63 @@
+{
+  "part": "Demo-Pilot-03",
+  "basis": "试算样例。所有尺寸和同单位单价均为假设，非实际报价。",
+  "outer": [
+    {
+      "start_mm": 0,
+      "end_mm": 4,
+      "diameter_mm": 70
+    },
+    {
+      "start_mm": 4,
+      "end_mm": 12,
+      "diameter_mm": 46.8
+    }
+  ],
+  "passage": {
+    "shaft_max_mm": 29.8,
+    "max_axis_offset_mm": 0.04,
+    "required_radial_gap_mm": 0.05,
+    "diameter_increment_mm": 0.05
+  },
+  "bore_pm_mm": 0.02,
+  "outer_diameter_loss_mm": 0.06,
+  "bore_to_outer_offset_mm": 0.03,
+  "minimum_radial_wall_mm": 7.2,
+  "seat": {
+    "basis": "假设座孔及连续支承端面，固定轴向站位，示例仅供复核",
+    "stop_face": "low_x",
+    "min_bore": [
+      {
+        "start_mm": 4,
+        "end_mm": 18,
+        "diameter_mm": 47.3
+      }
+    ],
+    "flat_inner_max_mm": 49,
+    "flat_outer_min_mm": 74,
+    "max_axis_offset_mm": 0.04,
+    "outer_diameter_gain_mm": 0.04,
+    "flange_edge_loss_mm": 0.6,
+    "required_radial_gap_mm": 0.08,
+    "required_support_mm2": 1600,
+    "shoulder": {
+      "root_radius_max_mm": 0.5,
+      "entry_chamfer_min_mm": 0.4,
+      "pilot": {
+        "entry_bore_max_mm": 47.34,
+        "radial_play_limit_mm": 0.3,
+        "entry_chamfer_max_mm": 0.56,
+        "minimum_engagement_mm": 6.8
+      }
+    }
+  },
+  "locator_chamfer": {
+    "size_mm": 0.5,
+    "maximum_mm": 0.55
+  },
+  "pilot_search": {
+    "diameter_increment_mm": 0.01,
+    "play_reserve_mm": 0.004,
+    "gap_reserve_mm": 0.004
+  }
+}

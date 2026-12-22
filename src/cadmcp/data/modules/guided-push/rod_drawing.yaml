@@ -1,0 +1,4 @@
+model: ${prefix}_GuideRod
+title_block: {Project: "${prefix}", Quantity: "2", designer: AI}
+notes:
+  - 外圆高频淬火 40~45HRC 后磨削，两根同批加工。

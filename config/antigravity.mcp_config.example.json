@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "cad": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--project",
+        "/path/to/cad-mcp",
+        "cadmcp",
+        "serve",
+        "--stdio"
+      ],
+      "env": {
+        "CADMCP_NODE_CONFIG": "/path/to/node.yaml"
+      },
+      "timeoutSeconds": 300
+    }
+  }
+}

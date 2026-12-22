@@ -1,0 +1,45 @@
+{
+ "name": "Pshaft_extra_506_94",
+ "part_no": "S-94",
+ "title": "测试轴",
+ "material": "45#",
+ "base": {
+  "type": "shaft",
+  "chamfer": 0.5,
+  "steps": [
+   {
+    "length": 40,
+    "diameter": 42
+   },
+   {
+    "length": 50,
+    "diameter": 47
+   },
+   {
+    "length": 25,
+    "diameter": 50
+   },
+   {
+    "length": 80,
+    "diameter": 55,
+    "tolerance": "m6"
+   }
+  ],
+  "end_holes": [
+   {
+    "side": "end",
+    "size": "M16",
+    "depth": 24
+   }
+  ]
+ },
+ "features": [
+  {
+   "feature": "keyway",
+   "name": "K3",
+   "step": 3,
+   "length": 56
+  }
+ ],
+ "auto_precision": true
+}

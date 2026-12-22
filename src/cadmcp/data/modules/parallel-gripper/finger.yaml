@@ -1,0 +1,12 @@
+name: ${prefix}_Finger
+part_no: ${prefix}-02
+title: 气爪手指
+material: AL6061-T6
+surface_treatment: 阳极氧化黑
+parameters: {Lf: "${grip_foot_l}", B: "${grip_finger_b}", T: "${grip_foot_t}"}
+base: {type: extrude, thickness: T, profile: {shape: rect, width: Lf, height: B, center: ["${grip_foot_center}", 0]}}
+features:
+  - {feature: boss, name: Upright, face: top, height: "${grip_upright}", profile: {shape: rect, width: "${grip_finger_t}", height: B, center: ["${grip_upright_center}", 0]}}
+  - {feature: hole, name: Jaw, type: counterbore, size: "${jaw_screw}", positions: [[0, "-${grip_pitch_jaw}/2"], [0, "${grip_pitch_jaw}/2"]]}
+references:
+  - {name: CS_Grip, origin: ["${grip_inner}", 0, "${grip_grip_z}"]}

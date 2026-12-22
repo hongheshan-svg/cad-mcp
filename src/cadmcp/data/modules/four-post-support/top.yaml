@@ -1,0 +1,14 @@
+name: ${prefix}_Top
+part_no: ${prefix}-02
+title: 支架顶板
+material: Q235
+surface_treatment: 发黑
+parameters: {L: "${plate_length_mm}", W: "${plate_width_mm}", T: "${plate_T}", PX: "${PX}", PY: "${PY}"}
+base: {type: extrude, thickness: T, profile: {shape: rect, width: L, height: W}}
+features:
+  - feature: hole
+    name: PostHole
+    type: counterbore
+    size: ${screw}
+    face: top
+    positions: [["-PX/2", "-PY/2"], ["PX/2", "-PY/2"], ["-PX/2", "PY/2"], ["PX/2", "PY/2"]]

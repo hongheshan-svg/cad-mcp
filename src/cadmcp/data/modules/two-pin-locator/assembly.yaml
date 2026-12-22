@@ -1,0 +1,4 @@
+name: ${prefix}_Locator
+part_no: ${prefix}-00
+title: 一面两销定位座
+components: "${loc_components}"

@@ -1,0 +1,67 @@
+{
+ "name": "Pdisc_none_156_96",
+ "part_no": "D-96",
+ "title": "端盖",
+ "material": "45#",
+ "base": {
+  "type": "extrude",
+  "profile": {
+   "shape": "circle",
+   "diameter": 250
+  },
+  "thickness": 10
+ },
+ "features": [
+  {
+   "feature": "hole",
+   "name": "Bore",
+   "type": "simple",
+   "size": 25,
+   "positions": [
+    [
+     0,
+     0
+    ]
+   ],
+   "tolerance": "H7"
+  },
+  {
+   "feature": "hole",
+   "name": "PC",
+   "type": "clearance",
+   "size": "M5",
+   "pattern": {
+    "kind": "circular",
+    "radius": 62,
+    "count": 6,
+    "start_angle": 30
+   }
+  }
+ ],
+ "datums": [
+  {
+   "name": "A",
+   "target": "hole:Bore"
+  }
+ ],
+ "tolerances": [
+  {
+   "type": "circular_runout",
+   "value": 0.02,
+   "target": "face:top",
+   "datums": [
+    "A"
+   ]
+  }
+ ],
+ "roughness": [
+  {
+   "target": "hole:Bore",
+   "ra": 1.6
+  },
+  {
+   "target": "face:top",
+   "ra": 3.2
+  }
+ ]
+}

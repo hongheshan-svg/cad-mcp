@@ -1,0 +1,10 @@
+model: ${prefix}_StrapClamp
+title_block: {Project: "${prefix}", designer: AI}
+dimensions: none
+sections: none
+views: [{type: front}, {type: top}, {type: iso}]
+notes:
+  - 拧紧力矩 ${clamp_torque_Nm} N·m，压紧螺钉 ${clamp_size}。
+  - 压点高出底板上面 ${clamp_work_height}。
+  - 压点到螺钉 ${clamp_a}，螺钉到支承柱 ${clamp_b}。
+  - 松开后压板后退 ${clamp_retract} 取放工件。

@@ -1,0 +1,57 @@
+entry:
+  id: module/base-plate
+  title: 机架底板
+  summary: 承载一到多个机构的矩形钢底板；按给定孔组在上面攻螺纹孔，四角沉头孔固定到机架。
+  applies_when: ["load_is_static"]
+  stages: [concept, detail]
+  functions: [support]
+  tags: [底板, 机架, 总装]
+  source: standards.py 螺纹/沉孔表、rules.py R002/R005/R006 的项目预筛值
+inputs:
+  - {name: length_mm, type: number, unit: mm, min: 100, max: 2000, description: 板长（X）}
+  - {name: width_mm, type: number, unit: mm, min: 100, max: 1500, description: 板宽（Y）}
+  - {name: thickness_mm, type: number, unit: mm, min: 10, max: 60, description: 板厚}
+  - name: holes
+    type: array
+    description: 上面的螺纹孔组，按所配机构的安装孔填；孔组中心相对板中心
+    min_items: 1
+    max_items: 24
+    item_fields:
+      - {name: center_x, type: number, unit: mm, description: 孔组中心 X}
+      - {name: center_y, type: number, unit: mm, description: 孔组中心 Y}
+      - {name: pitch_x, type: number, unit: mm, min: 0, description: X 向孔距，0 表示该向只有一排}
+      - {name: pitch_y, type: number, unit: mm, min: 0, description: Y 向孔距，0 表示该向只有一排}
+      - {name: screw, type: string, choices: [M6, M8, M10, M12], description: 螺纹规格（粗牙）}
+  - {name: frame_screw, type: string, choices: [M8, M10, M12], required: false, default: M10, description: 四角固定到机架的内六角螺钉}
+  - {name: frame_inset_mm, type: number, unit: mm, min: 10, max: 200, required: false, default: 20, description: 四角固定孔中心到板边}
+  - {name: load_is_static, type: boolean, description: 载荷是否为无冲击、无交变的静载}
+ports:
+  - name: top_face
+    kind: output
+    ref: base.MP_Top
+    description: 底板上面，安装各机构
+    capacity: many
+    holes: "${layout_top_holes}"
+  - name: frame_face
+    kind: mounting
+    ref: base.MP_Bottom
+    description: 底板下面，用四角沉头孔固定到机架
+    holes: {component: base, feature: FrameFix, screw: "${frame_screw}"}
+    surface_mm: ["${length_mm}", "${width_mm}"]
+select:
+  - name: layout
+    func: "sizing:hole_layout"
+    args: {holes: holes, length_mm: length_mm, width_mm: width_mm, thickness_mm: thickness_mm, frame_screw: frame_screw, frame_inset_mm: frame_inset_mm}
+acceptance:
+  - 外形 ${length_mm}×${width_mm}×${thickness_mm} mm，螺纹孔位置与所配机构安装孔一一对应
+  - 底板下面与机架贴合，四角螺钉头不高出上面
+assumptions:
+  - 材料 Q235，发黑；板的强度、挠度和平面度未校核
+  - 孔边壁厚按项目预筛值 max(2, 0.5d) mm，孔间壁厚不小于 2 mm；不是强度计算
+  - 螺纹孔通孔攻通，板厚不小于 1.125 倍螺纹直径（项目规则 R005 的钢件预筛值）
+  - 固定孔沉孔底下余厚不小于固定螺钉直径的一半（经验取值，未校核）
+  - 各机构螺钉的长度、工具空间和固定到机架的螺钉未列入明细表
+specs:
+  parts: [base.yaml]
+  assembly: assembly.yaml
+  drawings: [base_drawing.yaml]

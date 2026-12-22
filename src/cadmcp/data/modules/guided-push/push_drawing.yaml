@@ -1,0 +1,2 @@
+model: ${prefix}_PushPlate
+title_block: {Project: "${prefix}", Quantity: "1", designer: AI}

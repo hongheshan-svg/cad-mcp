@@ -1,0 +1,8 @@
+name: ${prefix}_BasePlate
+part_no: ${prefix}-01
+title: 机架底板
+material: Q235
+surface_treatment: 发黑
+parameters: {L: "${length_mm}", W: "${width_mm}", T: "${thickness_mm}"}
+base: {type: extrude, thickness: T, profile: {shape: rect, width: L, height: W}}
+features: "${layout_features}"

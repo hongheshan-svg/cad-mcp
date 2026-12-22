@@ -1,0 +1,54 @@
+{
+ "name": "Pshaft_extra2_444_138",
+ "part_no": "S-138",
+ "title": "测试轴",
+ "material": "45#",
+ "base": {
+  "type": "shaft",
+  "chamfer": 1,
+  "steps": [
+   {
+    "length": 40,
+    "diameter": 30,
+    "tolerance": "m6"
+   },
+   {
+    "length": 10,
+    "diameter": 22,
+    "tolerance": "m6"
+   },
+   {
+    "length": 30,
+    "diameter": 17
+   },
+   {
+    "length": 15,
+    "diameter": 12
+   },
+   {
+    "length": 25,
+    "diameter": 12,
+    "tolerance": "js6"
+   },
+   {
+    "length": 20,
+    "diameter": 12
+   }
+  ]
+ },
+ "features": [
+  {
+   "feature": "groove",
+   "name": "G1",
+   "type": "circlip",
+   "step": 1
+  },
+  {
+   "feature": "thread",
+   "name": "T5",
+   "step": 5,
+   "size": "M12",
+   "length": 12
+  }
+ ]
+}

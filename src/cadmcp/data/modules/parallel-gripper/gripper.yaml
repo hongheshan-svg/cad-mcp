@@ -1,0 +1,13 @@
+name: ${prefix}_Gripper
+part_no: "${grip_part_no}"
+title: 平行气爪（外购，外形占位）
+material: AL6061-T6
+material_density_kg_m3: "${grip_density}"
+category: purchased
+parameters: {W: "${body_w_mm}", D: "${body_d_mm}", H: "${body_h_mm}"}
+base: {type: extrude, thickness: H, profile: {shape: rect, width: W, height: D}}
+references:
+  - {name: CS_J1Open, origin: ["${grip_open_x}", 0, H]}
+  - {name: CS_J1Close, origin: ["${grip_closed_x}", 0, H]}
+  - {name: CS_J2Open, origin: ["${grip_neg_open_x}", 0, H], rotate: [0, 0, 180]}
+  - {name: CS_J2Close, origin: ["${grip_neg_closed_x}", 0, H], rotate: [0, 0, 180]}

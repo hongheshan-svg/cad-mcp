@@ -1,0 +1,83 @@
+{
+  "part": "Demo-Stack-02",
+  "basis": "假设总高及同币种单件成本，工艺和安装排序数值越低越优。仅供复核。",
+  "outer": [
+    {
+      "start_mm": 0,
+      "end_mm": 5.5,
+      "diameter_mm": 30
+    }
+  ],
+  "passage": {
+    "shaft_max_mm": 25,
+    "max_axis_offset_mm": 0.01,
+    "required_radial_gap_mm": 0.03,
+    "diameter_increment_mm": 0.05
+  },
+  "end_chamfer": {
+    "size_mm": 0.5,
+    "maximum_mm": 0.55
+  },
+  "bore_pm_mm": 0.02,
+  "outer_diameter_loss_mm": 0.04,
+  "bore_to_outer_offset_mm": 0.02,
+  "minimum_radial_wall_mm": 1.2,
+  "axial_stack": {
+    "height_min_mm": 39.9,
+    "height_max_mm": 40.1,
+    "other_min_mm": 33.46,
+    "other_max_mm": 33.54,
+    "min_straight_mm": 5.3,
+    "required_height_margin_mm": 0.02,
+    "offers": [
+      {
+        "code": "Base",
+        "length_mm": 5.5,
+        "length_pm_mm": 0.05,
+        "unit_cost": 3,
+        "manufacturing_rank": 1,
+        "installation_rank": 1
+      },
+      {
+        "code": "Wide",
+        "length_mm": 6.5,
+        "length_pm_mm": 0.08,
+        "unit_cost": 4,
+        "manufacturing_rank": 1,
+        "installation_rank": 1
+      },
+      {
+        "code": "Standard",
+        "length_mm": 6.5,
+        "length_pm_mm": 0.05,
+        "unit_cost": 5,
+        "manufacturing_rank": 1,
+        "installation_rank": 1
+      },
+      {
+        "code": "Finish",
+        "length_mm": 6.5,
+        "length_pm_mm": 0.04,
+        "unit_cost": 7,
+        "manufacturing_rank": 1,
+        "installation_rank": 1
+      },
+      {
+        "code": "Precision",
+        "length_mm": 6.5,
+        "length_pm_mm": 0.02,
+        "unit_cost": 10,
+        "manufacturing_rank": 2,
+        "installation_rank": 1
+      },
+      {
+        "code": "Long",
+        "length_mm": 11,
+        "length_pm_mm": 0.05,
+        "unit_cost": 4,
+        "manufacturing_rank": 1,
+        "installation_rank": 1
+      }
+    ]
+  }
+}

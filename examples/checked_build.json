@@ -1,0 +1,54 @@
+{
+  "request": {
+    "change_id": "CHANGE_ID",
+    "dry_run": true,
+    "steps": [
+      {
+        "spec": {
+          "kind": "part",
+          "name": "TrialPad",
+          "title": "试验垫板",
+          "part_no": "TEST-PAD-01",
+          "material": "Q235",
+          "parameters": {
+            "Length": 80,
+            "Width": 40,
+            "Thickness": 8
+          },
+          "base": {
+            "type": "extrude",
+            "profile": {
+              "shape": "rect",
+              "width": "Length",
+              "height": "Width"
+            },
+            "thickness": "Thickness"
+          }
+        },
+        "expect": {
+          "bbox_mm": [
+            80,
+            40,
+            8
+          ],
+          "bbox_tol_mm": 0.01,
+          "volume_mm3": 25600,
+          "volume_tol_mm3": 0.1
+        }
+      },
+      {
+        "spec": {
+          "kind": "drawing",
+          "model": "TrialPad",
+          "title_block": {
+            "designer": "AI",
+            "revision": "TRIAL"
+          }
+        },
+        "expect": {
+          "pdf_pages": 1
+        }
+      }
+    ]
+  }
+}

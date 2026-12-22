@@ -1,0 +1,115 @@
+# 接口 v1 变更记录
+
+## 1.685.0
+
+- 发布清单增加 `foreign_files`（去掉 CAD 版次的小写相对路径）：外来件续版后仍按外来件处理，真实目标上须签署。
+- 真实目标上只豁免平台在本次会话写出并登记的规格清单和操作日志；导入的同名文件、旧版次一律须签署。
+- 平台写出的规格或日志在会话里被改过时，生成签审包和发布都会拒绝并列出文件名：日志移到 `out/altered-files/` 后重试，
+  `*.spec.json` 须重新构建；图纸规格含重复键时拒绝。
+- 有未处理干涉或检查报错的结果须列给签署人；外部引用变化单独提示。
+- 大装配的 `model.json`、`structure.json` 改写到 `out/`，建模失败的日志移到 `out/failed-logs/`，读操作不再改变待发布内容。
+
+## 1.684.0
+
+- 真实 CAD 目标上，发布内容含原生图纸、导入件、从交付包恢复的件，或原生模型和平台规格清单以外的文件
+  （含 STEP、计算书、各类图片和其他 CAD 图纸）时，一律要有效的图纸签署。
+- 签署摘要纳入登记模型的 `*.spec.json`；签署后内容变化的确认条目须重新逐条确认，并标“自上次签署后有变化”。
+  升级前的签署须重签。
+- `change_note` 只属于写它的那次修改，不带到下一版。
+- 导入装配复查报错且模型没变时，保留此前查出的干涉，未处理的仍挡发布；记录增加 `error`。
+- 空的策略文件报明确错误，服务不启动。
+- 图框与标题栏版式改由本机 `<learn_dir>/title_blocks.yaml` 配置，内置只有虚构示例；未配置时真实图框报无法识别。
+
+## 1.683.0
+
+- `cad_prepare_review` 增加可选入参 `change_note`：纳入签署内容，签署后才印到图纸更改记录；签审包增加
+  `change_note`、`files`、`imported`、`external`。
+- `cad_change_begin` 的 `sources` 拒收工作区内的文件；带设计项目标记的发布版本可导入查看，不能再发布。
+- `cad_change_commit`：真实目标上含图纸类文件或导入原生件的发布一律要签署；发布内容与签署清单不一致时拒绝；
+  引用其他会话的文件时拒绝。`drawing_signoff.signatures[]` 增加 `change_note`。
+- 干涉记录增加 `ignored`（不超过 0.001 mm³ 的项数和最大体积）；导入的装配也进干涉门，检查报错记为未检查并须签署。
+- 模型、图纸和另存名称拒绝临时文件样式的名字（`~`、`.` 开头，`.tmp`、`.bak`、`.lck` 等结尾）。
+- `opposed_flats` 增加可选字段 `side`。
+- 部分工具说明的示例数值更换，入参不变。
+
+## 1.682.0
+
+- `cad_find`、`cad_describe`、`cad_read`、`cad_run` 登记为稳定（只冻结入参，能力库条目不在内）；工具和入参无增删。
+- 真实 CAD 目标上带图纸的发布一律要有效的图纸签署。策略项增加 `require_drawing_signature`、`disable_interference_gate`；
+  `commit_requires` 漏列 `interference_clear` 时自动补上。
+- 干涉状态增加 `placeholders`（含包络占位件，须签署）。
+- 图纸更改记录的 `by` 只写签署人，没有签署时为空；`description` 改为平台生成。调用方的说明只进 `unsigned_description`。
+- `release_warnings` 增加策略提示和“干涉门已关闭仍发布”。
+- 停止服务后，还没开始的调用返回 `TARGET_UNAVAILABLE`“服务已停止”。
+
+## 1.681.0
+
+产品几何引用、工艺能力核对、发布前把关。涉及的工具和字段都是实验性。
+
+- `cad_project_get` 的 `part` 支持查询产品的面和孔（如 `inputs/F1/holes?d=8~9&page=1`），默认只给摘要。
+- 布置对象：基准增加 `face`、`hole`、`x_to`，`origin_mm`、`normal`、`x_dir` 改为可选；目标增加 `feature`、`pin_d_mm`，
+  `point_mm`、`direction` 改为可选。引用编号时由程序算坐标，填写值不符报错；检查结果增加 `machine.datums`。
+- 需求、工位、方案对象：增加 `acceptance[].limit`/`op`、`processes[].parallel`、`stations.transfer`/`buffer`、`serves[].covers`。
+- `cad_project_begin` 可读 `.xls`，并指出未读图片的位置。
+- `cad_check_interference` 增加入参 `exemptions`，返回增加 `release_record`；门禁项增加 `interference_clear`（默认要求）。
+- `cad_prepare_review` 返回增加 `signoff`；`cad_change_commit` 返回增加 `drawing_signoff`、`interference`、
+  `unsigned_description`、`release_warnings`。设计项目发布须三道门都已由人签署；签署仍没有 MCP 或 REST 入口。
+- `cad_plan_workflow` 在精简目录里只推荐可用的工具，返回增加 `via_library`、`full_only`、`note`。
+
+## 1.680.0
+
+稳定性登记与分级门禁。工具、入参、spec 字段、错误码、能力项都没有增删。
+
+- `describe()` / `cad_get_interface` 增加顶层 `stability` 段（默认 `experimental`、说明、稳定元素列表），
+  每个工具条目增加 `stability: stable|experimental`；OpenAPI 每个操作增加 `x-stability`。
+- 初始稳定集：平台约定 `envelope`、`units`、`errors`、`rest`，以及不碰适配器的 10 个工具
+  （`cad_get_interface`、`cad_get_workflow`、`cad_list_targets`、`cad_select_target`、`cad_get_capabilities`、
+  `cad_search_library`、`cad_job_status`、`cad_job_cancel`、`cad_get_conventions`、`cad_find_similar`）。
+- `cad_calc` 暂不登记稳定：它还带着只服务个别结构的计算种类，迁出后再升。
+- 其余全部工具、spec 和模型字段、能力项、适配器 SDK 方法为实验性（还没有真机证据）。
+- 门禁只对稳定元素报不兼容；稳定元素降回实验性算不兼容；升稳定要有 `interface/v1/evidence/` 里的真机证据。
+- 1.679.0 → 1.680.0 把未验证部分划为实验性是一次性重新分类，不算降级。
+- 门禁比对补全：联合的具名分支按 `$defs` 名配对，元组各项、字典取值类型、单位和返回信封纳入比对；
+  名叫 `title` / `description` 的字段和入参被改、删也算内容有变；只升修订号不能导出。
+
+## 1.679.0
+
+实验性新增，入参和返回字段仍可能调整。
+
+通用工具与 core 目录：
+
+- `cad_find`、`cad_describe`、`cad_run`、`cad_apply`、`cad_read`：检索和执行能力库条目。
+- `cadmcp serve --tool-profile core`：通用工具加常用建模、出图、审图工具的精简目录，支持 stdio 和 HTTP。
+  原有工具不改名、不改参数、不删除；core 目录里部分工具的说明文字另写，只提 core 内可用的做法。
+
+设计项目：
+
+- `cad_project_begin`、`cad_project_get`、`cad_project_put`、`cad_project_check`、`cad_project_expand`，已加入 core 目录。
+- `cad_project_begin` 读 STEP 包络和 Excel 工艺表（.xlsx/.xlsm）；旧 .xls 记为未读取。
+- `cad_project_put` 的 `kind`：requirements、stations、concept、layout。
+- `cad_project_get` 的 `part` 另支持 `inputs/F<n>[/<段号>]`（工艺表明细）和 `findings/<代码>`（某类异常的全部条目）。
+- `cad_project_check` 核对标为客户给定的数值与所引单元格或原文；有布置时做位姿求解、螺纹孔、安装孔和整机包络检查，
+  返回 `suggestions`、`machine`、`to_confirm`。同一代码超过 20 条时折叠。
+- `cad_project_expand` 返回步骤、接口坐标系、作用点、运动和各状态位姿；有布置时追加总装配和总装图。
+  会在项目目录写 `issued.json`，因此是写入类工具，REST 只能 POST。
+- 能力库条目 `data/design-requirements`、`data/design-stations`、`data/design-concept`、`data/design-layout`。
+- 命令行 `cadmcp design approve|status`。审批没有 MCP 或 REST 入口；未决项须逐条确认并写理由。
+
+已有工具的行为调整（入参不变）：
+
+- `cad_build_checked`：试算规格，以及改过规格、删过试算标记或签署已失效的设计项目规格会被拒绝。
+- `cad_change_commit`：拒绝含试算件或签署已失效的设计项目零件。
+- 库检索：示例件（`CYL-SC*`、`SRV-*`）标 `status: example` 并排在最后，计算工具不再推荐。
+  规格引用示例件时给出警告 R020（零件）、A013（装配）。
+
+标准数据：
+
+- 内六角螺钉沉孔改按 GB/T 152.3-1988：M3 6×3.4、M4 8×4.6、M5 10×5.7、M6 11×6.8、M8 15×9、M10 18×11（M12 以上不变）。
+  图纸沉孔标注和余壁校核随之改变。
+- 细牙底孔增加 M10×1.25、M12×1.25、M16×1.5。
+- 标准件库增加 ISO 15552 气缸 20 种、细牙薄螺母 3 种、内六角螺钉 M5–M12 常用长度 64 种。
+
+分发调整：
+
+- 项目专用内容改由单独安装的项目包提供，通用目录不含项目专用工具。
+- `cadmcp serve --project-pack <名称>`：core 目录下挂载项目包的能力库条目和专题。

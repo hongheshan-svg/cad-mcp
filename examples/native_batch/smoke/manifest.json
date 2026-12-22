@@ -1,0 +1,107 @@
+{
+ "items": [
+  {
+   "id": "plate-none-138-84",
+   "source": "fuzz",
+   "kind": "plate",
+   "mode": "NONE",
+   "seed": 138,
+   "n": 84
+  },
+  {
+   "id": "plate-extra-173-33",
+   "source": "fuzz",
+   "kind": "plate",
+   "mode": "EXTRA",
+   "seed": 173,
+   "n": 33
+  },
+  {
+   "id": "plate-cast-19-33",
+   "source": "fuzz",
+   "kind": "plate",
+   "mode": "CAST",
+   "seed": 19,
+   "n": 33
+  },
+  {
+   "id": "shaft-none-171-43",
+   "source": "fuzz",
+   "kind": "shaft",
+   "mode": "NONE",
+   "seed": 171,
+   "n": 43
+  },
+  {
+   "id": "shaft-extra-506-94",
+   "source": "fuzz",
+   "kind": "shaft",
+   "mode": "EXTRA",
+   "seed": 506,
+   "n": 94
+  },
+  {
+   "id": "shaft-extra2-444-138",
+   "source": "fuzz",
+   "kind": "shaft",
+   "mode": "EXTRA2",
+   "seed": 444,
+   "n": 138
+  },
+  {
+   "id": "shaft-extra3-278-106",
+   "source": "fuzz",
+   "kind": "shaft",
+   "mode": "EXTRA3",
+   "seed": 278,
+   "n": 106
+  },
+  {
+   "id": "disc-none-156-96",
+   "source": "fuzz",
+   "kind": "disc",
+   "mode": "NONE",
+   "seed": 156,
+   "n": 96
+  },
+  {
+   "id": "disc-spline-88-24",
+   "source": "fuzz",
+   "kind": "disc",
+   "mode": "SPLINE",
+   "seed": 88,
+   "n": 24
+  },
+  {
+   "id": "sheet-none-227-1",
+   "source": "fuzz",
+   "kind": "sheet",
+   "mode": "NONE",
+   "seed": 227,
+   "n": 1
+  },
+  {
+   "id": "weld-none-378-26",
+   "source": "fuzz",
+   "kind": "weld",
+   "mode": "NONE",
+   "seed": 378,
+   "n": 26
+  },
+  {
+   "id": "fix-solver-candidates-no-side-effect-13",
+   "source": "fixture",
+   "kind": "fixture"
+  },
+  {
+   "id": "fix-cut-letter-vs-ext",
+   "source": "fixture",
+   "kind": "fixture"
+  },
+  {
+   "id": "fix-frame-ra-pressed-retry",
+   "source": "fixture",
+   "kind": "fixture"
+  }
+ ]
+}

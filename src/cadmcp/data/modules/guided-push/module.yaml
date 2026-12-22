@@ -1,0 +1,87 @@
+entry:
+  id: module/guided-push
+  title: 直线搬运/升降（气缸 + 双导杆铜套导向单元）
+  summary: 气缸前盖装在导向座后面，两根导杆穿铜套接推板；校核气缸推拉力、行程、末端下垂（导套间隙 + 导杆挠度）与应力、导套比压与 pv、到位动能。水平推送或竖直上推。
+  applies_when: ["load_only_gravity_and_axial"]
+  excludes_when: ["torque_about_travel_axis", "needs_mid_position"]
+  stages: [concept, detail]
+  functions: [push, guide]
+  tags: [直线, 搬运, 升降, 导柱, 导套, 气缸, 导向]
+  related: [card/linear-guide, module/pneumatic-push]
+  source: src/cadmcp/fixture_calc.py guided_unit_loads（静力学与梁的基本式）；library.yaml CYL-ISO*、细牙薄螺母、内六角螺钉
+inputs:
+  - {name: stroke_mm, type: number, unit: mm, min: 10, max: 200, description: 工艺所需行程}
+  - {name: orientation, type: string, choices: [horizontal, vertical_up], description: 水平推送，或竖直向上顶升（不支持向下）}
+  - {name: payload_kg, type: number, unit: kg, min: 0, max: 30, description: 装在推板上的工装与工件总质量}
+  - {name: cg_ahead_mm, type: number, unit: mm, min: 0, max: 200, description: 负载重心在推板前面以外的距离}
+  - {name: cg_offset_mm, type: number, unit: mm, min: 0, max: 150, description: 负载重心偏离两导杆中心线（气缸轴线）的距离}
+  - {name: process_force_N, type: number, unit: N, min: 0, max: 2000, description: 伸出末端沿运动方向的工艺阻力}
+  - {name: speed_mm_s, type: number, unit: mm/s, min: 1, max: 500, description: 到位速度}
+  - {name: cushion_energy_J, type: number, unit: J, min: 0.01, max: 100, description: 所选气缸缓冲可吸收的动能，取自厂家样本（外购件参数，须给出来源）}
+  - {name: pressure_MPa, type: number, unit: MPa, min: 0.15, max: 0.9, description: 气缸处最低供气表压}
+  - {name: load_rate, type: number, min: 0.1, max: 0.85, description: 气缸负载率上限}
+  - {name: friction, type: number, min: 0.05, max: 0.4, required: false, default: 0.2, description: 导套摩擦系数（假设值）}
+  - {name: allow_pressure_MPa, type: number, unit: MPa, min: 0.5, max: 10, required: false, default: 3, description: 导套许用比压（保守假设值）}
+  - {name: allow_pv, type: number, unit: MPa·m/s, min: 0.1, max: 5, required: false, default: 1, description: 导套许用 pv（保守假设值）}
+  - {name: max_deflection_mm, type: number, unit: mm, min: 0.02, max: 1, required: false, default: 0.2, description: 全伸出时推板前面允许的下垂（竖直时为横向偏移），含导套配合间隙与导杆弹性变形}
+  - {name: accel_time_s, type: number, unit: s, min: 0.02, max: 1, required: false, default: 0.1, description: 加速时间（假设值）}
+  - {name: load_only_gravity_and_axial, type: boolean, description: 除负载重力和沿运动方向的力外没有其他外力}
+  - {name: torque_about_travel_axis, type: boolean, description: 是否有绕运动轴的扭矩}
+  - {name: needs_mid_position, type: boolean, description: 是否要求中间停位}
+ports:
+  - name: base_face
+    kind: mounting
+    ref: body.MP_Bottom
+    description: 导向座后面（气缸一侧），固定到机架；机架须让开气缸和导杆
+    holes: {component: body, feature: Fix, screw: M8}
+    surface_mm: ["${unit_body_l}", "${unit_body_w}"]
+  - name: tool_face
+    kind: output
+    ref: push.MP_Top
+    description: 推板前面（缩回位置），装工装
+    holes: {component: push, feature: Tool, screw: M6}
+    surface_mm: ["${unit_push_l}", "${unit_push_w}"]
+    moves_with: slide
+motions:
+  - name: slide
+    kind: linear
+    from: cyl.CS_RodEnd
+    to: cyl.CS_RodEndExt
+    states: {retracted: 0, extended: 1}
+    default: retracted
+    section_mm: "${unit_cyl_rod_dia}"
+    tip_mm: "${unit_cyl_rod_am}"
+select:
+  - name: unit
+    func: "sizing:unit"
+    args: {stroke_mm: stroke_mm, orientation: orientation, payload_kg: payload_kg, cg_ahead_mm: cg_ahead_mm, cg_offset_mm: cg_offset_mm, process_force_N: process_force_N, speed_mm_s: speed_mm_s, pressure_MPa: pressure_MPa, load_rate: load_rate, friction: friction, allow_pressure_MPa: allow_pressure_MPa, allow_pv: allow_pv, max_deflection_mm: max_deflection_mm, accel_time_s: accel_time_s, prefix: prefix}
+checks:
+  - {name: 气缸伸出可用力, left: unit_extend_available_N, op: ">=", right: unit_extend_force_N, unit: N}
+  - {name: 气缸缩回可用力, left: unit_retract_available_N, op: ">=", right: unit_retract_force_N, unit: N}
+  - {name: 气缸行程不小于所需行程, left: unit_cyl_stroke, op: ">=", right: stroke_mm, unit: mm}
+  - {name: 末端下垂（间隙+导杆变形）, left: unit_deflection_mm, op: "<=", right: max_deflection_mm, unit: mm}
+  - {name: 导杆弯曲应力, left: unit_stress_MPa, op: "<=", right: "120", unit: MPa}
+  - {name: 导套比压, left: unit_bush_pressure_MPa, op: "<=", right: allow_pressure_MPa, unit: MPa}
+  - {name: 导套 pv, left: unit_pv, op: "<=", right: allow_pv, unit: MPa·m/s}
+  - {name: 到位动能不超过缓冲能力, left: unit_kinetic_J, op: "<=", right: cushion_energy_J, unit: J}
+  - {name: 缩回时气缸螺钉头与推板净距, left: unit_head_gap, op: ">=", right: "2", unit: mm}
+acceptance:
+  - 缩回时推板后面距导向座前面 ${unit_gap} mm，全伸出 ${unit_cyl_stroke} mm 往复无卡滞
+  - 不接气源时手推推板全程顺畅；气缸杆端螺母在导杆装好、推板往复两次后再拧紧
+  - 全伸出时推板前面下垂（竖直时为横向偏移，含导套间隙晃动与导杆弹性变形）按计算不超过 ${max_deflection_mm} mm；本设计计算值 ${unit_deflection_mm} mm = 间隙 ${unit_clearance_sag_mm} + 变形 ${unit_deflection_elastic_mm}
+assumptions:
+  - 摩擦系数 ${friction}、许用比压 ${allow_pressure_MPa} MPa、许用 pv ${allow_pv} MPa·m/s、加速时间 ${accel_time_s} s 为假设值，须确认
+  - 缓冲吸收能量 ${cushion_energy_J} J 由调用方按所选气缸样本给出，本模板不核实
+  - 气缸行程 ${unit_cyl_stroke} mm 超出工艺行程时须另设限位；末端靠气缸内缓冲到位
+  - 气缸行程 ${unit_cyl_stroke} mm，缩回时导杆尾端伸出导套后面 ${unit_tail} mm，安装时须让开
+  - 缩回时推板与导向座间隙 ${unit_gap} mm，有夹手风险，须设防护或限制人员接近
+  - 气缸杆端螺纹高出推板前面 ${unit_thread_out} mm 时，工装须在中心开让位孔（直径不小于 ${unit_nut_cbore} mm）
+  - 铜套压入后铰孔保证 H7（与导杆 g6 的最大直径间隙 ${unit_bush_clearance} mm，导套长 ${unit_bush_l} mm；磨损后间隙增大未计）；导杆高频淬火后磨削；润滑脂润滑
+  - 模拟目标的干涉只比包围盒：导杆在铜套内、铜套在导向座内、气缸端盖在止口内会报重叠，须用精确干涉复核
+hardware:
+  - {code: "${unit_rod_screw}", component: push, feature: Rod}
+  - {code: "${unit_cyl_screw}", component: body, feature: Cyl_Screw, seat: exit}
+specs:
+  parts: [body.yaml, push.yaml, rod.yaml, bush.yaml]
+  assembly: assembly.yaml
+  drawings: [body_drawing.yaml, push_drawing.yaml, rod_drawing.yaml, bush_drawing.yaml, assembly_drawing.yaml]

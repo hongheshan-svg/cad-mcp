@@ -1,0 +1,13 @@
+name: ${prefix}_Station
+part_no: ${prefix}-00
+title: 气缸直推工位
+components:
+  - {id: base, source: "part:${prefix}_Base"}
+  - {id: postL, source: "lib:PRF-4040?L=${post_L}", place: {align: CS_End0, to: base.CS_PostL}}
+  - {id: postR, source: "lib:PRF-4040?L=${post_L}", place: {align: CS_End0, to: base.CS_PostR}}
+  - {id: plate, source: "part:${prefix}_CylPlate", place: {align: CS_PostL, to: postL.CS_End1}}
+  - {id: cyl, source: "lib:${cyl_code}", place: {align: CS_Mount, to: plate.CS_Cyl}}
+bom_extras:
+  - {source: "lib:${post_base_screw_code}", qty: 2, note: 底板至立柱}
+  - {source: "lib:${post_top_screw_code}", qty: 2, note: 安装板至立柱}
+  - {source: "lib:${cyl_screw_code}", qty: 4, note: 安装板上方拧入气缸前盖}

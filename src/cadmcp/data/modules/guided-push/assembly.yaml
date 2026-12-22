@@ -1,0 +1,7 @@
+name: ${prefix}_GuidedPush
+part_no: ${prefix}-00
+title: 直线导向推送单元
+components: "${unit_components}"
+bom_extras:
+  - {source: "lib:${unit_cyl_screw}", qty: 4, note: 导向座前面拧入气缸前盖}
+  - {source: "lib:${unit_rod_screw}", qty: 2, note: 推板固定导杆}

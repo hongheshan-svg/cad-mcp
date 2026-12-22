@@ -1,0 +1,54 @@
+{
+  "part": "Demo-Flanged-01",
+  "basis": "独立设计示例，所有参数均为假设，非生产任务",
+  "outer": [
+    {
+      "start_mm": 0,
+      "end_mm": 3.5,
+      "diameter_mm": 23
+    },
+    {
+      "start_mm": 3.5,
+      "end_mm": 21.5,
+      "diameter_mm": 16
+    }
+  ],
+  "passage": {
+    "shaft_max_mm": 10.02,
+    "max_axis_offset_mm": 0.04,
+    "required_radial_gap_mm": 0.1,
+    "diameter_increment_mm": 0.1
+  },
+  "opening": {
+    "side": "high_x",
+    "length_mm": 1.2,
+    "diameter_gain_mm": 2
+  },
+  "bore_pm_mm": 0.03,
+  "outer_diameter_loss_mm": 0.06,
+  "bore_to_outer_offset_mm": 0.03,
+  "minimum_radial_wall_mm": 1.5,
+  "seat": {
+    "basis": "假设座孔及连续支承端面，固定轴向站位，示例仅供复核",
+    "stop_face": "low_x",
+    "min_bore": [
+      {
+        "start_mm": 3.5,
+        "end_mm": 9,
+        "diameter_mm": 16.5
+      },
+      {
+        "start_mm": 9,
+        "end_mm": 19,
+        "diameter_mm": 16.3
+      }
+    ],
+    "flat_inner_max_mm": 17,
+    "flat_outer_min_mm": 26,
+    "max_axis_offset_mm": 0.04,
+    "outer_diameter_gain_mm": 0.04,
+    "flange_edge_loss_mm": 0.2,
+    "required_radial_gap_mm": 0.08,
+    "required_support_mm2": 150
+  }
+}

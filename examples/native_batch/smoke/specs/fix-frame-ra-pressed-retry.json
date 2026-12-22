@@ -1,0 +1,68 @@
+{
+ "name": "Pfix_frame_ra_pressed_retry",
+ "part_no": "S-48",
+ "title": "测试轴",
+ "material": "45#",
+ "base": {
+  "type": "shaft",
+  "chamfer": 1.5,
+  "steps": [
+   {
+    "length": 15,
+    "diameter": 37
+   },
+   {
+    "length": 15,
+    "diameter": 40,
+    "tolerance": "h7"
+   },
+   {
+    "length": 15,
+    "diameter": 37
+   },
+   {
+    "length": 10,
+    "diameter": 29
+   },
+   {
+    "length": 20,
+    "diameter": 24,
+    "tolerance": "js6"
+   },
+   {
+    "length": 25,
+    "diameter": 19
+   }
+  ],
+  "center_holes": {
+   "type": "B"
+  }
+ },
+ "features": [
+  {
+   "feature": "groove",
+   "name": "G0",
+   "type": "grinding",
+   "step": 0
+  },
+  {
+   "feature": "groove",
+   "name": "G2",
+   "type": "grinding",
+   "step": 2
+  },
+  {
+   "feature": "groove",
+   "name": "G4",
+   "type": "circlip",
+   "step": 4
+  },
+  {
+   "feature": "keyway",
+   "name": "K5",
+   "step": 5,
+   "length": 18
+  }
+ ],
+ "auto_precision": true
+}

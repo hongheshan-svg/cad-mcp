@@ -1,0 +1,15 @@
+name: ${prefix}_RoundPin
+part_no: ${prefix}-02
+title: 圆柱定位销
+material: "45#"
+surface_treatment: 发黑
+base:
+  type: shaft
+  steps:
+    - {length: "${loc_shank}", diameter: "${loc_press1}", tolerance: p6}
+    - {length: "${loc_collar_h}", diameter: "${loc_collar1}"}
+    - {length: "${loc_work1}", diameter: "${loc_pin1_nominal}", diameter_tolerance: {upper: "${loc_pin1_upper}", lower: "${loc_pin1_lower}"}}
+  end_tapers: [{side: end, length: 2, end_diameter: "${loc_pin1_nominal}-2"}]
+roughness:
+  - {target: "step:0", ra: 0.8}
+  - {target: "step:2", ra: 0.8}

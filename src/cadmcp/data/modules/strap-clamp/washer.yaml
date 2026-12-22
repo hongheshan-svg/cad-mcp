@@ -1,0 +1,9 @@
+name: ${prefix}_Washer
+part_no: ${prefix}-04
+title: 压紧垫圈
+material: "45#"
+surface_treatment: 发黑
+parameters: {D: "${clamp_washer}", T: "${clamp_washer_t}"}
+base: {type: extrude, thickness: T, profile: {shape: circle, diameter: D}}
+features:
+  - {feature: hole, name: Bore, type: simple, size: "${clamp_slot}", positions: [[0, 0]]}

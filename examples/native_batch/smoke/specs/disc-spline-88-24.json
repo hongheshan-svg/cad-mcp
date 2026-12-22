@@ -1,0 +1,42 @@
+{
+ "name": "Pdisc_spline_88_24",
+ "part_no": "D-24",
+ "title": "端盖",
+ "material": "45#",
+ "base": {
+  "type": "extrude",
+  "profile": {
+   "shape": "circle",
+   "diameter": 60
+  },
+  "thickness": 20
+ },
+ "features": [
+  {
+   "feature": "hole",
+   "name": "Bore",
+   "type": "simple",
+   "size": 20,
+   "positions": [
+    [
+     0,
+     0
+    ]
+   ],
+   "tolerance": "H7"
+  },
+  {
+   "feature": "boss",
+   "name": "Spigot",
+   "height": 3,
+   "profile": {
+    "shape": "circle",
+    "diameter": 36,
+    "center": [
+     0,
+     0
+    ]
+   }
+  }
+ ]
+}

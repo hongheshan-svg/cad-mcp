@@ -1,0 +1,4 @@
+model: ${prefix}_Finger
+title_block: {Project: "${prefix}", Quantity: "2", designer: AI}
+notes:
+  - 两件成对加工，装到气爪上闭合后同时精铣夹持面。

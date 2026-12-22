@@ -1,0 +1,2 @@
+model: ${prefix}_Post
+title_block: {Project: "${prefix}", Quantity: "4", designer: AI}

@@ -1,0 +1,15 @@
+name: ${prefix}_DiamondPin
+part_no: ${prefix}-03
+title: 削边定位销
+material: "45#"
+surface_treatment: 发黑
+base:
+  type: shaft
+  steps:
+    - {length: "${loc_shank}", diameter: "${loc_press2}", tolerance: p6}
+    - {length: "${loc_collar_h}", diameter: "${loc_collar2}"}
+    - {length: "${loc_work2}", diameter: "${loc_pin2_nominal}", diameter_tolerance: {upper: "${loc_pin2_upper}", lower: "${loc_pin2_lower}"}}
+  opposed_flats: {across: "${loc_land}", side: "${loc_side}", offset: "${loc_shank}+${loc_collar_h}", length: "${loc_work2}"}
+roughness:
+  - {target: "step:0", ra: 0.8}
+  - {target: "step:2", ra: 0.8}

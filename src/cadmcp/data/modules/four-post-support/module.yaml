@@ -1,0 +1,91 @@
+entry:
+  id: module/four-post-support
+  title: 双板四柱支架（下方贯通通道）
+  summary: 上下两块钢板和四根两端攻丝立柱，沿板宽方向留贯通通道，按载荷和沉孔头下余厚选板厚，螺钉取自库。
+  applies_when: ["load_is_static"]
+  excludes_when: ["lateral_load_N > 0"]
+  stages: [concept, detail]
+  functions: [support]
+  tags: [支架, 四柱, 通道]
+  source: examples/inspection_stand.py、examples/support_study.py；梁近似公式见 sizing.py
+inputs:
+  - {name: passage_width_mm, type: number, unit: mm, min: 10, max: 1000, description: 通道净宽（沿板长方向量，立柱内侧间距）}
+  - {name: passage_height_mm, type: number, unit: mm, min: 40, max: 400, description: 通道净高（两板之间）}
+  - {name: plate_length_mm, type: number, unit: mm, min: 60, max: 600, description: 板长（X，跨过通道）}
+  - {name: plate_width_mm, type: number, unit: mm, min: 60, max: 600, description: 板宽（Y，沿通道）}
+  - {name: load_N, type: number, unit: N, min: 0, max: 100000, description: 顶板上的竖直静载荷，按板中心集中力计}
+  - {name: safety_factor, type: number, min: 1, max: 10, description: 板弯曲应力对屈服强度的安全系数，无默认值}
+  - {name: max_deflection_mm, type: number, unit: mm, min: 0.001, max: 5, description: 顶板中心允许挠度}
+  - {name: screw, type: string, choices: [M6, M8], description: 立柱两端的安装螺钉规格}
+  - {name: load_is_static, type: boolean, description: 载荷是否为无冲击、无交变的静载}
+  - {name: lateral_load_N, type: number, unit: N, min: 0, description: 水平载荷；本结构未做侧向稳定校核，须为 0}
+  - {name: fix_screw, type: string, choices: [M6, M8, M10], required: false, optional: true, description: 底板固定到机架的内六角螺钉；不给则不开固定孔}
+  - {name: fix_hole, type: string, choices: [counterbore, clearance], required: false, optional: true, description: 固定孔形式，给了 fix_screw 而不给本项时用沉孔}
+  - {name: fix_offset_mm, type: number, unit: mm, min: 0, max: 300, required: false, optional: true, description: 固定孔中心沿 Y 离立柱中心的距离（向板中间），不给时按钉头避开立柱 2 mm 计算}
+  - {name: mount_screw, type: string, choices: [M4, M5, M6, M8], required: false, optional: true, description: 底板中央连接孔组的螺钉（沉孔开在底板上面，向下拧入下方机构）；与 mount_pitch_mm 同给}
+  - {name: mount_pitch_mm, type: number, unit: mm, min: 5, max: 200, required: false, optional: true, description: 中央连接孔组的正方形孔距，按下方机构的螺纹孔填}
+ports:
+  - name: base_face
+    kind: mounting
+    ref: Bottom.MP_Bottom
+    description: "${extra_port_note}"
+    holes: "${extra_base_holes}"
+    surface_mm: ["${plate_length_mm}", "${plate_width_mm}"]
+  - {name: top_face, kind: output, ref: Top.MP_Top, description: 顶板上面，承载面}
+action_points:
+  - {name: support, ref: Top.MP_Top, function: support}
+select:
+  - {name: hole, func: metric_holes, args: {size: screw}}
+  - name: plate
+    func: "sizing:plate_thickness"
+    args: {load_N: load_N, length_mm: PX, width_mm: PY, safety_factor: safety_factor, max_deflection_mm: max_deflection_mm, post_screw: screw, fix_screw: fix_screw, fix_hole: fix_hole, mount_screw: mount_screw}
+  - name: fastener
+    func: screw_from_library
+    args: {size: screw, grip_mm: plate_T - hole_cbore_depth, min_engagement_d: 1, max_engagement_mm: 20}
+  - name: extra
+    func: "sizing:bottom_holes"
+    when: [fix_screw, fix_hole, fix_offset_mm, mount_screw, mount_pitch_mm]
+    otherwise:
+      features: []
+      base_holes: []
+      port_note: 底板下面（本模板未设计固定到机架的孔）
+      assumption: 支架固定到机架的孔未设计
+      acceptance: []
+    args: {plate_T: plate_T, length_mm: plate_length_mm, width_mm: plate_width_mm, PX: PX, PY: PY, post_D: post_D,
+           post_screw: screw, fix_screw: fix_screw, fix_hole: fix_hole, fix_offset_mm: fix_offset_mm,
+           mount_screw: mount_screw, mount_pitch_mm: mount_pitch_mm}
+derived:
+  - {name: post_D, expr: "ceil(hole_dia * 3 / 5) * 5", unit: mm, description: 立柱外径}
+  - {name: inset, expr: post_D / 2 + 5, unit: mm, description: 立柱中心到板边}
+  - {name: PX, expr: plate_length_mm - 2 * inset, unit: mm, description: 立柱中心距 X}
+  - {name: PY, expr: plate_width_mm - 2 * inset, unit: mm, description: 立柱中心距 Y}
+  - {name: post_H, expr: ceil(passage_height_mm), unit: mm, description: 立柱长度}
+  - {name: thread_depth, expr: fastener_engagement + 1, unit: mm, description: 立柱端螺纹有效深}
+  - {name: tap_depth, expr: thread_depth + hole_dia / 2, unit: mm, description: 立柱端螺纹底孔深}
+  - {name: total_H, expr: post_H + 2 * plate_T, unit: mm, description: 支架总高}
+checks:
+  - {name: 通道净宽, left: PX - post_D, op: ">=", right: passage_width_mm, unit: mm}
+  - {name: 立柱中心距（Y）容得下两根立柱, left: PY, op: ">=", right: post_D + 5, unit: mm}
+  - {name: 立柱两端螺纹孔之间留实体, left: post_H - 2 * tap_depth, op: ">=", right: hole_dia, unit: mm}
+  - {name: 立柱螺钉沉孔头下余厚, left: plate_T - hole_cbore_depth, op: ">=", right: hole_dia / 2, unit: mm}
+  - {name: 顶板弯曲应力, left: plate_stress_MPa, op: "<=", right: plate_allowable_MPa, unit: MPa}
+  - {name: 顶板中心挠度, left: plate_deflection_mm, op: "<=", right: max_deflection_mm, unit: mm}
+acceptance:
+  - 通道净宽不小于 ${passage_width_mm} mm，净高不小于 ${passage_height_mm} mm
+  - 四根立柱等高，顶板与底板贴合无翘动
+  - 施加 ${load_N} N 静载，顶板中心挠度不超过 ${max_deflection_mm} mm
+  - "${extra_acceptance}"
+assumptions:
+  - 材料 Q235，屈服强度按 235 MPa、弹性模量按 206000 MPa（板厚超过 16 mm 时屈服强度实际略低）
+  - 顶板按跨度取立柱对角线、宽取较小中心距的简支梁估算（偏保守的近似，未做板壳计算）
+  - 立柱外径、孔边距 5 mm、板厚档位按经验取值；板自重未计入载荷
+  - 沉孔头下余厚不小于螺钉直径一半（与 pneumatic-push、base-plate 同一准则，经验值）；板厚取同时满足应力、挠度和该余厚的最薄档位 ${plate_T} mm
+  - 螺钉仅作连接，拧入长度不少于 1 倍直径，未做预紧和防松校核
+  - "${extra_assumption}"
+hardware:
+  - {code: "${fastener_code}", component: Bottom, feature: PostHole}
+  - {code: "${fastener_code}", component: Top, feature: PostHole}
+specs:
+  parts: [bottom.yaml, top.yaml, post.yaml]
+  assembly: assembly.yaml
+  drawings: [bottom_drawing.yaml, top_drawing.yaml, post_drawing.yaml, assembly_drawing.yaml]

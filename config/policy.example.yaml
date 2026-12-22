@@ -1,0 +1,41 @@
+workspace_root: "D:/cadmcp/workspaces"
+release_root: "D:/cadmcp/releases"
+read_allow:                      # 设计库/PDM 检出目录（只读）；修改共用件时在这些目录里查找所有引用它的装配/工程图
+  - "D:/designs"
+  - "D:/cadmcp/library"          # 发布时核对共享 CAD 库件的文件内容
+allow_upgrade_save: false        # 禁止用新版本 CAD 保存旧版本文件
+commit_requires: [regen_ok, rules_no_error, drawings_no_error, edits_ok, interference_clear]
+# interference_clear 没列出也会自动加上；确要关闭装配实体干涉门须另写（不建议）：
+# disable_interference_gate: true
+# 带图纸、导入件或模型清单以外文件的发布必须由工程师签署图纸门。不写时：真实 CAD 目标要求，模拟目标不要求。
+# require_drawing_signature: true
+# 有独立安装位要求的项目在此登记。每套装配列一次，并给出完整的实例配置与应验清单。
+# 装配缺失、声明缺失、配置不符、孔壁不匹配或无法回读都阻止发布。
+mounting_baselines: []
+writeback_allow:                 # 允许把发布结果回写的原位置（默认不允许，需人工放回）
+  - "D:/designs"
+native_call_enabled: false
+# step_validator_config: "D:/cadmcp/node.freecad.yaml"  # 发布中独立验证 STEP 时使用一个可信 FreeCAD 工作进程
+mass_tolerance: 0.03             # CAD 实测质量与 spec 估算偏差阈值
+dependents_mode: update          # 修改共用件时引用文件默认处理：update 跟着改 / report 只报告 / frozen 拒绝直接改
+dependents_rules:                # 按目录区分（最长路径匹配）
+  - {dir: "D:/designs/已定版", mode: frozen}     # 定版项目：必须另存新图号（save_as）再改
+  - {dir: "D:/designs/在制", mode: report}       # 只报告受影响文件，不改写
+# BOM 导出（cad_export_bom）
+bom_code_map: "D:/erp/物料编码.csv"     # ERP 已有物料：第一列图号/库编码，第二列物料编码（有表头）；查不到的标"新建"
+bom_code_rules:                          # 未建档物料的临时编码模板（可用 {part_no} {lib_code} {title} {material}）
+  part: "{part_no}"
+  purchased: "WG-{lib_code}"
+bom_profiles:                            # 自定义导入列（字段见 cadmcp.bom_export.FIELDS），内置 default / erp
+  my_erp:
+    skip_root: true
+    columns: [["父项编码", "parent_code"], ["子项编码", "code"], ["名称", "title"], ["规格", "spec"],
+              ["用量", "qty"], ["单位", "unit"], ["属性", "make_buy"]]
+max_import_dependents: 10000       # 修改共用件时自动纳入的引用文件上限；超过则要求走 PDM 变更流程
+# 可选。由审查方独立保管，每项目一份 freeze_drawing_studies 生成的完整清单。
+# cad_compile_drawing_studies 遇差异停止排图，无清单时标记 unverified。
+drawing_study_baselines: []
+# 正式交付范围独立于试算任务。每个项目指定拟提交版次、全部登记模型、装配实例、主图和补图。
+# 项目级可加 study_sha256，绑定同项目独立 v2 清单，按主图、补图顺序复核每份试算规格。
+# 启用后缺项或不符会阻止该项目提交。参见 docs/INTERFACE.md。
+drawing_delivery_baselines: []

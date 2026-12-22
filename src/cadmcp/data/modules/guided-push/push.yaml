@@ -1,0 +1,19 @@
+name: ${prefix}_PushPlate
+part_no: ${prefix}-02
+title: 推板
+material: AL6061-T6
+surface_treatment: 阳极氧化黑
+parameters: {L: "${unit_push_l}", W: "${unit_push_w}", T: "${unit_push_t}", P: "${unit_pitch}"}
+base: {type: extrude, thickness: T, profile: {shape: rect, width: L, height: W}}
+features:
+  - {feature: hole, name: Rod, type: counterbore, size: "${unit_rod_screw_size}", positions: [["-P/2", 0], ["P/2", 0]]}
+  - {feature: hole, name: Nut, type: counterbore, size: "${unit_thread_hole}", counterbore: {diameter: "${unit_nut_cbore}", depth: "${unit_nut_depth}"}, positions: [[0, 0]]}
+  - {feature: hole, name: Tool, type: tapped, size: M6, depth: through, positions: [["-${unit_tool_x}", "-${unit_tool_y}"], ["${unit_tool_x}", "-${unit_tool_y}"], ["-${unit_tool_x}", "${unit_tool_y}"], ["${unit_tool_x}", "${unit_tool_y}"]]}
+datums:
+  - {name: A, target: "face:bottom"}
+tolerances:
+  - {type: flatness, value: 0.05, target: "face:bottom"}
+  - {type: parallelism, value: 0.05, target: "face:top", datums: [A]}
+roughness:
+  - {target: "face:bottom", ra: 1.6}
+  - {target: "face:top", ra: 1.6}

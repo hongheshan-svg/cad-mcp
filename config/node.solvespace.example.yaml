@@ -1,0 +1,6 @@
+workers:
+  - id: solvespace33
+    adapter: solvespace
+    version: "3.3"
+    # On Linux, set cli to solvespace-cli when it is on PATH.
+    cli: /Applications/SolveSpace.app/Contents/MacOS/solvespace-cli

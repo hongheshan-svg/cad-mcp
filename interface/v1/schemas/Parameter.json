@@ -1,0 +1,74 @@
+{
+ "description": "统一参数：尺寸、全局变量（Creo 参数）、属性合成一张表，改参时不必区分。",
+ "properties": {
+  "editable": {
+   "default": true,
+   "title": "Editable",
+   "type": "boolean"
+  },
+  "feature": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Feature"
+  },
+  "kind": {
+   "enum": [
+    "dimension",
+    "variable",
+    "property"
+   ],
+   "title": "Kind",
+   "type": "string"
+  },
+  "name": {
+   "title": "Name",
+   "type": "string"
+  },
+  "reason": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "description": "不可改的原因（从动尺寸、被方程式驱动）",
+   "title": "Reason"
+  },
+  "unit": {
+   "default": "",
+   "title": "Unit",
+   "type": "string"
+  },
+  "value": {
+   "anyOf": [
+    {
+     "type": "number"
+    },
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Value"
+  }
+ },
+ "required": [
+  "name",
+  "kind",
+  "value"
+ ],
+ "title": "Parameter",
+ "type": "object"
+}

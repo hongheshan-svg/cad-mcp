@@ -1,0 +1,61 @@
+{
+ "name": "Pfix_solver_candidates_no_side_effect_13",
+ "part_no": "S-59",
+ "title": "测试轴",
+ "material": "45#",
+ "base": {
+  "type": "shaft",
+  "chamfer": 1,
+  "steps": [
+   {
+    "length": 80,
+    "diameter": 34
+   },
+   {
+    "length": 60,
+    "diameter": 42
+   },
+   {
+    "length": 40,
+    "diameter": 47
+   },
+   {
+    "length": 30,
+    "diameter": 51
+   },
+   {
+    "length": 40,
+    "diameter": 45
+   }
+  ],
+  "cross_holes": [
+   {
+    "step": 1,
+    "diameter": 6
+   }
+  ],
+  "shoulder_fillet": 1.5
+ },
+ "features": [
+  {
+   "feature": "keyway",
+   "name": "K2",
+   "step": 2,
+   "length": 28
+  },
+  {
+   "feature": "keyway",
+   "name": "K4",
+   "step": 4,
+   "length": 28,
+   "offset": 2
+  },
+  {
+   "feature": "gear",
+   "name": "Z3",
+   "step": 3,
+   "module": 3,
+   "teeth": 15
+  }
+ ]
+}

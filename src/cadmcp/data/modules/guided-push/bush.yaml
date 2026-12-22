@@ -1,0 +1,14 @@
+name: ${prefix}_Bush
+part_no: ${prefix}-04
+title: 导套
+material: ZCuSn10P1
+surface_treatment: 无
+base:
+  type: shaft
+  chamfer: 0.5
+  steps:
+    - {length: "${unit_bush_l}", diameter: "${unit_bush_od}", tolerance: p6}
+  bores: [{diameter: "${unit_rod_d}", tolerance: H7}]
+roughness:
+  - {target: "step:0", ra: 0.8}
+  - {target: "bore:0", ra: 0.8}

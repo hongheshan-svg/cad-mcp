@@ -1,0 +1,83 @@
+entry:
+  id: module/two-pin-locator
+  title: 一面两销定位座（支承钉 + 圆柱销 + 削边销）
+  summary: 底板上压装支承钉、圆柱销和削边销；按工件两孔直径偏差与中心距公差反算销的极限偏差，并校核能否装入。只支持 SolidWorks 和模拟目标；Creo 建不出削边销的菱形截面，建模时报 CAPABILITY_UNSUPPORTED。
+  applies_when: ["holes_normal_to_locating_face"]
+  excludes_when: ["pins_take_process_load"]
+  stages: [concept, detail]
+  functions: [locate]
+  tags: [定位, 一面两销, 削边销, 夹具]
+  related: [card/locating-pin, card/datum-keepout]
+  source: src/cadmcp/fixture_calc.py two_pin（由平面几何推导，推导见函数说明与 method/two-pin-locating）；standards.py GB/T 1800.2 极限偏差、GB/T 152.3 沉孔
+inputs:
+  - {name: hole1_mm, type: number, unit: mm, min: 5, max: 30, description: 圆柱销所配工件孔的公称直径}
+  - {name: hole1_upper, type: number, unit: mm, min: -0.5, max: 0.5, description: 孔 1 上极限偏差}
+  - {name: hole1_lower, type: number, unit: mm, min: -0.5, max: 0.5, description: 孔 1 下极限偏差}
+  - {name: hole2_mm, type: number, unit: mm, min: 5, max: 30, description: 削边销所配工件孔的公称直径}
+  - {name: hole2_upper, type: number, unit: mm, min: -0.5, max: 0.5, description: 孔 2 上极限偏差}
+  - {name: hole2_lower, type: number, unit: mm, min: -0.5, max: 0.5, description: 孔 2 下极限偏差}
+  - {name: x1, type: number, unit: mm, min: -400, max: 400, description: 圆柱销轴线 X（夹具坐标，原点为底板中心）}
+  - {name: y1, type: number, unit: mm, min: -300, max: 300, description: 圆柱销轴线 Y}
+  - {name: x2, type: number, unit: mm, min: -400, max: 400, description: 削边销轴线 X}
+  - {name: y2, type: number, unit: mm, min: -300, max: 300, description: 削边销轴线 Y}
+  - {name: pitch_pm_mm, type: number, unit: mm, min: 0.03, max: 0.5, description: 工件两孔中心距的对称偏差 ±（按产品图，不得估）}
+  - {name: fixture_pm_mm, type: number, unit: mm, min: 0, max: 0.25, required: false, default: 0, description: 夹具两销孔中心距偏差 ±；0 取工件偏差的 1/3}
+  - {name: land_mm, type: number, unit: mm, min: 0, max: 18, required: false, default: 0, description: 削边销圆柱刃带弦宽 b；0 按孔径查削边销尺寸表}
+  - {name: round_fit, type: string, choices: [g6, f7], required: false, default: g6, description: 圆柱销与工件孔的间隙公差带}
+  - {name: hole_depth_mm, type: number, unit: mm, min: 6, max: 100, description: 两孔可供销插入的最小深度（通孔为壁厚）}
+  - name: supports
+    type: array
+    min_items: 3
+    max_items: 6
+    description: 支承钉位置（夹具坐标 mm），按工件底面可承压处给出
+    item_fields:
+      - {name: x, type: number, unit: mm, min: -400, max: 400, description: 支承钉 X}
+      - {name: y, type: number, unit: mm, min: -300, max: 300, description: 支承钉 Y}
+  - {name: cg_x, type: number, unit: mm, min: -400, max: 400, required: false, optional: true, description: 工件重心投影 X，给出则核对落在支承多边形内}
+  - {name: cg_y, type: number, unit: mm, min: -300, max: 300, required: false, optional: true, description: 工件重心投影 Y}
+  - {name: holes_normal_to_locating_face, type: boolean, description: 两定位孔轴线是否相互平行且垂直于定位底面}
+  - {name: pins_take_process_load, type: boolean, description: 定位销是否承受切削力、锁紧力矩等工艺载荷（本模板不承受）}
+ports:
+  - name: base_face
+    kind: mounting
+    ref: plate.MP_Bottom
+    description: 底板下面，固定到机床台面或机架
+    holes: {component: plate, feature: Fix, screw: M8}
+    surface_mm: ["${loc_length}", "${loc_width}"]
+  - name: locating_face
+    kind: output
+    ref: rest1.MP_End1
+    description: 支承钉顶面所在的定位平面
+    capacity: many
+  - name: round_pin
+    kind: interface
+    ref: pin1.CS_Origin
+    description: 圆柱销轴线（工件孔 1）
+select:
+  - name: loc
+    func: "sizing:locator"
+    args: {hole1_mm: hole1_mm, hole1_upper: hole1_upper, hole1_lower: hole1_lower, hole2_mm: hole2_mm, hole2_upper: hole2_upper, hole2_lower: hole2_lower, x1: x1, y1: y1, x2: x2, y2: y2, pitch_pm_mm: pitch_pm_mm, fixture_pm_mm: fixture_pm_mm, land_mm: land_mm, round_fit: round_fit, hole_depth_mm: hole_depth_mm, supports: supports, cg_x: cg_x, cg_y: cg_y, prefix: prefix}
+checks:
+  - {name: 圆柱销与孔的最小间隙不小于零（装得进）, left: loc_x1_min, op: ">=", right: "0", unit: mm}
+  - {name: 削边销可补偿量不小于两项中心距误差, left: loc_compensation, op: ">=", right: loc_need_compensation, unit: mm}
+  - {name: 圆柱销高出支承面, left: loc_above1, op: ">=", right: "5", unit: mm}
+  - {name: 削边销比圆柱销低（便于逐个对孔）, left: loc_above1 - loc_above2, op: ">=", right: "2", unit: mm}
+  - {name: 削边销高出支承面, left: loc_above2, op: ">=", right: "3", unit: mm}
+acceptance:
+  - 工件最小孔 Φ${loc_pin1_nominal} 与最大中心距偏差的组合下两销能自由装入，不需敲击
+  - 两销孔中心距 ${loc_pitch}±${loc_fixture_pm} mm（三坐标复测）
+  - 削边销两圆柱刃带的对称面垂直于两销中心连线，角度偏差不大于 2°
+  - 支承钉顶面装配后同磨，等高差不大于 0.01 mm
+  - 工件只能按一个方向放入；两孔直径相同且布置对称时须另设防反装特征
+assumptions:
+  - 定位误差按极限尺寸最坏情况叠加；转角误差 ±${loc_angle_error_deg}°、圆柱销处位置误差 ±${loc_position_error_mm} mm，是否满足工序要求须由工艺确认
+  - 削边销刃带宽 ${loc_land} mm、侧尖宽 ${loc_side} mm 取自机床夹具手册削边销尺寸表（仅孔径 8~20 一档经两个来源核对，其余档位只有一个来源；斜削面按刃带端点连到侧尖的直线，为设计值）；压入段直径、支承钉尺寸、销高出量为经验取值，未按标准定位件目录核对；削边销刃带耐磨寿命未校核
+  - 圆柱销公称尺寸取孔 1 最小尺寸；销和支承钉为自制件（45# 淬火），大批量时应改 T8/20 钢渗碳或采购标准件
+  - 销与底板 H7/p6 轻压配合；定位销只定位不承受工艺力，夹紧由另外的夹紧机构完成
+  - ${loc_cg_note}
+  - 工件底面支承处须为已加工面；毛面定位不适用
+  - 底板固定到机架的螺钉未列入明细表
+specs:
+  parts: [plate.yaml, round_pin.yaml, diamond_pin.yaml, rest.yaml]
+  assembly: assembly.yaml
+  drawings: [plate_drawing.yaml, round_pin_drawing.yaml, diamond_pin_drawing.yaml, rest_drawing.yaml, assembly_drawing.yaml]

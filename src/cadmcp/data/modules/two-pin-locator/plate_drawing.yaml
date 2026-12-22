@@ -1,0 +1,5 @@
+model: ${prefix}_Plate
+sheet: "${loc_plate_sheet}"
+title_block: {Project: "${prefix}", Quantity: "1", designer: AI}
+notes:
+  - 两销孔中心距 ${loc_pitch}±${loc_fixture_pm}。

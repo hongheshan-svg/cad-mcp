@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mstns:materials xmlns:mstns="http://www.solidworks.com/sldmaterials" version="2008.03">
+  <classification name="JIS G 4051">
+    <material name="S45C" description="S45C carbon steel for mechanical structures">
+      <physicalproperties>
+        <DENS displayname="Density" value="7850"/>
+      </physicalproperties>
+    </material>
+  </classification>
+</mstns:materials>

@@ -1,0 +1,4 @@
+model: ${prefix}_RodHead
+title_block: {Project: "${prefix}", Quantity: "1", designer: AI}
+notes:
+  - ${rod_thread} 与气缸活塞杆端相配，孔口倒角去毛刺。

@@ -1,0 +1,4 @@
+model: ${prefix}_Pusher
+title_block: {Project: "${prefix}", designer: AI}
+notes:
+  - 薄螺母先拧到活塞杆上，推块拧到位后用螺母并紧推块下面。

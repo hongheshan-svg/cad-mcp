@@ -1,0 +1,4 @@
+model: ${prefix}_Bush
+title_block: {Project: "${prefix}", Quantity: "2", designer: AI}
+notes:
+  - 压入导向座后铰内孔至图示尺寸。

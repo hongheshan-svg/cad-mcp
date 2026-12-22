@@ -1,0 +1,9 @@
+model: ${prefix}_Gripping
+title_block: {Project: "${prefix}", designer: AI}
+dimensions: none
+sections: none
+views: [{type: front}, {type: top}, {type: iso}]
+notes:
+  - 气爪 ${gripper_model}，单爪行程 ${stroke_per_jaw_mm}。
+  - 两指张开间距 ${grip_open_gap}，闭合到底 ${grip_closed_gap}。
+  - 接触面中心高出爪顶面 ${grip_height_mm}。

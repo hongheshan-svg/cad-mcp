@@ -1,0 +1,4 @@
+model: ${prefix}_Strap
+title_block: {Project: "${prefix}", Quantity: "1", designer: AI}
+notes:
+  - 压块底面淬火 40~45HRC，锐边倒圆。

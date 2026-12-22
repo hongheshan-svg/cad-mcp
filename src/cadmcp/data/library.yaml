@@ -1,0 +1,1677 @@
+# 标准件/外购件库（示例）。真实部署时由企业标准件库导出生成。
+# bbox: 零件坐标系下 [xmin,xmax,ymin,ymax,zmin,zmax] mm；可使用参数表达式（如 L）。
+# references: 命名基准，装配只用这些基准定位。
+items:
+  # 示例数据，未按标准核对，不用于新设计（新设计用下面的 CYL-ISO*）
+  - code: CYL-SC32x50
+    design_role: pneumatic_cylinder
+    title: 示例气缸（尺寸未核对） 缸径32 行程50
+    category: purchased
+    status: example
+    replaced_by: CYL-ISO32x50
+    vendor: generic
+    model: SC32x50
+    mass_kg: 0.62
+    bbox: [-24, 24, -24, 24, 0, 196]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, 196]}
+    properties: {规格: "Φ32×50", 气源: "0.15-0.9MPa"}
+    mount:  # 前端法兰安装：螺钉从安装板穿入气缸前盖；活塞杆让位孔
+      frame: CS_Mount
+      screw: M6
+      holes: {kind: circular, radius: 17, count: 4, start_angle: 45}
+      pilot: 26
+  # 示例数据，未按标准核对，不用于新设计（新设计用下面的 CYL-ISO*）
+  - code: CYL-SC32x100
+    design_role: pneumatic_cylinder
+    title: 示例气缸（尺寸未核对） 缸径32 行程100
+    category: purchased
+    status: example
+    replaced_by: CYL-ISO32x100
+    vendor: generic
+    model: SC32x100
+    mass_kg: 0.78
+    bbox: [-24, 24, -24, 24, 0, 246]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, 246]}
+    properties: {规格: "Φ32×100", 气源: "0.15-0.9MPa"}
+    mount:
+      frame: CS_Mount
+      screw: M6
+      holes: {kind: circular, radius: 17, count: 4, start_angle: 45}
+      pilot: 26
+  # 示例数据，未按标准核对，不用于新设计（新设计用下面的 CYL-ISO*）
+  - code: CYL-SC40x50
+    design_role: pneumatic_cylinder
+    title: 示例气缸（尺寸未核对） 缸径40 行程50
+    category: purchased
+    status: example
+    replaced_by: CYL-ISO40x50
+    vendor: generic
+    model: SC40x50
+    mass_kg: 0.95
+    bbox: [-29, 29, -29, 29, 0, 213]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, 213]}
+    properties: {规格: "Φ40×50", 气源: "0.15-0.9MPa"}
+    mount:
+      frame: CS_Mount
+      screw: M6
+      holes: {kind: circular, radius: 22, count: 4, start_angle: 45}
+      pilot: 32
+  # ---- ISO 15552 双作用单杆气缸：TG/RT/BG/B(d11)/WH/L8/MM/KK/AM/VA 取两家以上厂家样本一致值 ----
+  # （SMC C96、API/Almotion AMA、Metalwork、Parker P1F、Aventics PRA；未核对 ISO/GB 标准原文。）
+  # 坐标：前盖安装面 z=0，缸体在 +z；前端定位凸台（高 4）和活塞杆朝 -z，即安装板另一侧（与 mount 特征
+  # “外购件位于安装面外法向一侧”一致）。CS_RodEnd / CS_RodEndExt = 缩回 / 伸出时 KK 螺纹根部（杆肩），
+  # bbox 按缩回状态（含杆端螺纹 AM、后端凸台 4）；伸出时杆端再向 -z 走一个行程。
+  # E 各厂差 1～2 mm；质量为单一来源（SMC C96 基本质量 + 行程增重）参考值；气口方位和气缓冲外形未建模。
+  # 螺钉从安装板另一侧穿过拧入前盖（拧入深度不超过 BG）。
+  - code: CYL-ISO32x50
+    design_role: pneumatic_cylinder
+    title: ISO 15552 气缸 缸径32 行程50
+    category: purchased
+    status: verified
+    vendor: generic
+    model: ISO15552-32x50
+    mass_kg: 0.54
+    bbox: [-23.5, 23.5, -23.5, 23.5, -48, 148]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -26]}
+      CS_RodEndExt: {origin: [0, 0, -76]}
+    properties: {规格: "Φ32×50", 尺寸核对: "ISO 15552 厂家样本两来源", 螺孔: "4×M6 深16", 螺孔深度: "16", 活塞杆: "Φ12 M10×1.25"}
+    fits:  # 前端定位凸台与安装板 H11 止口
+      - {role: shaft, d: 30, tol: d11, p0: [0, 0, -4], p1: [0, 0, 0], name: 前端定位凸台}
+    mount: &iso15552_32
+      frame: CS_Mount
+      screw: M6
+      holes: {positions: [[16.25, 16.25], [-16.25, 16.25], [-16.25, -16.25], [16.25, -16.25]]}
+      pilot: 30
+      pilot_tolerance: H11
+  - code: CYL-ISO32x80
+    design_role: pneumatic_cylinder
+    title: ISO 15552 气缸 缸径32 行程80
+    category: purchased
+    status: verified
+    vendor: generic
+    model: ISO15552-32x80
+    mass_kg: 0.606
+    bbox: [-23.5, 23.5, -23.5, 23.5, -48, 178]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -26]}
+      CS_RodEndExt: {origin: [0, 0, -106]}
+    properties: {规格: "Φ32×80", 尺寸核对: "ISO 15552 厂家样本两来源", 螺孔: "4×M6 深16", 螺孔深度: "16", 活塞杆: "Φ12 M10×1.25"}
+    fits:  # 前端定位凸台与安装板 H11 止口
+      - {role: shaft, d: 30, tol: d11, p0: [0, 0, -4], p1: [0, 0, 0], name: 前端定位凸台}
+    mount: *iso15552_32
+  - code: CYL-ISO32x100
+    design_role: pneumatic_cylinder
+    title: ISO 15552 气缸 缸径32 行程100
+    category: purchased
+    status: verified
+    vendor: generic
+    model: ISO15552-32x100
+    mass_kg: 0.65
+    bbox: [-23.5, 23.5, -23.5, 23.5, -48, 198]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -26]}
+      CS_RodEndExt: {origin: [0, 0, -126]}
+    properties: {规格: "Φ32×100", 尺寸核对: "ISO 15552 厂家样本两来源", 螺孔: "4×M6 深16", 螺孔深度: "16", 活塞杆: "Φ12 M10×1.25"}
+    fits:  # 前端定位凸台与安装板 H11 止口
+      - {role: shaft, d: 30, tol: d11, p0: [0, 0, -4], p1: [0, 0, 0], name: 前端定位凸台}
+    mount: *iso15552_32
+  - code: CYL-ISO32x160
+    design_role: pneumatic_cylinder
+    title: ISO 15552 气缸 缸径32 行程160
+    category: purchased
+    status: verified
+    vendor: generic
+    model: ISO15552-32x160
+    mass_kg: 0.782
+    bbox: [-23.5, 23.5, -23.5, 23.5, -48, 258]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -26]}
+      CS_RodEndExt: {origin: [0, 0, -186]}
+    properties: {规格: "Φ32×160", 尺寸核对: "ISO 15552 厂家样本两来源", 螺孔: "4×M6 深16", 螺孔深度: "16", 活塞杆: "Φ12 M10×1.25"}
+    fits:  # 前端定位凸台与安装板 H11 止口
+      - {role: shaft, d: 30, tol: d11, p0: [0, 0, -4], p1: [0, 0, 0], name: 前端定位凸台}
+    mount: *iso15552_32
+  - code: CYL-ISO32x200
+    design_role: pneumatic_cylinder
+    title: ISO 15552 气缸 缸径32 行程200
+    category: purchased
+    status: verified
+    vendor: generic
+    model: ISO15552-32x200
+    mass_kg: 0.87
+    bbox: [-23.5, 23.5, -23.5, 23.5, -48, 298]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -26]}
+      CS_RodEndExt: {origin: [0, 0, -226]}
+    properties: {规格: "Φ32×200", 尺寸核对: "ISO 15552 厂家样本两来源", 螺孔: "4×M6 深16", 螺孔深度: "16", 活塞杆: "Φ12 M10×1.25"}
+    fits:  # 前端定位凸台与安装板 H11 止口
+      - {role: shaft, d: 30, tol: d11, p0: [0, 0, -4], p1: [0, 0, 0], name: 前端定位凸台}
+    mount: *iso15552_32
+  - code: CYL-ISO40x50
+    design_role: pneumatic_cylinder
+    title: ISO 15552 气缸 缸径40 行程50
+    category: purchased
+    status: verified
+    vendor: generic
+    model: ISO15552-40x50
+    mass_kg: 0.8
+    bbox: [-27, 27, -27, 27, -54, 159]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -30]}
+      CS_RodEndExt: {origin: [0, 0, -80]}
+    properties: {规格: "Φ40×50", 尺寸核对: "ISO 15552 厂家样本两来源", 螺孔: "4×M6 深16", 螺孔深度: "16", 活塞杆: "Φ16 M12×1.25"}
+    fits:  # 前端定位凸台与安装板 H11 止口
+      - {role: shaft, d: 35, tol: d11, p0: [0, 0, -4], p1: [0, 0, 0], name: 前端定位凸台}
+    mount: &iso15552_40
+      frame: CS_Mount
+      screw: M6
+      holes: {positions: [[19, 19], [-19, 19], [-19, -19], [19, -19]]}
+      pilot: 35
+      pilot_tolerance: H11
+  - code: CYL-ISO40x80
+    design_role: pneumatic_cylinder
+    title: ISO 15552 气缸 缸径40 行程80
+    category: purchased
+    status: verified
+    vendor: generic
+    model: ISO15552-40x80
+    mass_kg: 0.896
+    bbox: [-27, 27, -27, 27, -54, 189]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -30]}
+      CS_RodEndExt: {origin: [0, 0, -110]}
+    properties: {规格: "Φ40×80", 尺寸核对: "ISO 15552 厂家样本两来源", 螺孔: "4×M6 深16", 螺孔深度: "16", 活塞杆: "Φ16 M12×1.25"}
+    fits:  # 前端定位凸台与安装板 H11 止口
+      - {role: shaft, d: 35, tol: d11, p0: [0, 0, -4], p1: [0, 0, 0], name: 前端定位凸台}
+    mount: *iso15552_40
+  - code: CYL-ISO40x100
+    design_role: pneumatic_cylinder
+    title: ISO 15552 气缸 缸径40 行程100
+    category: purchased
+    status: verified
+    vendor: generic
+    model: ISO15552-40x100
+    mass_kg: 0.96
+    bbox: [-27, 27, -27, 27, -54, 209]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -30]}
+      CS_RodEndExt: {origin: [0, 0, -130]}
+    properties: {规格: "Φ40×100", 尺寸核对: "ISO 15552 厂家样本两来源", 螺孔: "4×M6 深16", 螺孔深度: "16", 活塞杆: "Φ16 M12×1.25"}
+    fits:  # 前端定位凸台与安装板 H11 止口
+      - {role: shaft, d: 35, tol: d11, p0: [0, 0, -4], p1: [0, 0, 0], name: 前端定位凸台}
+    mount: *iso15552_40
+  - code: CYL-ISO40x160
+    design_role: pneumatic_cylinder
+    title: ISO 15552 气缸 缸径40 行程160
+    category: purchased
+    status: verified
+    vendor: generic
+    model: ISO15552-40x160
+    mass_kg: 1.152
+    bbox: [-27, 27, -27, 27, -54, 269]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -30]}
+      CS_RodEndExt: {origin: [0, 0, -190]}
+    properties: {规格: "Φ40×160", 尺寸核对: "ISO 15552 厂家样本两来源", 螺孔: "4×M6 深16", 螺孔深度: "16", 活塞杆: "Φ16 M12×1.25"}
+    fits:  # 前端定位凸台与安装板 H11 止口
+      - {role: shaft, d: 35, tol: d11, p0: [0, 0, -4], p1: [0, 0, 0], name: 前端定位凸台}
+    mount: *iso15552_40
+  - code: CYL-ISO40x200
+    design_role: pneumatic_cylinder
+    title: ISO 15552 气缸 缸径40 行程200
+    category: purchased
+    status: verified
+    vendor: generic
+    model: ISO15552-40x200
+    mass_kg: 1.28
+    bbox: [-27, 27, -27, 27, -54, 309]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -30]}
+      CS_RodEndExt: {origin: [0, 0, -230]}
+    properties: {规格: "Φ40×200", 尺寸核对: "ISO 15552 厂家样本两来源", 螺孔: "4×M6 深16", 螺孔深度: "16", 活塞杆: "Φ16 M12×1.25"}
+    fits:  # 前端定位凸台与安装板 H11 止口
+      - {role: shaft, d: 35, tol: d11, p0: [0, 0, -4], p1: [0, 0, 0], name: 前端定位凸台}
+    mount: *iso15552_40
+  - code: CYL-ISO50x50
+    design_role: pneumatic_cylinder
+    title: ISO 15552 气缸 缸径50 行程50
+    category: purchased
+    status: verified
+    vendor: generic
+    model: ISO15552-50x50
+    mass_kg: 1.33
+    bbox: [-32.5, 32.5, -32.5, 32.5, -69, 160]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -37]}
+      CS_RodEndExt: {origin: [0, 0, -87]}
+    properties: {规格: "Φ50×50", 尺寸核对: "ISO 15552 厂家样本两来源", 螺孔: "4×M8 深16", 螺孔深度: "16", 活塞杆: "Φ20 M16×1.5"}
+    fits:  # 前端定位凸台与安装板 H11 止口
+      - {role: shaft, d: 40, tol: d11, p0: [0, 0, -4], p1: [0, 0, 0], name: 前端定位凸台}
+    mount: &iso15552_50
+      frame: CS_Mount
+      screw: M8
+      holes: {positions: [[23.25, 23.25], [-23.25, 23.25], [-23.25, -23.25], [23.25, -23.25]]}
+      pilot: 40
+      pilot_tolerance: H11
+  - code: CYL-ISO50x80
+    design_role: pneumatic_cylinder
+    title: ISO 15552 气缸 缸径50 行程80
+    category: purchased
+    status: verified
+    vendor: generic
+    model: ISO15552-50x80
+    mass_kg: 1.474
+    bbox: [-32.5, 32.5, -32.5, 32.5, -69, 190]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -37]}
+      CS_RodEndExt: {origin: [0, 0, -117]}
+    properties: {规格: "Φ50×80", 尺寸核对: "ISO 15552 厂家样本两来源", 螺孔: "4×M8 深16", 螺孔深度: "16", 活塞杆: "Φ20 M16×1.5"}
+    fits:  # 前端定位凸台与安装板 H11 止口
+      - {role: shaft, d: 40, tol: d11, p0: [0, 0, -4], p1: [0, 0, 0], name: 前端定位凸台}
+    mount: *iso15552_50
+  - code: CYL-ISO50x100
+    design_role: pneumatic_cylinder
+    title: ISO 15552 气缸 缸径50 行程100
+    category: purchased
+    status: verified
+    vendor: generic
+    model: ISO15552-50x100
+    mass_kg: 1.57
+    bbox: [-32.5, 32.5, -32.5, 32.5, -69, 210]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -37]}
+      CS_RodEndExt: {origin: [0, 0, -137]}
+    properties: {规格: "Φ50×100", 尺寸核对: "ISO 15552 厂家样本两来源", 螺孔: "4×M8 深16", 螺孔深度: "16", 活塞杆: "Φ20 M16×1.5"}
+    fits:  # 前端定位凸台与安装板 H11 止口
+      - {role: shaft, d: 40, tol: d11, p0: [0, 0, -4], p1: [0, 0, 0], name: 前端定位凸台}
+    mount: *iso15552_50
+  - code: CYL-ISO50x160
+    design_role: pneumatic_cylinder
+    title: ISO 15552 气缸 缸径50 行程160
+    category: purchased
+    status: verified
+    vendor: generic
+    model: ISO15552-50x160
+    mass_kg: 1.858
+    bbox: [-32.5, 32.5, -32.5, 32.5, -69, 270]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -37]}
+      CS_RodEndExt: {origin: [0, 0, -197]}
+    properties: {规格: "Φ50×160", 尺寸核对: "ISO 15552 厂家样本两来源", 螺孔: "4×M8 深16", 螺孔深度: "16", 活塞杆: "Φ20 M16×1.5"}
+    fits:  # 前端定位凸台与安装板 H11 止口
+      - {role: shaft, d: 40, tol: d11, p0: [0, 0, -4], p1: [0, 0, 0], name: 前端定位凸台}
+    mount: *iso15552_50
+  - code: CYL-ISO50x200
+    design_role: pneumatic_cylinder
+    title: ISO 15552 气缸 缸径50 行程200
+    category: purchased
+    status: verified
+    vendor: generic
+    model: ISO15552-50x200
+    mass_kg: 2.05
+    bbox: [-32.5, 32.5, -32.5, 32.5, -69, 310]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -37]}
+      CS_RodEndExt: {origin: [0, 0, -237]}
+    properties: {规格: "Φ50×200", 尺寸核对: "ISO 15552 厂家样本两来源", 螺孔: "4×M8 深16", 螺孔深度: "16", 活塞杆: "Φ20 M16×1.5"}
+    fits:  # 前端定位凸台与安装板 H11 止口
+      - {role: shaft, d: 40, tol: d11, p0: [0, 0, -4], p1: [0, 0, 0], name: 前端定位凸台}
+    mount: *iso15552_50
+  - code: CYL-ISO63x50
+    design_role: pneumatic_cylinder
+    title: ISO 15552 气缸 缸径63 行程50
+    category: purchased
+    status: verified
+    vendor: generic
+    model: ISO15552-63x50
+    mass_kg: 1.68
+    bbox: [-37.5, 37.5, -37.5, 37.5, -69, 175]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -37]}
+      CS_RodEndExt: {origin: [0, 0, -87]}
+    properties: {规格: "Φ63×50", 尺寸核对: "ISO 15552 厂家样本两来源", 螺孔: "4×M8 深16", 螺孔深度: "16", 活塞杆: "Φ20 M16×1.5"}
+    fits:  # 前端定位凸台与安装板 H11 止口
+      - {role: shaft, d: 45, tol: d11, p0: [0, 0, -4], p1: [0, 0, 0], name: 前端定位凸台}
+    mount: &iso15552_63
+      frame: CS_Mount
+      screw: M8
+      holes: {positions: [[28.25, 28.25], [-28.25, 28.25], [-28.25, -28.25], [28.25, -28.25]]}
+      pilot: 45
+      pilot_tolerance: H11
+  - code: CYL-ISO63x80
+    design_role: pneumatic_cylinder
+    title: ISO 15552 气缸 缸径63 行程80
+    category: purchased
+    status: verified
+    vendor: generic
+    model: ISO15552-63x80
+    mass_kg: 1.836
+    bbox: [-37.5, 37.5, -37.5, 37.5, -69, 205]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -37]}
+      CS_RodEndExt: {origin: [0, 0, -117]}
+    properties: {规格: "Φ63×80", 尺寸核对: "ISO 15552 厂家样本两来源", 螺孔: "4×M8 深16", 螺孔深度: "16", 活塞杆: "Φ20 M16×1.5"}
+    fits:  # 前端定位凸台与安装板 H11 止口
+      - {role: shaft, d: 45, tol: d11, p0: [0, 0, -4], p1: [0, 0, 0], name: 前端定位凸台}
+    mount: *iso15552_63
+  - code: CYL-ISO63x100
+    design_role: pneumatic_cylinder
+    title: ISO 15552 气缸 缸径63 行程100
+    category: purchased
+    status: verified
+    vendor: generic
+    model: ISO15552-63x100
+    mass_kg: 1.94
+    bbox: [-37.5, 37.5, -37.5, 37.5, -69, 225]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -37]}
+      CS_RodEndExt: {origin: [0, 0, -137]}
+    properties: {规格: "Φ63×100", 尺寸核对: "ISO 15552 厂家样本两来源", 螺孔: "4×M8 深16", 螺孔深度: "16", 活塞杆: "Φ20 M16×1.5"}
+    fits:  # 前端定位凸台与安装板 H11 止口
+      - {role: shaft, d: 45, tol: d11, p0: [0, 0, -4], p1: [0, 0, 0], name: 前端定位凸台}
+    mount: *iso15552_63
+  - code: CYL-ISO63x160
+    design_role: pneumatic_cylinder
+    title: ISO 15552 气缸 缸径63 行程160
+    category: purchased
+    status: verified
+    vendor: generic
+    model: ISO15552-63x160
+    mass_kg: 2.252
+    bbox: [-37.5, 37.5, -37.5, 37.5, -69, 285]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -37]}
+      CS_RodEndExt: {origin: [0, 0, -197]}
+    properties: {规格: "Φ63×160", 尺寸核对: "ISO 15552 厂家样本两来源", 螺孔: "4×M8 深16", 螺孔深度: "16", 活塞杆: "Φ20 M16×1.5"}
+    fits:  # 前端定位凸台与安装板 H11 止口
+      - {role: shaft, d: 45, tol: d11, p0: [0, 0, -4], p1: [0, 0, 0], name: 前端定位凸台}
+    mount: *iso15552_63
+  - code: CYL-ISO63x200
+    design_role: pneumatic_cylinder
+    title: ISO 15552 气缸 缸径63 行程200
+    category: purchased
+    status: verified
+    vendor: generic
+    model: ISO15552-63x200
+    mass_kg: 2.46
+    bbox: [-37.5, 37.5, -37.5, 37.5, -69, 325]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -37]}
+      CS_RodEndExt: {origin: [0, 0, -237]}
+    properties: {规格: "Φ63×200", 尺寸核对: "ISO 15552 厂家样本两来源", 螺孔: "4×M8 深16", 螺孔深度: "16", 活塞杆: "Φ20 M16×1.5"}
+    fits:  # 前端定位凸台与安装板 H11 止口
+      - {role: shaft, d: 45, tol: d11, p0: [0, 0, -4], p1: [0, 0, 0], name: 前端定位凸台}
+    mount: *iso15552_63
+  - code: PRF-4040
+    title: 铝型材 40×40
+    category: purchased
+    vendor: generic
+    model: "4040-L{L}"
+    parameters: {L: 500}
+    mass_per_mm: 0.00145
+    bbox: [-20, 20, -20, 20, 0, L]
+    references:
+      CS_End0: {origin: [0, 0, 0]}
+      CS_End1: {origin: [0, 0, L]}
+    properties: {规格: "40×40 欧标8槽"}
+    mount:  # 端面中心孔攻 M8，板上开过孔
+      frame: CS_End0
+      screw: M8
+      holes: {positions: [[0, 0]]}
+  - code: SRV-60-400W
+    title: 交流伺服电机 400W 60法兰
+    category: purchased
+    status: example  # 示例数据，未核对供应商样本；机身朝 -z、轴朝 +z，与“外购件位于安装面外法向一侧”相反
+    vendor: generic
+    model: SRV60-400W
+    mass_kg: 1.2
+    bbox: [-30, 30, -30, 30, -110, 30]
+    references:
+      CS_Flange: {origin: [0, 0, 0]}
+      AX_Shaft: {origin: [0, 0, 0], direction: [0, 0, 1]}
+    properties: {额定扭矩: "1.27 N·m", 额定转速: "3000 rpm"}
+    mount:  # 60 法兰：4-Φ5.5 通孔 PCD70，止口 Φ50h7 → 安装板 Φ50H7
+      frame: CS_Flange
+      screw: M5
+      holes: {kind: circular, radius: 35, count: 4, start_angle: 45}
+      pilot: 50
+      pilot_tolerance: H7
+  - code: SRV-40-100W
+    title: 交流伺服电机 100W 40法兰
+    category: purchased
+    status: example  # 示例数据，未核对供应商样本；机身朝 -z、轴朝 +z，与“外购件位于安装面外法向一侧”相反
+    vendor: generic
+    model: SRV40-100W
+    mass_kg: 0.5
+    bbox: [-20, 20, -20, 20, -80, 25]
+    references:
+      CS_Flange: {origin: [0, 0, 0]}
+      AX_Shaft: {origin: [0, 0, 0], direction: [0, 0, 1]}
+    properties: {额定扭矩: "0.32 N·m", 额定转速: "3000 rpm"}
+    mount:  # 40 法兰：4-Φ4.5 PCD46，止口 Φ30h7
+      frame: CS_Flange
+      screw: M4
+      holes: {kind: circular, radius: 23, count: 4, start_angle: 45}
+      pilot: 30
+      pilot_tolerance: H7
+  - code: SRV-60-200W
+    title: 交流伺服电机 200W 60法兰
+    category: purchased
+    status: example  # 示例数据，未核对供应商样本；机身朝 -z、轴朝 +z，与“外购件位于安装面外法向一侧”相反
+    vendor: generic
+    model: SRV60-200W
+    mass_kg: 0.9
+    bbox: [-30, 30, -30, 30, -90, 30]
+    references:
+      CS_Flange: {origin: [0, 0, 0]}
+      AX_Shaft: {origin: [0, 0, 0], direction: [0, 0, 1]}
+    properties: {额定扭矩: "0.64 N·m", 额定转速: "3000 rpm"}
+    mount:
+      frame: CS_Flange
+      screw: M5
+      holes: {kind: circular, radius: 35, count: 4, start_angle: 45}
+      pilot: 50
+      pilot_tolerance: H7
+  - code: SRV-80-750W
+    title: 交流伺服电机 750W 80法兰
+    category: purchased
+    status: example  # 示例数据，未核对供应商样本；机身朝 -z、轴朝 +z，与“外购件位于安装面外法向一侧”相反
+    vendor: generic
+    model: SRV80-750W
+    mass_kg: 2.3
+    bbox: [-40, 40, -40, 40, -140, 35]
+    references:
+      CS_Flange: {origin: [0, 0, 0]}
+      AX_Shaft: {origin: [0, 0, 0], direction: [0, 0, 1]}
+    properties: {额定扭矩: "2.39 N·m", 额定转速: "3000 rpm"}
+    mount:  # 80 法兰：4-Φ6.6 PCD90，止口 Φ70h7
+      frame: CS_Flange
+      screw: M6
+      holes: {kind: circular, radius: 45, count: 4, start_angle: 45}
+      pilot: 70
+      pilot_tolerance: H7
+  - code: LGR-15
+    title: 直线导轨 15
+    category: purchased
+    vendor: generic
+    model: "LGR15-L{L}"
+    parameters: {L: 400}
+    mass_per_mm: 0.0014
+    bbox: [0, L, -7.5, 7.5, 0, 15]
+    references:
+      CS_Start: {origin: [0, 0, 0]}
+      CS_Top: {origin: [0, 0, 15]}
+    properties: {规格: "宽15"}
+    mount:  # 导轨安装孔：节距 60，首孔距端 20，M4 螺钉拧入安装板
+      frame: CS_Start
+      screw: M4
+      holes: {kind: linear, start: 20, pitch: 60, count: "floor((L-40)/60)+1"}
+  - code: SHCS-M6x16
+    title: 内六角圆柱头螺钉 M6×16
+    category: standard
+    status: verified
+    vendor: ISO 4762
+    model: M6x16
+    mass_kg: 0.00661242  # 光杆简化几何，按钢密度 7850 kg/m³ 估计
+    bbox: [-5, 5, -5, 5, -16, 6]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    properties: {等级: "8.8"}
+    revolve: [[0, 6, 10, 0], [-16, 0, 6, 0]]
+    threads: [[-16, 0, 6]]
+    # 名义模型补充尺寸，非标准公差或供方承诺
+    socket_mm: {head_chamfer: 0.25, tip_chamfer: 0.3, key_width: 5, key_depth: 3, key_point: 1.66666666666667}
+  - code: SHCS-M6x20
+    title: 内六角圆柱头螺钉 M6×20
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M6x20
+    mass_kg: 0.0072
+    bbox: [-5, 5, -5, 5, -20, 6]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    properties: {等级: "12.9"}
+    revolve: [[0, 6, 10, 0], [-20, 0, 6, 0]]  # 头部 dk×k（GB/T 70.1），螺杆
+    threads: [[-20, 0, 6]]  # 全螺纹 (z0, z1, 大径)
+  - code: BRK-4040
+    title: 型材角码 40
+    category: purchased
+    vendor: generic
+    model: "4040角码"
+    mass_kg: 0.05
+    bbox: [0, 38, 0, 38, 0, 35]
+    references:
+      CS_Corner: {origin: [0, 0, 0]}
+    properties: {规格: "40系列 压铸角码"}
+  - code: TNUT-M8-40
+    title: T 型螺母 M8（40 系列）
+    category: standard
+    vendor: generic
+    model: M8-40
+    mass_kg: 0.006
+    bbox: [-8, 8, -5, 5, 0, 6]
+    references:
+      CS_Origin: {origin: [0, 0, 0]}
+    properties: {}
+  - code: SHCS-M8x20
+    title: 内六角圆柱头螺钉 M8×20
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M8x20
+    mass_kg: 0.01502156  # 名义光杆几何，钢密度假设 7850 kg/m³
+    bbox: [-6.5, 6.5, -6.5, 6.5, -20, 8]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 8, 13, 0], [-20, 0, 8, 0]]
+    threads: [[-20, 0, 8]]  # 全螺纹试装假设，待核实物
+    socket_mm: {head_chamfer: 0.3, tip_chamfer: 0.4, key_width: 6, key_depth: 4, key_point: 2}
+  - code: SHCS-M8x16
+    title: 内六角圆柱头螺钉 M8×16
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M8x16
+    mass_kg: 0.011
+    bbox: [-6.5, 6.5, -6.5, 6.5, -16, 8]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    properties: {等级: "8.8"}
+    revolve: [[0, 8, 13, 0], [-16, 0, 8, 0]]
+    threads: [[-16, 0, 8]]
+  # ---- 内六角圆柱头螺钉 GB/T 70.1（ISO 4762）常用长度 ----
+  # 头部 dk/k/s/t 与螺纹长度参考值 b 两来源一致： https://fasten.it/norms/norm/din_en_iso_4762 ；
+  # https://www.baouch.fr/en/blog/vis-chc-iso-4762-dimensions/ （另核 https://datumcalc.com/socket-head-cap-screw-dimensions/ ）。
+  # 各规格长度范围：https://normtorial.com/screws/ ；https://www.engineersedge.com/iso_socket_head_screw.htm （经搜索摘要）。
+  # 质量是按名义几何（钢 7850 kg/m³，扣内六角）估算的参考值。长螺钉的螺纹段按 b 建模（实物可能全螺纹段更长）。
+  # ---- M3/M4：头部尺寸同 standards.SOCKET_HEAD（GB/T 70.1）；质量按几何估算（扣内六角） ----
+  - code: SHCS-M3x6
+    title: 内六角圆柱头螺钉 M3×6
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M3x6
+    mass_kg: 0.00082  # 几何估算
+    bbox: [-2.75, 2.75, -2.75, 2.75, -6, 3]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 3, 5.5, 0], [-6, 0, 3, 0]]
+    threads: [[-6, 0, 3]]
+  - code: SHCS-M3x8
+    title: 内六角圆柱头螺钉 M3×8
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M3x8
+    mass_kg: 0.00093  # 几何估算
+    bbox: [-2.75, 2.75, -2.75, 2.75, -8, 3]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 3, 5.5, 0], [-8, 0, 3, 0]]
+    threads: [[-8, 0, 3]]
+  - code: SHCS-M3x10
+    title: 内六角圆柱头螺钉 M3×10
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M3x10
+    mass_kg: 0.00104  # 几何估算
+    bbox: [-2.75, 2.75, -2.75, 2.75, -10, 3]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 3, 5.5, 0], [-10, 0, 3, 0]]
+    threads: [[-10, 0, 3]]
+  - code: SHCS-M3x12
+    title: 内六角圆柱头螺钉 M3×12
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M3x12
+    mass_kg: 0.00115  # 几何估算
+    bbox: [-2.75, 2.75, -2.75, 2.75, -12, 3]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 3, 5.5, 0], [-12, 0, 3, 0]]
+    threads: [[-12, 0, 3]]
+  - code: SHCS-M3x16
+    title: 内六角圆柱头螺钉 M3×16
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M3x16
+    mass_kg: 0.00137  # 几何估算
+    bbox: [-2.75, 2.75, -2.75, 2.75, -16, 3]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 3, 5.5, 0], [-16, 0, 3, 0]]
+    threads: [[-16, 0, 3]]
+  - code: SHCS-M4x8
+    title: 内六角圆柱头螺钉 M4×8
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M4x8
+    mass_kg: 0.00185  # 几何估算
+    bbox: [-3.5, 3.5, -3.5, 3.5, -8, 4]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 4, 7, 0], [-8, 0, 4, 0]]
+    threads: [[-8, 0, 4]]
+  - code: SHCS-M4x10
+    title: 内六角圆柱头螺钉 M4×10
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M4x10
+    mass_kg: 0.00205  # 几何估算
+    bbox: [-3.5, 3.5, -3.5, 3.5, -10, 4]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 4, 7, 0], [-10, 0, 4, 0]]
+    threads: [[-10, 0, 4]]
+  - code: SHCS-M4x12
+    title: 内六角圆柱头螺钉 M4×12
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M4x12
+    mass_kg: 0.00225  # 几何估算
+    bbox: [-3.5, 3.5, -3.5, 3.5, -12, 4]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 4, 7, 0], [-12, 0, 4, 0]]
+    threads: [[-12, 0, 4]]
+  - code: SHCS-M4x16
+    title: 内六角圆柱头螺钉 M4×16
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M4x16
+    mass_kg: 0.00264  # 几何估算
+    bbox: [-3.5, 3.5, -3.5, 3.5, -16, 4]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 4, 7, 0], [-16, 0, 4, 0]]
+    threads: [[-16, 0, 4]]
+  - code: SHCS-M4x20
+    title: 内六角圆柱头螺钉 M4×20
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M4x20
+    mass_kg: 0.00303  # 几何估算
+    bbox: [-3.5, 3.5, -3.5, 3.5, -20, 4]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 4, 7, 0], [-20, 0, 4, 0]]
+    threads: [[-20, 0, 4]]
+  - code: SHCS-M5x8
+    title: 内六角圆柱头螺钉 M5×8
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M5x8
+    mass_kg: 0.00319  # 参考值
+    bbox: [-4.25, 4.25, -4.25, 4.25, -8, 5]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 5, 8.5, 0], [-8, 0, 5, 0]]
+    threads: [[-8, 0, 5]]
+  - code: SHCS-M5x10
+    title: 内六角圆柱头螺钉 M5×10
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M5x10
+    mass_kg: 0.00350  # 参考值
+    bbox: [-4.25, 4.25, -4.25, 4.25, -10, 5]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 5, 8.5, 0], [-10, 0, 5, 0]]
+    threads: [[-10, 0, 5]]
+  - code: SHCS-M5x12
+    title: 内六角圆柱头螺钉 M5×12
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M5x12
+    mass_kg: 0.00380  # 参考值
+    bbox: [-4.25, 4.25, -4.25, 4.25, -12, 5]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 5, 8.5, 0], [-12, 0, 5, 0]]
+    threads: [[-12, 0, 5]]
+  - code: SHCS-M5x16
+    title: 内六角圆柱头螺钉 M5×16
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M5x16
+    mass_kg: 0.00442  # 参考值
+    bbox: [-4.25, 4.25, -4.25, 4.25, -16, 5]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 5, 8.5, 0], [-16, 0, 5, 0]]
+    threads: [[-16, 0, 5]]
+  - code: SHCS-M5x20
+    title: 内六角圆柱头螺钉 M5×20
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M5x20
+    mass_kg: 0.00504  # 参考值
+    bbox: [-4.25, 4.25, -4.25, 4.25, -20, 5]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 5, 8.5, 0], [-20, 0, 5, 0]]
+    threads: [[-20, 0, 5]]
+  - code: SHCS-M5x25
+    title: 内六角圆柱头螺钉 M5×25
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M5x25
+    mass_kg: 0.00581  # 参考值
+    bbox: [-4.25, 4.25, -4.25, 4.25, -25, 5]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 5, 8.5, 0], [-25, 0, 5, 0]]
+    threads: [[-25, -3, 5]]
+  - code: SHCS-M5x30
+    title: 内六角圆柱头螺钉 M5×30
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M5x30
+    mass_kg: 0.00658  # 参考值
+    bbox: [-4.25, 4.25, -4.25, 4.25, -30, 5]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 5, 8.5, 0], [-30, 0, 5, 0]]
+    threads: [[-30, -8, 5]]
+  - code: SHCS-M5x35
+    title: 内六角圆柱头螺钉 M5×35
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M5x35
+    mass_kg: 0.00735  # 参考值
+    bbox: [-4.25, 4.25, -4.25, 4.25, -35, 5]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 5, 8.5, 0], [-35, 0, 5, 0]]
+    threads: [[-35, -13, 5]]
+  - code: SHCS-M5x40
+    title: 内六角圆柱头螺钉 M5×40
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M5x40
+    mass_kg: 0.00812  # 参考值
+    bbox: [-4.25, 4.25, -4.25, 4.25, -40, 5]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 5, 8.5, 0], [-40, 0, 5, 0]]
+    threads: [[-40, -18, 5]]
+  - code: SHCS-M5x45
+    title: 内六角圆柱头螺钉 M5×45
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M5x45
+    mass_kg: 0.00889  # 参考值
+    bbox: [-4.25, 4.25, -4.25, 4.25, -45, 5]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 5, 8.5, 0], [-45, 0, 5, 0]]
+    threads: [[-45, -23, 5]]
+  - code: SHCS-M5x50
+    title: 内六角圆柱头螺钉 M5×50
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M5x50
+    mass_kg: 0.00966  # 参考值
+    bbox: [-4.25, 4.25, -4.25, 4.25, -50, 5]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 5, 8.5, 0], [-50, 0, 5, 0]]
+    threads: [[-50, -28, 5]]
+  - code: SHCS-M6x10
+    title: 内六角圆柱头螺钉 M6×10
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M6x10
+    mass_kg: 0.00541  # 参考值
+    bbox: [-5, 5, -5, 5, -10, 6]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 6, 10, 0], [-10, 0, 6, 0]]
+    threads: [[-10, 0, 6]]
+  - code: SHCS-M6x12
+    title: 内六角圆柱头螺钉 M6×12
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M6x12
+    mass_kg: 0.00585  # 参考值
+    bbox: [-5, 5, -5, 5, -12, 6]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 6, 10, 0], [-12, 0, 6, 0]]
+    threads: [[-12, 0, 6]]
+  - code: SHCS-M6x25
+    title: 内六角圆柱头螺钉 M6×25
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M6x25
+    mass_kg: 0.00874  # 参考值
+    bbox: [-5, 5, -5, 5, -25, 6]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 6, 10, 0], [-25, 0, 6, 0]]
+    threads: [[-25, -1, 6]]
+  - code: SHCS-M6x30
+    title: 内六角圆柱头螺钉 M6×30
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M6x30
+    mass_kg: 0.00985  # 参考值
+    bbox: [-5, 5, -5, 5, -30, 6]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 6, 10, 0], [-30, 0, 6, 0]]
+    threads: [[-30, -6, 6]]
+  - code: SHCS-M6x35
+    title: 内六角圆柱头螺钉 M6×35
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M6x35
+    mass_kg: 0.01096  # 参考值
+    bbox: [-5, 5, -5, 5, -35, 6]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 6, 10, 0], [-35, 0, 6, 0]]
+    threads: [[-35, -11, 6]]
+  - code: SHCS-M6x40
+    title: 内六角圆柱头螺钉 M6×40
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M6x40
+    mass_kg: 0.01207  # 参考值
+    bbox: [-5, 5, -5, 5, -40, 6]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 6, 10, 0], [-40, 0, 6, 0]]
+    threads: [[-40, -16, 6]]
+  - code: SHCS-M6x45
+    title: 内六角圆柱头螺钉 M6×45
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M6x45
+    mass_kg: 0.01318  # 参考值
+    bbox: [-5, 5, -5, 5, -45, 6]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 6, 10, 0], [-45, 0, 6, 0]]
+    threads: [[-45, -21, 6]]
+  - code: SHCS-M6x50
+    title: 内六角圆柱头螺钉 M6×50
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M6x50
+    mass_kg: 0.01429  # 参考值
+    bbox: [-5, 5, -5, 5, -50, 6]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 6, 10, 0], [-50, 0, 6, 0]]
+    threads: [[-50, -26, 6]]
+  - code: SHCS-M6x55
+    title: 内六角圆柱头螺钉 M6×55
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M6x55
+    mass_kg: 0.01540  # 参考值
+    bbox: [-5, 5, -5, 5, -55, 6]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 6, 10, 0], [-55, 0, 6, 0]]
+    threads: [[-55, -31, 6]]
+  - code: SHCS-M6x60
+    title: 内六角圆柱头螺钉 M6×60
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M6x60
+    mass_kg: 0.01651  # 参考值
+    bbox: [-5, 5, -5, 5, -60, 6]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 6, 10, 0], [-60, 0, 6, 0]]
+    threads: [[-60, -36, 6]]
+  - code: SHCS-M8x12
+    title: 内六角圆柱头螺钉 M8×12
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M8x12
+    mass_kg: 0.01209  # 参考值
+    bbox: [-6.5, 6.5, -6.5, 6.5, -12, 8]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 8, 13, 0], [-12, 0, 8, 0]]
+    threads: [[-12, 0, 8]]
+  - code: SHCS-M8x25
+    title: 内六角圆柱头螺钉 M8×25
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M8x25
+    mass_kg: 0.01722  # 参考值
+    bbox: [-6.5, 6.5, -6.5, 6.5, -25, 8]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 8, 13, 0], [-25, 0, 8, 0]]
+    threads: [[-25, 0, 8]]
+  - code: SHCS-M8x30
+    title: 内六角圆柱头螺钉 M8×30
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M8x30
+    mass_kg: 0.01919  # 参考值
+    bbox: [-6.5, 6.5, -6.5, 6.5, -30, 8]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 8, 13, 0], [-30, 0, 8, 0]]
+    threads: [[-30, -2, 8]]
+  - code: SHCS-M8x35
+    title: 内六角圆柱头螺钉 M8×35
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M8x35
+    mass_kg: 0.02117  # 参考值
+    bbox: [-6.5, 6.5, -6.5, 6.5, -35, 8]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 8, 13, 0], [-35, 0, 8, 0]]
+    threads: [[-35, -7, 8]]
+  - code: SHCS-M8x40
+    title: 内六角圆柱头螺钉 M8×40
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M8x40
+    mass_kg: 0.02314  # 参考值
+    bbox: [-6.5, 6.5, -6.5, 6.5, -40, 8]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 8, 13, 0], [-40, 0, 8, 0]]
+    threads: [[-40, -12, 8]]
+  - code: SHCS-M8x45
+    title: 内六角圆柱头螺钉 M8×45
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M8x45
+    mass_kg: 0.02511  # 参考值
+    bbox: [-6.5, 6.5, -6.5, 6.5, -45, 8]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 8, 13, 0], [-45, 0, 8, 0]]
+    threads: [[-45, -17, 8]]
+  - code: SHCS-M8x50
+    title: 内六角圆柱头螺钉 M8×50
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M8x50
+    mass_kg: 0.02709  # 参考值
+    bbox: [-6.5, 6.5, -6.5, 6.5, -50, 8]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 8, 13, 0], [-50, 0, 8, 0]]
+    threads: [[-50, -22, 8]]
+  - code: SHCS-M8x55
+    title: 内六角圆柱头螺钉 M8×55
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M8x55
+    mass_kg: 0.02906  # 参考值
+    bbox: [-6.5, 6.5, -6.5, 6.5, -55, 8]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 8, 13, 0], [-55, 0, 8, 0]]
+    threads: [[-55, -27, 8]]
+  - code: SHCS-M8x60
+    title: 内六角圆柱头螺钉 M8×60
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M8x60
+    mass_kg: 0.03103  # 参考值
+    bbox: [-6.5, 6.5, -6.5, 6.5, -60, 8]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 8, 13, 0], [-60, 0, 8, 0]]
+    threads: [[-60, -32, 8]]
+  - code: SHCS-M8x65
+    title: 内六角圆柱头螺钉 M8×65
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M8x65
+    mass_kg: 0.03300  # 参考值
+    bbox: [-6.5, 6.5, -6.5, 6.5, -65, 8]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 8, 13, 0], [-65, 0, 8, 0]]
+    threads: [[-65, -37, 8]]
+  - code: SHCS-M8x70
+    title: 内六角圆柱头螺钉 M8×70
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M8x70
+    mass_kg: 0.03498  # 参考值
+    bbox: [-6.5, 6.5, -6.5, 6.5, -70, 8]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 8, 13, 0], [-70, 0, 8, 0]]
+    threads: [[-70, -42, 8]]
+  - code: SHCS-M8x80
+    title: 内六角圆柱头螺钉 M8×80
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M8x80
+    mass_kg: 0.03892  # 参考值
+    bbox: [-6.5, 6.5, -6.5, 6.5, -80, 8]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 8, 13, 0], [-80, 0, 8, 0]]
+    threads: [[-80, -52, 8]]
+  - code: SHCS-M10x16
+    title: 内六角圆柱头螺钉 M10×16
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M10x16
+    mass_kg: 0.02347  # 参考值
+    bbox: [-8, 8, -8, 8, -16, 10]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 10, 16, 0], [-16, 0, 10, 0]]
+    threads: [[-16, 0, 10]]
+  - code: SHCS-M10x20
+    title: 内六角圆柱头螺钉 M10×20
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M10x20
+    mass_kg: 0.02594  # 参考值
+    bbox: [-8, 8, -8, 8, -20, 10]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 10, 16, 0], [-20, 0, 10, 0]]
+    threads: [[-20, 0, 10]]
+  - code: SHCS-M10x25
+    title: 内六角圆柱头螺钉 M10×25
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M10x25
+    mass_kg: 0.02902  # 参考值
+    bbox: [-8, 8, -8, 8, -25, 10]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 10, 16, 0], [-25, 0, 10, 0]]
+    threads: [[-25, 0, 10]]
+  - code: SHCS-M10x30
+    title: 内六角圆柱头螺钉 M10×30
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M10x30
+    mass_kg: 0.03210  # 参考值
+    bbox: [-8, 8, -8, 8, -30, 10]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 10, 16, 0], [-30, 0, 10, 0]]
+    threads: [[-30, 0, 10]]
+  - code: SHCS-M10x35
+    title: 内六角圆柱头螺钉 M10×35
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M10x35
+    mass_kg: 0.03519  # 参考值
+    bbox: [-8, 8, -8, 8, -35, 10]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 10, 16, 0], [-35, 0, 10, 0]]
+    threads: [[-35, -3, 10]]
+  - code: SHCS-M10x40
+    title: 内六角圆柱头螺钉 M10×40
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M10x40
+    mass_kg: 0.03827  # 参考值
+    bbox: [-8, 8, -8, 8, -40, 10]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 10, 16, 0], [-40, 0, 10, 0]]
+    threads: [[-40, -8, 10]]
+  - code: SHCS-M10x45
+    title: 内六角圆柱头螺钉 M10×45
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M10x45
+    mass_kg: 0.04135  # 参考值
+    bbox: [-8, 8, -8, 8, -45, 10]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 10, 16, 0], [-45, 0, 10, 0]]
+    threads: [[-45, -13, 10]]
+  - code: SHCS-M10x50
+    title: 内六角圆柱头螺钉 M10×50
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M10x50
+    mass_kg: 0.04443  # 参考值
+    bbox: [-8, 8, -8, 8, -50, 10]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 10, 16, 0], [-50, 0, 10, 0]]
+    threads: [[-50, -18, 10]]
+  - code: SHCS-M10x55
+    title: 内六角圆柱头螺钉 M10×55
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M10x55
+    mass_kg: 0.04752  # 参考值
+    bbox: [-8, 8, -8, 8, -55, 10]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 10, 16, 0], [-55, 0, 10, 0]]
+    threads: [[-55, -23, 10]]
+  - code: SHCS-M10x60
+    title: 内六角圆柱头螺钉 M10×60
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M10x60
+    mass_kg: 0.05060  # 参考值
+    bbox: [-8, 8, -8, 8, -60, 10]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 10, 16, 0], [-60, 0, 10, 0]]
+    threads: [[-60, -28, 10]]
+  - code: SHCS-M10x65
+    title: 内六角圆柱头螺钉 M10×65
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M10x65
+    mass_kg: 0.05368  # 参考值
+    bbox: [-8, 8, -8, 8, -65, 10]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 10, 16, 0], [-65, 0, 10, 0]]
+    threads: [[-65, -33, 10]]
+  - code: SHCS-M10x70
+    title: 内六角圆柱头螺钉 M10×70
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M10x70
+    mass_kg: 0.05677  # 参考值
+    bbox: [-8, 8, -8, 8, -70, 10]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 10, 16, 0], [-70, 0, 10, 0]]
+    threads: [[-70, -38, 10]]
+  - code: SHCS-M10x80
+    title: 内六角圆柱头螺钉 M10×80
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M10x80
+    mass_kg: 0.06293  # 参考值
+    bbox: [-8, 8, -8, 8, -80, 10]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 10, 16, 0], [-80, 0, 10, 0]]
+    threads: [[-80, -48, 10]]
+  - code: SHCS-M10x90
+    title: 内六角圆柱头螺钉 M10×90
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M10x90
+    mass_kg: 0.06910  # 参考值
+    bbox: [-8, 8, -8, 8, -90, 10]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 10, 16, 0], [-90, 0, 10, 0]]
+    threads: [[-90, -58, 10]]
+  - code: SHCS-M10x100
+    title: 内六角圆柱头螺钉 M10×100
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M10x100
+    mass_kg: 0.07526  # 参考值
+    bbox: [-8, 8, -8, 8, -100, 10]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 10, 16, 0], [-100, 0, 10, 0]]
+    threads: [[-100, -68, 10]]
+  - code: SHCS-M12x20
+    title: 内六角圆柱头螺钉 M12×20
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M12x20
+    mass_kg: 0.03765  # 参考值
+    bbox: [-9, 9, -9, 9, -20, 12]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 12, 18, 0], [-20, 0, 12, 0]]
+    threads: [[-20, 0, 12]]
+  - code: SHCS-M12x25
+    title: 内六角圆柱头螺钉 M12×25
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M12x25
+    mass_kg: 0.04209  # 参考值
+    bbox: [-9, 9, -9, 9, -25, 12]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 12, 18, 0], [-25, 0, 12, 0]]
+    threads: [[-25, 0, 12]]
+  - code: SHCS-M12x30
+    title: 内六角圆柱头螺钉 M12×30
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M12x30
+    mass_kg: 0.04653  # 参考值
+    bbox: [-9, 9, -9, 9, -30, 12]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 12, 18, 0], [-30, 0, 12, 0]]
+    threads: [[-30, 0, 12]]
+  - code: SHCS-M12x35
+    title: 内六角圆柱头螺钉 M12×35
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M12x35
+    mass_kg: 0.05097  # 参考值
+    bbox: [-9, 9, -9, 9, -35, 12]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 12, 18, 0], [-35, 0, 12, 0]]
+    threads: [[-35, 0, 12]]
+  - code: SHCS-M12x40
+    title: 内六角圆柱头螺钉 M12×40
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M12x40
+    mass_kg: 0.05540  # 参考值
+    bbox: [-9, 9, -9, 9, -40, 12]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 12, 18, 0], [-40, 0, 12, 0]]
+    threads: [[-40, -4, 12]]
+  - code: SHCS-M12x45
+    title: 内六角圆柱头螺钉 M12×45
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M12x45
+    mass_kg: 0.05984  # 参考值
+    bbox: [-9, 9, -9, 9, -45, 12]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 12, 18, 0], [-45, 0, 12, 0]]
+    threads: [[-45, -9, 12]]
+  - code: SHCS-M12x50
+    title: 内六角圆柱头螺钉 M12×50
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M12x50
+    mass_kg: 0.06428  # 参考值
+    bbox: [-9, 9, -9, 9, -50, 12]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 12, 18, 0], [-50, 0, 12, 0]]
+    threads: [[-50, -14, 12]]
+  - code: SHCS-M12x55
+    title: 内六角圆柱头螺钉 M12×55
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M12x55
+    mass_kg: 0.06872  # 参考值
+    bbox: [-9, 9, -9, 9, -55, 12]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 12, 18, 0], [-55, 0, 12, 0]]
+    threads: [[-55, -19, 12]]
+  - code: SHCS-M12x60
+    title: 内六角圆柱头螺钉 M12×60
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M12x60
+    mass_kg: 0.07316  # 参考值
+    bbox: [-9, 9, -9, 9, -60, 12]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 12, 18, 0], [-60, 0, 12, 0]]
+    threads: [[-60, -24, 12]]
+  - code: SHCS-M12x65
+    title: 内六角圆柱头螺钉 M12×65
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M12x65
+    mass_kg: 0.07760  # 参考值
+    bbox: [-9, 9, -9, 9, -65, 12]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 12, 18, 0], [-65, 0, 12, 0]]
+    threads: [[-65, -29, 12]]
+  - code: SHCS-M12x70
+    title: 内六角圆柱头螺钉 M12×70
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M12x70
+    mass_kg: 0.08204  # 参考值
+    bbox: [-9, 9, -9, 9, -70, 12]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 12, 18, 0], [-70, 0, 12, 0]]
+    threads: [[-70, -34, 12]]
+  - code: SHCS-M12x80
+    title: 内六角圆柱头螺钉 M12×80
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M12x80
+    mass_kg: 0.09092  # 参考值
+    bbox: [-9, 9, -9, 9, -80, 12]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 12, 18, 0], [-80, 0, 12, 0]]
+    threads: [[-80, -44, 12]]
+  - code: SHCS-M12x90
+    title: 内六角圆柱头螺钉 M12×90
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M12x90
+    mass_kg: 0.09980  # 参考值
+    bbox: [-9, 9, -9, 9, -90, 12]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 12, 18, 0], [-90, 0, 12, 0]]
+    threads: [[-90, -54, 12]]
+  - code: SHCS-M12x100
+    title: 内六角圆柱头螺钉 M12×100
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M12x100
+    mass_kg: 0.10867  # 参考值
+    bbox: [-9, 9, -9, 9, -100, 12]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 12, 18, 0], [-100, 0, 12, 0]]
+    threads: [[-100, -64, 12]]
+  - code: SHCS-M12x110
+    title: 内六角圆柱头螺钉 M12×110
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M12x110
+    mass_kg: 0.11755  # 参考值
+    bbox: [-9, 9, -9, 9, -110, 12]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 12, 18, 0], [-110, 0, 12, 0]]
+    threads: [[-110, -74, 12]]
+  - code: SHCS-M12x120
+    title: 内六角圆柱头螺钉 M12×120
+    category: standard
+    status: verified
+    vendor: GB/T 70.1
+    model: M12x120
+    mass_kg: 0.12643  # 参考值
+    bbox: [-9, 9, -9, 9, -120, 12]
+    references:
+      CS_Head: {origin: [0, 0, 0]}
+    revolve: [[0, 12, 18, 0], [-120, 0, 12, 0]]
+    threads: [[-120, -84, 12]]
+  - code: BRG-6004
+    title: 深沟球轴承 6004
+    category: standard
+    vendor: GB/T 276
+    model: "6004"
+    mass_kg: 0.069
+    bbox: [-21, 21, -21, 21, 0, 12]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+      CS_Back: {origin: [0, 0, 12]}
+    properties: {规格: "20×42×12"}
+    revolve: [[0, 12, 42, 20]]
+    fits:  # 内圈孔/外圈：公差带由轴承标准定（装配图只注轴、座孔一侧，如 Φ20k6、Φ42H7）
+      - {role: hole, d: 20, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 12], name: 内圈}
+      - {role: shaft, d: 42, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 12], name: 外圈}
+  - code: BRG-6005
+    title: 深沟球轴承 6005
+    category: standard
+    vendor: GB/T 276
+    model: "6005"
+    mass_kg: 0.08
+    bbox: [-23.5, 23.5, -23.5, 23.5, 0, 12]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+      CS_Back: {origin: [0, 0, 12]}
+    properties: {规格: "25×47×12"}
+    revolve: [[0, 12, 47, 25]]
+    fits:  # 内圈孔/外圈：公差带由轴承标准定（装配图只注轴、座孔一侧，如 Φ25k6、Φ47H7）
+      - {role: hole, d: 25, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 12], name: 内圈}
+      - {role: shaft, d: 47, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 12], name: 外圈}
+  - code: BRG-6006
+    title: 深沟球轴承 6006
+    category: standard
+    vendor: GB/T 276
+    model: "6006"
+    mass_kg: 0.12
+    bbox: [-27.5, 27.5, -27.5, 27.5, 0, 13]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+      CS_Back: {origin: [0, 0, 13]}
+    properties: {规格: "30×55×13"}
+    revolve: [[0, 13, 55, 30]]
+    fits:  # 内圈孔/外圈：公差带由轴承标准定（装配图只注轴、座孔一侧，如 Φ30k6、Φ55H7）
+      - {role: hole, d: 30, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 13], name: 内圈}
+      - {role: shaft, d: 55, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 13], name: 外圈}
+  - code: BRG-6204
+    title: 深沟球轴承 6204
+    category: standard
+    vendor: GB/T 276
+    model: "6204"
+    mass_kg: 0.106
+    bbox: [-23.5, 23.5, -23.5, 23.5, 0, 14]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+      CS_Back: {origin: [0, 0, 14]}
+    properties: {规格: "20×47×14"}
+    revolve: [[0, 14, 47, 20]]
+    fits:  # 内圈孔/外圈：公差带由轴承标准定（装配图只注轴、座孔一侧，如 Φ20k6、Φ47H7）
+      - {role: hole, d: 20, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 14], name: 内圈}
+      - {role: shaft, d: 47, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 14], name: 外圈}
+  - code: BRG-6205
+    title: 深沟球轴承 6205
+    category: standard
+    vendor: GB/T 276
+    model: "6205"
+    mass_kg: 0.129
+    bbox: [-26, 26, -26, 26, 0, 15]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+      CS_Back: {origin: [0, 0, 15]}
+    properties: {规格: "25×52×15"}
+    revolve: [[0, 15, 52, 25]]
+    fits:  # 内圈孔/外圈：公差带由轴承标准定（装配图只注轴、座孔一侧，如 Φ25k6、Φ52H7）
+      - {role: hole, d: 25, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 15], name: 内圈}
+      - {role: shaft, d: 52, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 15], name: 外圈}
+  - code: BRG-6206
+    title: 深沟球轴承 6206
+    category: standard
+    vendor: GB/T 276
+    model: "6206"
+    mass_kg: 0.199
+    bbox: [-31, 31, -31, 31, 0, 16]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+      CS_Back: {origin: [0, 0, 16]}
+    properties: {规格: "30×62×16"}
+    revolve: [[0, 16, 62, 30]]
+    fits:  # 内圈孔/外圈：公差带由轴承标准定（装配图只注轴、座孔一侧，如 Φ30k6、Φ62H7）
+      - {role: hole, d: 30, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 16], name: 内圈}
+      - {role: shaft, d: 62, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 16], name: 外圈}
+  - code: BRG-6207
+    title: 深沟球轴承 6207
+    category: standard
+    vendor: GB/T 276
+    model: "6207"
+    mass_kg: 0.288
+    bbox: [-36, 36, -36, 36, 0, 17]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+      CS_Back: {origin: [0, 0, 17]}
+    properties: {规格: "35×72×17"}
+    revolve: [[0, 17, 72, 35]]
+    fits:  # 内圈孔/外圈：公差带由轴承标准定（装配图只注轴、座孔一侧，如 Φ35k6、Φ72H7）
+      - {role: hole, d: 35, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 17], name: 内圈}
+      - {role: shaft, d: 72, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 17], name: 外圈}
+  - code: BRG-6304
+    title: 深沟球轴承 6304
+    category: standard
+    vendor: GB/T 276
+    model: "6304"
+    mass_kg: 0.144
+    bbox: [-26, 26, -26, 26, 0, 15]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+      CS_Back: {origin: [0, 0, 15]}
+    properties: {规格: "20×52×15"}
+    revolve: [[0, 15, 52, 20]]
+    fits:  # 内圈孔/外圈：公差带由轴承标准定（装配图只注轴、座孔一侧，如 Φ20k6、Φ52H7）
+      - {role: hole, d: 20, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 15], name: 内圈}
+      - {role: shaft, d: 52, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 15], name: 外圈}
+  - code: BRG-6305
+    title: 深沟球轴承 6305
+    category: standard
+    vendor: GB/T 276
+    model: "6305"
+    mass_kg: 0.232
+    bbox: [-31, 31, -31, 31, 0, 17]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+      CS_Back: {origin: [0, 0, 17]}
+    properties: {规格: "25×62×17"}
+    revolve: [[0, 17, 62, 25]]
+    fits:  # 内圈孔/外圈：公差带由轴承标准定（装配图只注轴、座孔一侧，如 Φ25k6、Φ62H7）
+      - {role: hole, d: 25, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 17], name: 内圈}
+      - {role: shaft, d: 62, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 17], name: 外圈}
+  # ---- 气缸杆端锁紧用六角薄螺母（细牙）：s、m 按 DIN 439 B / ISO 8675。来源（细牙逐档）
+  # https://www.mcmaster.com/products/din-439b-nuts ；系列对边/厚度另核 https://boltsparts.github.io/en/parts/standards/DIN439B.html
+  # （粗牙同规格）。注意 ISO 8675 新系列 M10/M12 对边为 16/18（https://fasten.it/norms/norm/din_en_iso_8675 ），采购按 17/19 写明。
+  - code: NUT-M10x1.25-thin
+    title: 六角薄螺母 M10×1.25
+    category: standard
+    status: verified
+    vendor: DIN 439B
+    model: M10x1.25
+    mass_kg: 0.0067
+    bbox: [-9.815, 9.815, -8.5, 8.5, 0, 5]
+    references:
+      CS_Origin: {origin: [0, 0, 0]}
+    properties: {螺纹: "M10×1.25", 对边: "17", 厚度: "5"}
+    revolve: [[0, 5, 17, 10]]
+  - code: NUT-M12x1.25-thin
+    title: 六角薄螺母 M12×1.25
+    category: standard
+    status: verified
+    vendor: DIN 439B
+    model: M12x1.25
+    mass_kg: 0.0094
+    bbox: [-10.970, 10.970, -9.5, 9.5, 0, 6]
+    references:
+      CS_Origin: {origin: [0, 0, 0]}
+    properties: {螺纹: "M12×1.25", 对边: "19", 厚度: "6"}
+    revolve: [[0, 6, 19, 12]]
+  - code: NUT-M16x1.5-thin
+    title: 六角薄螺母 M16×1.5
+    category: standard
+    status: verified
+    vendor: DIN 439B
+    model: M16x1.5
+    mass_kg: 0.019
+    bbox: [-13.855, 13.855, -12.0, 12.0, 0, 8]
+    references:
+      CS_Origin: {origin: [0, 0, 0]}
+    properties: {螺纹: "M16×1.5", 对边: "24", 厚度: "8"}
+    revolve: [[0, 8, 24, 16]]

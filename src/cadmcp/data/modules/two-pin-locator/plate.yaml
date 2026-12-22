@@ -1,0 +1,23 @@
+name: ${prefix}_Plate
+part_no: ${prefix}-01
+title: 定位底板
+material: "45#"
+surface_treatment: 发黑
+parameters: {L: "${loc_length}", W: "${loc_width}", T: "${loc_plate_t}"}
+base: {type: extrude, thickness: T, profile: {shape: rect, width: L, height: W}}
+features: "${loc_features}"
+datums:
+  - {name: A, target: "face:bottom"}
+  - {name: B, target: "face:left"}
+  - {name: C, target: "face:front"}
+tolerances:
+  - {type: flatness, value: 0.02, target: "face:bottom"}
+  - {type: parallelism, value: 0.02, target: "face:top", datums: [A]}
+  - {type: position, value: "${loc_fixture_pm}", target: "hole:RoundBore", datums: [A, B, C]}
+  - {type: position, value: "${loc_fixture_pm}", target: "hole:DiamondBore", datums: [A, B, C]}
+roughness:
+  - {target: "face:top", ra: 1.6}
+  - {target: "face:bottom", ra: 1.6}
+  - {target: "hole:RoundBore", ra: 1.6}
+  - {target: "hole:DiamondBore", ra: 1.6}
+  - {target: "hole:ButtonBore", ra: 1.6}

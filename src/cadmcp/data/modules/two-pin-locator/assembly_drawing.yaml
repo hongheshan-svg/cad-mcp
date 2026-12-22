@@ -1,0 +1,13 @@
+model: ${prefix}_Locator
+title_block: {Project: "${prefix}", designer: AI}
+# 多个同向压装件的自动配合尺寸在主视图上互相压字，配合与外形尺寸改在技术要求里写全
+dimensions: none
+sections: none
+views: [{type: front}, {type: top}, {type: iso}]
+notes:
+  - 外形 ${loc_length}×${loc_width}×${loc_height}。
+  - 固定孔 4×M8 内六角沉孔，孔距 ${loc_fix_x}×${loc_fix_y}。
+  - "${loc_fits}"
+  - 削边销压入时削平面垂直于两销中心连线，角度偏差不大于 2°。
+  - 支承钉装入后一起磨平，等高差不大于 0.01。
+  - 两销压入后复测中心距 ${loc_pitch}±${loc_fixture_pm}。
