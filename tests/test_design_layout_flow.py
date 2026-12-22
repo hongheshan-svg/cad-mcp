@@ -803,8 +803,10 @@ def test_cli_survives_a_gbk_console(env, monkeypatch):
 
 
 def test_desktop_forwards_design_command():
-    source = Path(approval.__file__).parents[1] / "desktop" / "app.py"
-    assert '"design"}' in re.search(r"CLI_COMMANDS = .*", source.read_text(encoding="utf-8"))[0]
+    """打包程序带 design 参数时走命令行，不启动界面。"""
+    from cadmcp.desktop.app import CLI_COMMANDS
+
+    assert "design" in CLI_COMMANDS
 
 
 # ---------------- 试算与正式 ----------------
