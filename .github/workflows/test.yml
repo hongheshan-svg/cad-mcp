@@ -32,7 +32,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - run: uv sync
+      # Windows 是主要交付平台，带上几何内核测读产品 STEP；另两个系统不装，覆盖“没装也能用”
+      - run: uv sync ${{ runner.os == 'Windows' && '--extra step' || '' }}
       - name: 测试（第 ${{ matrix.shard }} 份）
         shell: bash
         run: |
