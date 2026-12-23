@@ -1,0 +1,18 @@
+name: ${prefix}_ReactionPlate
+part_no: ${prefix}-02
+title: 反力安装板
+material: AL6061-T6
+surface_treatment: 阳极氧化黑
+parameters: {W: "${screwdriver_plate_w}", H: "${screwdriver_plate_h}", T: "${screwdriver_plate_t}"}
+base: {type: extrude, thickness: T, profile: {shape: rect, width: W, height: H}}
+features:
+  - {feature: hole, name: Carriage, type: counterbore, size: "${carriage_screw}", face: top, positions: "${screwdriver_carriage_holes}"}
+  - {feature: hole, name: Block, type: counterbore, size: "${clamp_screw}", face: bottom, positions: "${screwdriver_block_holes}"}
+datums:
+  - {name: A, target: "face:bottom"}
+tolerances:
+  - {type: flatness, value: 0.05, target: "face:bottom"}
+  - {type: parallelism, value: 0.05, target: "face:top", datums: [A]}
+roughness:
+  - {target: "face:bottom", ra: 1.6}
+  - {target: "face:top", ra: 1.6}

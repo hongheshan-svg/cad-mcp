@@ -1,0 +1,9 @@
+model: ${prefix}_Screwdriving
+title_block: {Project: "${prefix}", designer: AI}
+dimensions: none
+sections: none
+views: [{type: front}, {type: left}, {type: iso}]
+notes:
+  - 电批 ${tool_model}，拧紧扭矩 ${torque_Nm} N·m，下压力 ${screwdriver_down_force_N} N。
+  - 缩回时批头高出螺钉头 ${approach_gap_mm}，下行行程 ${screwdriver_travel}（螺钉长 ${screw_len_mm}）。
+  - 抱紧后以扭矩扳手试拧确认电批不打滑。

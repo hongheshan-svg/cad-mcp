@@ -1,0 +1,2 @@
+model: ${prefix}_DriveDrum
+title_block: {Project: "${prefix}", Quantity: "1", designer: AI}

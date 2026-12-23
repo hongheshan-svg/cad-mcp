@@ -1,0 +1,11 @@
+name: ${prefix}_GearMotor
+part_no: "${motor_model}"
+title: 空心轴减速电机（外购，外形占位）
+material: AL6061-T6
+material_density_kg_m3: "${conveyor_motor_density}"
+category: purchased
+base: {type: extrude, thickness: "${motor_len_mm}", profile: {shape: rect, width: "${motor_flange_mm}", height: "${motor_flange_mm}"}}
+features:
+  - {feature: hole, name: Bore, type: simple, size: "${motor_bore_mm}", tolerance: H7, positions: [[0, 0]]}
+roughness:
+  - {target: "hole:Bore", ra: 1.6}

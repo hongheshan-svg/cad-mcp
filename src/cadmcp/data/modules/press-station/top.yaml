@@ -1,0 +1,16 @@
+name: ${prefix}_PressTop
+part_no: ${prefix}-02
+title: 压装上板
+material: Q235
+surface_treatment: 发黑
+parameters: {L: "${press_plate_l}", W: "${press_plate_w}", T: "${press_top_t}", PX: "${press_PX}", PY: "${press_PY}", H: "${press_act_half}"}
+base: {type: extrude, thickness: T, profile: {shape: rect, width: L, height: W}}
+features:
+  - {feature: hole, name: PostHole, type: counterbore, size: "${press_post_screw}", face: top, positions: [["-PX/2", "-PY/2"], ["PX/2", "-PY/2"], ["-PX/2", "PY/2"], ["PX/2", "PY/2"]]}
+  - {feature: hole, name: Act, type: counterbore, size: "${act_screw}", face: top, positions: [["-H", "-H"], ["H", "-H"], ["-H", "H"], ["H", "H"]]}
+datums:
+  - {name: A, target: "face:bottom"}
+tolerances:
+  - {type: flatness, value: 0.05, target: "face:bottom"}
+roughness:
+  - {target: "face:bottom", ra: 1.6}

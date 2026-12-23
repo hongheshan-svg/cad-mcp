@@ -1,0 +1,2 @@
+model: ${prefix}_ClampPad
+title_block: {Project: "${prefix}", Quantity: "1", designer: AI}

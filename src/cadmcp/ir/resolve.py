@@ -1234,8 +1234,12 @@ def resolve_part(spec: PartSpec, *, parameter_reads: set[str] | None = None) -> 
                 raise CadError(SPEC_INVALID, f"轴端螺孔 {eh.size}：底孔深 {drill:g} 须 ≥ 螺纹深 {depth:g} > 0")
             if d > de - 2 * shaft_chamfer - 2:
                 raise CadError(SPEC_INVALID, f"轴端螺孔 {eh.size} 超出轴端 Φ{de:g}（倒角 C{shaft_chamfer:g}）", hint="换小螺纹")
-            if drill > Lt / 2:
+            # 两端都有孔（螺孔或中心孔）时各不超过一半；只有这一端有孔时只要求不钻穿
+            shared = base.center_holes or any(o.side != eh.side for o in base.end_holes)
+            if shared and drill > Lt / 2:
                 raise CadError(SPEC_INVALID, f"轴端螺孔 {eh.size} 底孔深 {drill:g} 超过轴长一半")
+            if drill >= Lt:
+                raise CadError(SPEC_INVALID, f"轴端螺孔 {eh.size} 底孔深 {drill:g} 不小于轴长 {Lt:g}")
             if base.center_holes and base.center_holes.ends in ("both", eh.side):
                 raise CadError(SPEC_INVALID, f"轴 {eh.side} 端同时有中心孔与螺孔",
                                hint="需要端部螺孔又要顶尖定位：改用 C 型带螺纹中心孔（center_holes.type = C，"

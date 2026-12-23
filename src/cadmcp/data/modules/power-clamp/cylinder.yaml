@@ -1,0 +1,13 @@
+name: ${prefix}_ClampCyl
+part_no: "${cylinder_model}"
+title: 旋转夹紧缸（外购，外形占位）
+material: AL6061-T6
+material_density_kg_m3: "${clamp_density}"
+category: purchased
+parameters: {S: "${body_sq_mm}", H: "${body_h_mm}", d: "${rod_d_mm}", R: "${rod_clamp_mm}", ST: "${clamp_total_stroke}"}
+base: {type: extrude, thickness: H, profile: {shape: rect, width: S, height: S}}
+features:
+  - {feature: boss, name: Rod, face: top, height: R, profile: {shape: circle, diameter: d}}
+references:
+  - {name: CS_RodClamp, origin: [0, 0, "H+R"]}
+  - {name: CS_RodUp, origin: [0, 0, "H+R+ST"]}
