@@ -24,6 +24,17 @@ from .sheet_space import _balance_views, _fit_iso_beside_column
 from .views import GAP, _layout
 
 
+MAX_BALLOONS = 150  # 一张总图最多排这么多个序号：实测约 100 种起 A1/A0 四周就排不开，再多只会白算几分钟
+
+
+def _balloons_unreadable(plan: DrawingPlan) -> bool:
+    """有序号圈出了图框，或两个圈叠在一起。"""
+    W, H = plan.sheet_size
+    at = [b["pos"] for b in plan.balloons if "pos" in b]
+    return any(not (plan.frame_left_mm + 4 <= x <= W - 9 and 9 <= y <= H - 9) for x, y in at) or any(
+        math.dist(p, q) < 7.9 for i, p in enumerate(at) for q in at[i + 1:])
+
+
 def plan_assembly_drawing(spec: DrawingSpec, a: ResolvedAssembly, today: date | None = None, *,
                           frame_left_mm: float = 5.0) -> DrawingPlan:
     """装配图规划。自动图幅时序号排不下（大装配：序号槽位不够、重叠或出框）就换大一号图幅重排。"""
@@ -35,6 +46,9 @@ def plan_assembly_drawing(spec: DrawingSpec, a: ResolvedAssembly, today: date | 
         raise CadError(SPEC_INVALID, "hole_midplane_offset requires a part drawing")
     if spec.overall_plus_minus_mm or spec.overall_deviations_mm:
         raise CadError(SPEC_INVALID, "overall tolerances require a rectangular part")
+    if spec.balloons and (kinds := sum(bool(r["instances"]) for r in a.bom())) > MAX_BALLOONS:
+        raise CadError(SPEC_INVALID, f"{a.name} 有 {kinds} 种零件，一张总图排不下这么多序号（最多 {MAX_BALLOONS}）",
+                       hint="按工位或功能拆成子装配分别出装配图，总图只标子装配和零散件")
     plan = _plan_assembly(spec, a, today, frame_left_mm=frame_left_mm)
     gap_extra = 0.0
     long_fits = [d for d in plan.dims if (d.extra or {}).get("fit") and "(" in d.text]
@@ -65,7 +79,7 @@ def plan_assembly_drawing(spec: DrawingSpec, a: ResolvedAssembly, today: date | 
         if not any(b.get("overflow") for b in bigger.balloons):
             plan = bigger
     if any(b.get("overflow") for b in plan.balloons):
-        plan.extra_findings.append({"rule": "D025", "severity": "warning",
+        plan.extra_findings.append({"rule": "D025", "severity": "error" if _balloons_unreadable(plan) else "warning",
                                     "message": f"序号 {len(plan.balloons)} 个在 {plan.sheet} 上排不开（引线交叉或穿过别的序号）",
                                     "fix": "按子装配分别出图（总装图只标子装配和零散件），或指定更大图幅（sheet）"})
     if spec.balloon_children:

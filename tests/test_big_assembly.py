@@ -59,3 +59,29 @@ def test_one_real_clash_is_not_buried_by_screw_overlaps(tmp_path):
     out = _compact({"rules": {"findings": findings}}, tmp_path / "full.json", 2000)["rules"]
     assert [f["target"] for f in out["findings"]] == ["x~y", "b0~clash", "base~s0"]
     assert out["findings_total"] == 1302 and out["findings"][-1]["same_total"] == 1300
+
+
+def test_too_many_kinds_stop_early_and_ask_for_subassemblies():
+    from types import SimpleNamespace as NS
+
+    import pytest
+
+    from cadmcp.detailing import plan_assembly_drawing
+    from cadmcp.errors import CadError
+    from cadmcp.ir import DrawingSpec
+
+    many = NS(name="Top", bom=lambda: [{"instances": [f"c{i}"]} for i in range(151)])
+    with pytest.raises(CadError, match="151 种零件") as failed:
+        plan_assembly_drawing(DrawingSpec(model="Top"), many)
+    assert "子装配" in failed.value.hint
+
+
+def test_balloons_off_the_frame_or_overlapping_are_errors():
+    from types import SimpleNamespace as NS
+
+    from cadmcp.detailing.assembly import _balloons_unreadable
+
+    def sheet(*at):
+        return _balloons_unreadable(NS(sheet_size=(420, 297), frame_left_mm=5.0, balloons=[{"pos": p} for p in at]))
+    assert not sheet((50, 50), (60, 50), (411, 288))
+    assert sheet((50, 50), (55, 50)) and sheet((50, -20)) and sheet((417, 50))
