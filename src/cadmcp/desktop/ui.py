@@ -1,26 +1,26 @@
-"""桌面程序里需要单独测试的 Qt 部件：关闭缩到托盘的主窗口、设计审核页。需要 PySide6。"""
+"""主窗口（左侧导航、关闭缩到托盘）、设计审核、工作量、图纸信息三页。需要 PySide6。
+
+其他页面在 pages_*.py。"""
 from __future__ import annotations
 
-import logging
-import threading
+import re
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QObject, Qt, QUrl, Signal
-from PySide6.QtGui import QColor, QDesktopServices
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFormLayout, QFrame, QGroupBox, QHBoxLayout, QHeaderView,
-                               QInputDialog, QLabel, QLineEdit, QMainWindow, QPlainTextEdit, QPushButton, QScrollArea,
-                               QSplitter, QSystemTrayIcon, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QColor, QPainter
+from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComboBox, QFormLayout, QGridLayout, QHBoxLayout,
+                               QHeaderView, QInputDialog, QLineEdit, QMainWindow, QPlainTextEdit, QPushButton,
+                               QScrollArea, QStackedWidget, QSystemTrayIcon, QTableWidget, QTableWidgetItem, QVBoxLayout,
+                               QWidget)
 
 from .. import drawing_info
 from ..drawing_info import DrawingInfo
 from ..errors import CadError
-from . import cad_status, provision, review, workload
-
-log = logging.getLogger("cadmcp")
-
+from . import review, theme, workload
+from .widgets import (AutoText, Background, button, card, fit_table, label, message, open_path, page_layout, row, soft)
 
 class MainWindow(QMainWindow):
     """点关闭：有系统托盘就缩到托盘（服务继续运行，首次提示）；没有托盘就最小化，窗口始终找得回来。"""
@@ -53,87 +53,85 @@ class MainWindow(QMainWindow):
         self.activateWindow()
 
 
-class _Background(QObject):
-    """审查和展开可能耗时：放后台线程，结果经信号回到界面线程。"""
+class NavButton(QPushButton):
+    """导航项，右侧可以带数字角标或“未保存”圆点。"""
 
-    finished = Signal(object, object, object)
+    def __init__(self, text: str):
+        super().__init__(text)
+        self.setProperty("kind", "nav")
+        self.setCheckable(True)
+        self.badge = ""
 
-    def __init__(self, parent: QObject | None = None):
-        super().__init__(parent)
-        self.active = 0
-        self.finished.connect(self._deliver)
+    def set_badge(self, badge: str) -> None:
+        if badge != self.badge:
+            self.badge = badge
+            self.update()
 
-    def run(self, work: Callable[[], Any], done: Callable[[Any, Exception | None], None]) -> None:
-        self.active += 1
-
-        def target():
-            try:
-                result, error = work(), None
-            except Exception as exc:  # noqa: BLE001  交给界面显示
-                if not isinstance(exc, CadError):
-                    log.exception("设计审核后台任务失败")
-                result, error = None, exc
-            self.finished.emit(done, result, error)
-        threading.Thread(target=target, name="cadmcp-review", daemon=True).start()
-
-    def _deliver(self, done, result, error) -> None:
-        self.active -= 1
-        done(result, error)
-
-
-def _message(error: Exception) -> str:
-    if isinstance(error, CadError):
-        return error.message + (f"\n{error.hint}" if error.hint else "")
-    return f"{type(error).__name__}: {error}"
+    def paintEvent(self, event) -> None:  # noqa: N802
+        super().paintEvent(event)
+        if not self.badge:
+            return
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        width = max(18, painter.fontMetrics().horizontalAdvance(self.badge) + 10)
+        box = QRectF(self.width() - width - 8, (self.height() - 18) / 2, width, 18)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(theme.BAD if self.badge.isdigit() else theme.WARN))
+        if self.badge == "•":
+            painter.drawEllipse(QRectF(self.width() - 18, (self.height() - 8) / 2, 8, 8))
+        else:
+            painter.drawRoundedRect(box, 9, 9)
+            painter.setPen(QColor("#ffffff"))
+            painter.drawText(box, Qt.AlignmentFlag.AlignCenter, self.badge)
+        painter.end()
 
 
-class CadStatusTable(QTableWidget):
-    """“状态”页：各机械设计软件是否已连接。进程表在后台线程查，不卡界面。"""
+class Shell(QWidget):
+    """左侧导航 + 右侧内容。"""
 
-    COLORS = {"connected": "#2e7d32", "failed": "#c62828", "closed": "#b26a00"}
+    def __init__(self, pages: list[tuple[str, str, QWidget]], footer: list[QWidget] | None = None):
+        super().__init__()
+        self.keys = [key for key, _, _ in pages]
+        self.pages = {key: page for key, _, page in pages}
+        self.buttons: dict[str, NavButton] = {}
+        outer = QHBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        side = QWidget()
+        side.setObjectName("sidebar")
+        side.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        side.setFixedWidth(160)
+        nav = QVBoxLayout(side)
+        nav.setContentsMargins(10, 14, 10, 12)
+        nav.setSpacing(2)
+        brand = label("CadMCP", "brand")
+        brand.setContentsMargins(12, 0, 0, 10)
+        nav.addWidget(brand)
+        self.stack = QStackedWidget()
+        group = QButtonGroup(self)
+        for key, title, page in pages:
+            item = NavButton(title)
+            item.clicked.connect(lambda _=False, k=key: self.go(k))
+            group.addButton(item)
+            nav.addWidget(item)
+            self.buttons[key] = item
+            self.stack.addWidget(page)
+        nav.addStretch(1)
+        for widget in footer or []:
+            nav.addWidget(widget)
+        outer.addWidget(side)
+        outer.addWidget(self.stack, 1)
+        self.go(self.keys[0])
 
-    def __init__(self, probe: Callable[[], tuple[list[str], set[str] | None]] | None = None):
-        super().__init__(0, 3)
-        self.probe = probe or (lambda: (provision.detect_solidworks(), cad_status.running_processes()))
-        self.found: tuple[list[str], set[str] | None] = ([], None)
-        self.rows: list[cad_status.CadRow] | None = None
-        self.background = _Background(self)
-        self.setHorizontalHeaderLabels(["机械设计软件", "连接状态", "说明"])
-        self.verticalHeader().setVisible(False)
-        self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
-        self.setWordWrap(True)
-        header = self.horizontalHeader()
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
-        self.setMaximumHeight(170)
+    def go(self, key: str) -> None:
+        self.buttons[key].setChecked(True)
+        self.stack.setCurrentWidget(self.pages[key])
 
-    def scan(self) -> None:
-        """重新查本机装了、开着哪些软件；上一次还没查完就跳过。"""
-        if not self.background.active:
-            self.background.run(self.probe, self._scanned)
+    def current(self) -> str:
+        return self.keys[self.stack.currentIndex()]
 
-    def _scanned(self, found, error) -> None:
-        if error is None:
-            self.found = found
-
-    def show_status(self, service: Any) -> str:
-        """按服务当前状态刷新，返回一句话摘要（托盘提示用）。"""
-        rows = cad_status.cad_rows(service, *self.found)
-        if rows != self.rows:
-            self.rows = rows
-            shown = rows or [cad_status.CadRow("没有检测到", "off", "—", "没有找到 SolidWorks；其他软件在“设置”页的 CAD 节点配置里添加")]
-            self.setRowCount(len(shown))
-            for i, row in enumerate(shown):
-                for j, text in enumerate((row.name, row.label, row.detail)):
-                    item = QTableWidgetItem(text)
-                    item.setToolTip(text)
-                    if j == 1 and row.state in self.COLORS:
-                        item.setForeground(QColor(self.COLORS[row.state]))
-                    self.setItem(i, j, item)
-            self.resizeRowsToContents()
-        return cad_status.summary(rows)
+    def set_badge(self, key: str, badge: str) -> None:
+        self.buttons[key].set_badge(badge)
 
 
 class WorkloadPage(QWidget):
@@ -147,35 +145,31 @@ class WorkloadPage(QWidget):
         self.location, self.today, self.extra = location, today, projects
         self.releases: list[workload.Release] = []
         self.bad = 0
-        self.work = _Background(self)
-        outer = QVBoxLayout(self)
-        top = QHBoxLayout()
+        self.work = Background(self, "工作量统计")
+        lay = page_layout(self, "工作量")
         self.period = QComboBox()
-        for label, key in workload.PERIODS:
-            self.period.addItem(label, key)
-        self.b_refresh = QPushButton("刷新")
-        top.addWidget(QLabel("统计时间"))
-        top.addWidget(self.period)
-        top.addWidget(self.b_refresh)
-        top.addStretch(1)
-        outer.addLayout(top)
-        self.total = QLabel()
-        self.total.setWordWrap(True)
-        outer.addWidget(self.total)
+        for text, key in workload.PERIODS:
+            self.period.addItem(text, key)
+        self.b_refresh = button("刷新")
+        lay.addLayout(row(label("统计时间", wrap=False), self.period, self.b_refresh, None))
+        frame, box = card()
+        self.total = label("", "section")
+        box.addWidget(self.total)
+        lay.addWidget(frame)
         self.months, self.projects = self._table("月份"), self._table("项目")
         for title, table in (("按月", self.months), ("按项目", self.projects)):
-            outer.addWidget(QLabel(title))
-            outer.addWidget(table, 1)
-        self.note = QLabel()
-        self.note.setWordWrap(True)
-        outer.addWidget(self.note)
+            lay.addWidget(label(title, "section"))
+            lay.addWidget(table)
+        self.note = label("", "muted")
+        lay.addWidget(self.note)
+        lay.addStretch(1)
         self.period.currentIndexChanged.connect(self._show)
-        self.b_refresh.clicked.connect(self.refresh)
+        self.b_refresh.clicked.connect(lambda *_: self.refresh())
         self._show()
 
     def _table(self, first: str) -> QTableWidget:
         table = QTableWidget(0, 1 + len(self.COLUMNS))
-        table.setHorizontalHeaderLabels([first, *self.COLUMNS])
+        table.setHorizontalHeaderLabels([first, *(f"{c[:2]}\n{c[2:]}" for c in self.COLUMNS)])
         table.verticalHeader().setVisible(False)
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
@@ -192,7 +186,7 @@ class WorkloadPage(QWidget):
 
     def _scanned(self, found, error) -> None:
         if error is not None:
-            self.note.setText(f"统计不了：{_message(error)}")
+            self.note.setText(f"统计不了：{message(error)}")
             return
         self.releases, self.bad = found
         self._show()
@@ -202,9 +196,9 @@ class WorkloadPage(QWidget):
         total, months, projects, simulated = workload.summarize(self.releases, start)
         n, r = total.new, total.revised
         self.total.setText(
-            f"已完成：<b>{len(total.projects)}</b> 个项目，发布 <b>{total.releases}</b> 次<br>"
-            f"新做：零件 <b>{n['part']}</b> 个，装配 <b>{n['assembly']}</b> 个，图纸 <b>{n['drawing']}</b> 张<br>"
-            f"改版：零件 <b>{r['part']}</b> 个，装配 <b>{r['assembly']}</b> 个，图纸 <b>{r['drawing']}</b> 张")
+            f"已完成：{len(total.projects)} 个项目，发布 {total.releases} 次\n"
+            f"新做：零件 {n['part']} 个，装配 {n['assembly']} 个，图纸 {n['drawing']} 张\n"
+            f"改版：零件 {r['part']} 个，装配 {r['assembly']} 个，图纸 {r['drawing']} 张")
         for table, rows in ((self.months, months), (self.projects, projects)):
             table.setRowCount(len(rows))
             for i, (name, totals) in enumerate(rows.items()):
@@ -213,6 +207,7 @@ class WorkloadPage(QWidget):
                     if j:
                         item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                     table.setItem(i, j, item)
+            fit_table(table)
         notes = ["只统计正式发布的；再次发布但内容没变的不算改版。"]
         if simulated:
             notes.append(f"另有 {simulated} 次模拟发布（没有连接真实软件）没有计入。")
@@ -231,58 +226,65 @@ class DrawingInfoPage(QWidget):
     def __init__(self, path: Path | None = None):
         super().__init__()
         self.path = path or drawing_info.info_path()
-        outer = QVBoxLayout(self)
-        body = QWidget()
-        form = QFormLayout(body)
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setWidget(body)
-        outer.addWidget(scroll, 1)
+        lay = page_layout(self, "图纸信息", max_width=720)
+        lay.addWidget(label("决定图纸上印什么。保存后从下一张图开始生效。", "muted"))
 
+        frame, box = card(label("标题栏和通用要求", "section"))
+        form = QFormLayout()
+        form.setVerticalSpacing(8)
+        form.setHorizontalSpacing(12)
+        box.addLayout(form)
         self.company = QLineEdit()
         self.company.setPlaceholderText("留空 = 用图框模板里的")
         form.addRow("公司名称", self.company)
         self.choices = {}
-        for key, label, options in (("general_tolerance", "未注尺寸公差", drawing_info.GENERAL_TOLERANCES),
-                                    ("general_geometric_tolerance", "未注几何公差", drawing_info.GEOMETRIC_TOLERANCES),
-                                    ("surface_finish", "其余粗糙度", drawing_info.ROUGHNESS)):
-            box = QComboBox()
-            box.addItem("默认", "")
+        for key, text, options in (("general_tolerance", "未注尺寸公差", drawing_info.GENERAL_TOLERANCES),
+                                   ("general_geometric_tolerance", "未注几何公差", drawing_info.GEOMETRIC_TOLERANCES),
+                                   ("surface_finish", "其余粗糙度", drawing_info.ROUGHNESS)):
+            combo = QComboBox()
+            combo.addItem("默认", "")
             for option in options:
-                box.addItem(option, option)
-            self.choices[key] = box
-            form.addRow(label, box)
-        group = QGroupBox("图纸上显示")
-        rows = QVBoxLayout(group)
+                combo.addItem(option, option)
+            combo.setMaximumWidth(260)
+            self.choices[key] = combo
+            form.addRow(text, combo)
+        lay.addWidget(frame)
+
+        frame, box = card(label("图纸上显示", "section"))
+        grid = QGridLayout()
         self.checks = {}
-        for key, label in self.CHECKS:
-            self.checks[key] = QCheckBox(label)
-            rows.addWidget(self.checks[key])
-        form.addRow(group)
+        for i, (key, text) in enumerate(self.CHECKS):
+            self.checks[key] = QCheckBox(text)
+            grid.addWidget(self.checks[key], i, 0)
+        box.addLayout(grid)
+        lay.addWidget(frame)
+
+        frame, box = card(label("附加技术要求", "section"))
         self.notes = QPlainTextEdit()
         self.notes.setPlaceholderText("每行一条，会加到每张图的技术要求末尾，不用写序号")
-        self.notes.setMinimumHeight(80)
-        form.addRow("附加技术要求", self.notes)
+        self.notes.setFixedHeight(90)
+        box.addWidget(self.notes)
+        box.addWidget(label("自定义标题栏栏目", "section"))
         self.fields = QPlainTextEdit()
-        self.fields.setPlaceholderText("每行一项：属性名=内容。属性名要和公司图框模板里链接的名称一致，例如 客户=某某公司")
-        self.fields.setMinimumHeight(80)
-        form.addRow("自定义标题栏栏目", self.fields)
-        hint = QLabel("设计人固定为 AI；审核、批准由本人签，不能在这里预先填写。公差和粗糙度：AI 为某张图单独指定时以那张图为准。"
-                      "公司名称和自定义栏目要图框模板里有对应的属性链接才会印出来。")
-        hint.setWordWrap(True)
-        outer.addWidget(hint)
-        self.status = QLabel()
-        self.status.setWordWrap(True)
-        outer.addWidget(self.status)
-        buttons = QHBoxLayout()
-        self.b_save, self.b_reset = QPushButton("保存"), QPushButton("恢复默认")
-        buttons.addWidget(self.b_save)
-        buttons.addWidget(self.b_reset)
-        buttons.addStretch(1)
-        outer.addLayout(buttons)
-        self.b_save.clicked.connect(self.save)
-        self.b_reset.clicked.connect(self.reset)
+        self.fields.setPlaceholderText("每行一项：属性名=内容")
+        self.fields.setFixedHeight(90)
+        box.addWidget(self.fields)
+        box.addWidget(label("属性名要和公司图框模板里链接的名称一致。", "muted"))
+        lay.addWidget(frame)
+        lay.addWidget(label("设计人固定为 AI；审核、批准由本人签，不能在这里预先填写。公差和粗糙度：AI 为某张图单独指定时以那张图为准。"
+                            "公司名称和自定义栏目要图框模板里有对应的属性链接才会印出来。", "muted"))
+        lay.addStretch(1)
+
+        bar = QWidget()
+        self.b_save, self.b_reset = button("保存", "primary"), button("恢复默认")
+        self.status = label("")
+        line = row(self.b_save, self.b_reset, self.status)
+        line.setStretch(2, 1)
+        line.setContentsMargins(20, 8, 20, 12)
+        bar.setLayout(line)
+        self.layout().addWidget(bar)
+        self.b_save.clicked.connect(lambda *_: self.save())
+        self.b_reset.clicked.connect(lambda *_: self.reset())
         try:
             self.show_info(DrawingInfo.load(self.path))
         except CadError as exc:
@@ -325,10 +327,49 @@ class DrawingInfoPage(QWidget):
         self.status.setText("已恢复默认，点“保存”后生效。")
 
 
+GATE_HEADS = ("需求门", "方案门", "图纸门")
+_WORDS = {"requirements": "需求", "concept": "方案", "stations": "工位布置", "inputs": "原始资料",
+          "drawing-package": "签审图纸", "approval-concept": "方案签署", "drawings": "图纸"}
+_ITEM = re.compile(r"^(【[^】]*】)?\[([a-z_0-9]+)\] ([^：]*)：(.*)$", re.S)
+_LEVEL = re.compile(r"^(  )\[(error|warning|pending)\] ", re.M)
+_LEVELS = {"error": "错误", "warning": "警告", "pending": "待确认"}
+
+
+def gate_text(row: dict[str, Any]) -> str:
+    """审批门状态的通俗说法（完整原文在单元格提示里）。"""
+    text = review.describe(row).replace("缺少对象，尚不能审查", "资料不齐，还不能审查")
+    if row["status"] == "invalid":
+        text = "已失效，改过：" + "、".join(
+            re.sub(r"[a-z][a-z\-]+", lambda m: _WORDS.get(m[0], m[0]), c) for c in row.get("changed", []))
+    return text
+
+
+def split_review(opened: review.Opened) -> tuple[str, str]:
+    """审查内容拆成 (给工程师看的正文, 技术详情)。只把校验码行挪走、级别换成中文，其余一字不删。"""
+    bound = [f"  {name}: {value}" for name, value in opened.review.bound.items()]
+    lines = opened.text.split("\n")
+    body = [line for line in lines[1:] if line not in bound]
+    gate = opened.review.gate
+    head = f"项目 {opened.project.name} —— {review.GATE_TITLES[gate]}审查"
+    text = _LEVEL.sub(lambda m: f"{m[1]}[{_LEVELS[m[2]]}] ", "\n".join([head, *body]))
+    codes = [f"{m[2]}  {m[3]}" for r in opened.review.pending if (m := _ITEM.match(r["text"]))]
+    detail = [lines[0], "校验码：", *bound]
+    if codes:
+        detail += ["待确认条目的内部编号和位置：", *(f"  {c}" for c in codes)]
+    return text, "\n".join(detail)
+
+
+def item_text(text: str) -> tuple[str, str]:
+    """条目原文拆成 (正文, 位置)；不认识的格式原样返回。"""
+    if m := _ITEM.match(text):
+        return (m[1] or "") + m[4], m[3]
+    return text, ""
+
+
 class ReviewPage(QWidget):
     """设计项目和审批门状态；打开审查、逐条作答、填姓名后签署。规则全部在 design/approval.py。"""
 
-    COLUMNS = ("项目", "需求门 requirements", "方案门 concept", "图纸门 drawings")
+    COLUMNS = ("项目", *GATE_HEADS)
     GATES = ("requirements", "concept", "drawings")
 
     def __init__(self, location: Callable[[], Path], on_overview: Callable[[list], None] | None = None,
@@ -337,7 +378,7 @@ class ReviewPage(QWidget):
         self.location = location  # 设计项目根目录（随设置变化）
         self.on_overview = on_overview
         self.ask_code = ask_code or self._ask_code
-        self.work = _Background(self)
+        self.work = Background(self, "设计审核后台任务")
         self.opened: review.Opened | None = None
         self.items: list[tuple[str, QComboBox, QLineEdit]] = []
         self.limits: QCheckBox | None = None
@@ -345,18 +386,12 @@ class ReviewPage(QWidget):
         self._refreshing = False
         self._busy = False
 
-        root = QVBoxLayout(self)
-        top = QHBoxLayout()
-        self.b_refresh, self.b_open = QPushButton("刷新"), QPushButton("打开审查")
-        self.hint = QLabel("选中项目的某一道门，再点“打开审查”。")
-        top.addWidget(self.hint, 1)
-        top.addWidget(self.b_refresh)
-        top.addWidget(self.b_open)
-        self.b_files = QPushButton("打开图纸")
-        top.addWidget(self.b_files)
-        root.addLayout(top)
-        split = QSplitter(Qt.Orientation.Vertical)
-        root.addWidget(split, 1)
+        root = page_layout(self, "", scroll=False)
+        self.b_refresh, self.b_open = button("刷新"), button("打开审查", "primary")
+        self.b_files = button("打开图纸")
+        root.addLayout(row(label("设计审核", "title", wrap=False), None, self.b_refresh, self.b_open, self.b_files))
+        self.hint = label("", "muted")
+        root.addWidget(self.hint)
         self.table = QTableWidget(0, len(self.COLUMNS))
         self.table.setHorizontalHeaderLabels(self.COLUMNS)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
@@ -364,33 +399,48 @@ class ReviewPage(QWidget):
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setWordWrap(True)
-        split.addWidget(self.table)
-        self.text = QPlainTextEdit()
-        self.text.setReadOnly(True)
-        self.text.setPlaceholderText("审查内容：工艺量及来源、假定值、异常清单。")
-        split.addWidget(self.text)
+        root.addWidget(self.table)
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
-        split.addWidget(self.scroll)
-        split.setSizes([110, 220, 220])
-        bottom = QHBoxLayout()
-        bottom.addWidget(QLabel("签署工程师姓名："))
+        root.addWidget(self.scroll, 1)
         self.name = QLineEdit()
-        bottom.addWidget(self.name, 1)
-        self.b_sign = QPushButton("签署")
-        bottom.addWidget(self.b_sign)
-        root.addLayout(bottom)
-        self.status = QLabel()
-        self.status.setWordWrap(True)
+        self.name.setPlaceholderText("填你本人的姓名")
+        self.name.setMaximumWidth(260)
+        self.b_sign = button("签署", "primary")
+        root.addLayout(row(label("签署工程师姓名", wrap=False), self.name, self.b_sign, None))
+        self.status = label("")
         root.addWidget(self.status)
 
         self.b_refresh.clicked.connect(lambda: self.refresh())
-        self.b_open.clicked.connect(self.open_selected)
+        self.b_open.clicked.connect(lambda *_: self.open_selected())
         self.table.cellDoubleClicked.connect(lambda *_: self.open_selected())
-        self.b_sign.clicked.connect(self.sign)
-        self.b_files.clicked.connect(self.open_files)
+        self.b_sign.clicked.connect(lambda *_: self.sign())
+        self.b_files.clicked.connect(lambda *_: self.open_files())
         self.name.textChanged.connect(self._update_sign)
         self._clear()
+        fit_table(self.table, 4)
+
+    def _body(self) -> tuple[QWidget, QVBoxLayout]:
+        """滚动区的新内容：审查正文 + 技术详情开关。整页往下读，读完就是作答区。"""
+        body = QWidget()
+        body.setObjectName("pageBody")
+        lay = QVBoxLayout(body)
+        lay.setContentsMargins(0, 0, 8, 0)
+        lay.setSpacing(10)
+        self.text = AutoText("审查内容：工艺量及来源、假定值、异常清单。")
+        lay.addWidget(self.text)
+        self.details = AutoText()
+        self.details.setVisible(False)
+        self.b_details = button("▸ 技术详情（校验码、内部编号）", "quiet", self._toggle_details)
+        self.b_details.setVisible(False)
+        lay.addWidget(self.b_details)
+        lay.addWidget(self.details)
+        return body, lay
+
+    def _toggle_details(self) -> None:
+        show = self.details.isHidden()
+        self.details.setVisible(show)
+        self.b_details.setText(("▾" if show else "▸") + self.b_details.text()[1:])
 
     # ---------- 列表 ----------
     def refresh(self) -> None:
@@ -402,22 +452,32 @@ class ReviewPage(QWidget):
     def _show_rows(self, rows, error) -> None:
         self._refreshing = False
         if error:
-            self.status.setText("读取设计项目失败：" + _message(error))
+            self.status.setText("读取设计项目失败：" + message(error))
             return
         selected = self.selection()
         self.rows = rows
         self.table.setRowCount(len(rows))
         for r, row in enumerate(rows):
-            cells = [row["name"], *(review.describe(row["gates"][g]) if g in row["gates"] else row["error"] or "不适用"
-                                    for g in self.GATES)]
-            for c, value in enumerate(cells):
+            gates = [row["gates"].get(g) for g in self.GATES]
+            cells = [(row["name"], row["name"], None)]
+            cells += [(gate_text(g), review.describe(g), g) if g else (row["error"] or "不适用",) * 2 + (None,)
+                      for g in gates]
+            for c, (value, tip, gate) in enumerate(cells):
                 item = QTableWidgetItem(value)
-                item.setToolTip(value)
+                item.setToolTip(tip)
+                if gate:
+                    if gate["status"] == "valid":
+                        item.setForeground(QColor(theme.OK))
+                    elif gate["status"] == "invalid":
+                        item.setForeground(QColor(theme.BAD))
+                    elif gate["signable"] and not gate.get("optional"):
+                        item.setForeground(QColor(theme.WARN))
                 self.table.setItem(r, c, item)
-        self.table.resizeRowsToContents()
+        fit_table(self.table, 4)
         if selected:
             self.select(*selected)
-        self.hint.setText("选中项目的某一道门，再点“打开审查”。" if rows else f"还没有设计项目（{self.location()}）。")
+        self.hint.setText("点选某个项目的某一道门，再点“打开审查”。" if rows else
+                          soft(f"还没有设计项目。AI 做整套设备设计时会出现在这里（{self.location()}）。"))
         if self.on_overview:
             self.on_overview(rows)
 
@@ -435,9 +495,8 @@ class ReviewPage(QWidget):
     # ---------- 审查 ----------
     def _clear(self) -> None:
         self.opened, self.items, self.limits = None, [], None
-        self.text.clear()
         self.b_files.setEnabled(False)
-        self.scroll.setWidget(QWidget())
+        self.scroll.setWidget(self._body()[0])
         self._update_sign()
 
     def open_selected(self) -> None:
@@ -449,32 +508,33 @@ class ReviewPage(QWidget):
             return
         self._clear()
         self._busy = True
-        self.status.setText(f"正在检查并展开 {project} …")
+        self.status.setText(f"正在检查 {project} …")
         self._update_sign()
         self.work.run(lambda: review.open_review(self.location(), project, gate), self._show_review)
 
     def _show_review(self, opened, error) -> None:
         self._busy = False
         if error:
-            self.status.setText("不能签署：" + _message(error))
+            self.status.setText("不能签署：" + message(error))
             return
         self.opened = opened
-        self.text.setPlainText(opened.text)
         self.b_files.setEnabled(opened.review.gate == "drawings")
-        box = QWidget()
-        lay = QVBoxLayout(box)
+        box, lay = self._body()
+        text, detail = split_review(opened)
+        self.text.setPlainText(text)
+        self.details.setPlainText(detail)
+        self.b_details.setVisible(True)
         pending = opened.review.pending
         confirm = [r for r in pending if r["kind"] in ("confirm", "drawing")]
         limits = [r for r in pending if r["kind"] == "limit"]
-        lay.addWidget(QLabel(f"须逐条作答的未决项和图纸：{len(confirm)} 条"))
-        for number, row in enumerate(confirm, 1):
-            frame = QFrame()
-            frame.setFrameShape(QFrame.Shape.StyledPanel)
-            inner = QVBoxLayout(frame)
-            label = QLabel(f"[{number}/{len(confirm)}] {row['text']}")
-            label.setTextFormat(Qt.TextFormat.PlainText)
-            label.setWordWrap(True)
-            inner.addWidget(label)
+        lay.addWidget(label(f"须逐条作答的未决项和图纸：{len(confirm)} 条", "section"))
+        for number, item in enumerate(confirm, 1):
+            frame, inner = card()
+            body, where = item_text(item["text"])
+            inner.addWidget(label(f"[{number}/{len(confirm)}] {soft(body)}"))
+            if where:
+                inner.addWidget(label(soft(f"位置：{where}"), "muted"))
+            frame.setToolTip(item["text"])
             line = QHBoxLayout()
             choice = QComboBox()
             choice.addItems(["（请选择）", "接受", "退回"])
@@ -488,28 +548,25 @@ class ReviewPage(QWidget):
             lay.addWidget(frame)
             choice.currentIndexChanged.connect(self._update_sign)
             reason.textChanged.connect(self._update_sign)
-            self.items.append((row["key"], choice, reason))
+            self.items.append((item["key"], choice, reason))
         if limits:
-            group = QGroupBox(f"平台固定的能力限制说明：{len(limits)} 条，需工程师自行复核")
-            inner = QVBoxLayout(group)
-            for row in limits:
-                label = QLabel(row["text"])
-                label.setTextFormat(Qt.TextFormat.PlainText)
-                label.setWordWrap(True)
-                inner.addWidget(label)
+            group, inner = card(label(f"平台固定的能力限制说明：{len(limits)} 条，需工程师自行复核", "section"))
+            for item in limits:
+                body, where = item_text(item["text"])
+                inner.addWidget(label(soft("• " + body + (f"（位置：{where}）" if where else ""))))
             self.limits = QCheckBox("阅读以上全部说明后一次确认：接受")
             self.limits.toggled.connect(self._update_sign)
             inner.addWidget(self.limits)
             lay.addWidget(group)
         lay.addStretch(1)
         self.scroll.setWidget(box)
-        self.status.setText("请逐条作答、填写姓名后签署。任一条“退回”则不签署。")
+        self.status.setText("请从上到下看完，逐条作答、填写姓名后签署。任一条“退回”则不签署。")
         self._update_sign()
 
     def open_files(self) -> None:
         if self.opened:
             for path in review.drawing_files(self.opened):
-                QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+                open_path(path)
 
     def _update_sign(self, *_) -> None:
         answered = all(c.currentIndex() == 2 or (c.currentIndex() == 1 and r.text().strip()) for _, c, r in self.items)
@@ -543,13 +600,14 @@ class ReviewPage(QWidget):
     def _signed(self, result, error) -> None:
         self._busy = False
         if error:
-            message = "未签署：" + _message(error)
+            text = "未签署：" + message(error)
             if isinstance(error, CadError) and error.code == "CHECKS_NOT_PASSED":
                 self._clear()  # 对象变了：旧内容作废，重新打开审查
-                message += "\n已清除旧的审查内容，请重新“打开审查”。"
+                text += "\n已清除旧的审查内容，请重新“打开审查”。"
         else:
-            message = f"已签署：{result['project']} 的 {result['gate']} 门，签署人 {result['by']}"
+            gate = review.GATE_TITLES[result["gate"]]
+            text = f"已签署：{result['project']} 的{gate}门，签署人 {result['by']}"
             self._clear()
-        self.status.setText(message)
+        self.status.setText(text)
         self._update_sign()
         self.refresh()

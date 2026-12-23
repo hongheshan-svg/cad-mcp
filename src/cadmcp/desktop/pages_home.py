@@ -1,0 +1,296 @@
+"""“首页”：总状态和下一步、状态卡片、AI 正在做什么、图纸保存位置。需要 PySide6。"""
+from __future__ import annotations
+
+import time
+from collections.abc import Callable
+from typing import Any
+
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import (QAbstractItemView, QBoxLayout, QGridLayout, QHeaderView, QTableWidget, QTableWidgetItem,
+                               QVBoxLayout, QWidget)
+
+from . import cad_status, overview, provision, theme
+from .widgets import (Background, ElidedLabel, button, card, fit_table, label, message, open_path, page_layout, row,
+                      soft)
+
+CAD_TONES = {"connected": "ok", "failed": "bad", "closed": "warn", "waiting": "off", "simulated": "off", "off": "off"}
+
+
+def _calls() -> tuple[list, list]:
+    from ..gateway import calllog  # 用到时才导入：界面启动不带出服务代码
+
+    return calllog.running(), calllog.recent(12)
+
+
+class StatusCard(QWidget):
+    """一张状态卡：标题、带色点的状态、一行说明、可选按钮。"""
+
+    def __init__(self, title: str):
+        super().__init__()
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        frame, self.body = card(label(title, "muted"), spacing=6)
+        outer.addWidget(frame)
+        self.value = label("", "section")
+        self.detail = label("", "muted")
+        self.body.addWidget(self.value)
+        self.body.addWidget(self.detail)
+        self.buttons = row(None)
+        self.body.addStretch(1)
+        self.body.addLayout(self.buttons)
+
+    def add_button(self, widget) -> None:
+        self.buttons.insertWidget(self.buttons.count() - 1, widget)
+
+    def set(self, tone: str, value: str, detail: str = "") -> None:
+        self.value.setText("● " + value)
+        self.value.setStyleSheet(f"color: {theme.TONES[tone]};")
+        self.detail.setText(soft(detail))
+        self.detail.setVisible(bool(detail))
+
+
+class CadCard(StatusCard):
+    """各机械设计软件是否已连接。进程表在后台线程查，不卡界面。"""
+
+    def __init__(self, probe: Callable[[], tuple[list[str], set[str] | None]] | None = None):
+        super().__init__("设计软件")
+        self.probe = probe or (lambda: (provision.detect_solidworks(), cad_status.running_processes()))
+        self.found: tuple[list[str], set[str] | None] = ([], None)
+        self.rows: list[cad_status.CadRow] = []
+        self.background = Background(self, "查找设计软件")
+
+    def scan(self) -> None:
+        """重新查本机装了、开着哪些软件；上一次还没查完就跳过。"""
+        if not self.background.active:
+            self.background.run(self.probe, self._scanned)
+
+    def _scanned(self, found, error) -> None:
+        if error is None:
+            self.found = found
+
+    def show_status(self, service: Any) -> str:
+        """按服务当前状态刷新，返回一句话摘要（托盘提示用）。"""
+        self.rows = cad_status.cad_rows(service, *self.found)
+        real = [r for r in self.rows if r.state != "simulated"] or self.rows
+        if not real:
+            self.set("off", "没有检测到 SolidWorks", "其他软件要在“设置”的高级部分写进节点配置")
+        else:
+            first = min(real, key=lambda r: ("connected", "failed", "closed", "waiting", "off", "simulated").index(r.state))
+            # 失败原因在首页顶部已经写全，这里不重复
+            notes = [f"{r.name}：{r.label}" + (f"。{r.detail}" if r.detail and r.state != "failed" else "")
+                     for r in real if r is not first]
+            lead = "" if first.state == "failed" else first.detail
+            self.set(CAD_TONES[first.state], f"{first.name} {first.label}", "\n".join(filter(None, [lead, *notes])))
+        return cad_status.summary(self.rows)
+
+
+class HomePage(QWidget):
+    action = Signal(str)  # start | stop | restart | license | logs | settings | clients | review
+
+    def __init__(self, settings: Any, probe: Callable | None = None, calls: Callable[[], tuple[list, list]] = _calls,
+                 now: Callable[[], float] = time.time):
+        super().__init__()
+        self.settings, self.calls, self.now = settings, calls, now
+        self.busy = self.called = False
+        self.last_call = 0.0
+        self.current: overview.Status | None = None
+        self.folder_work = Background(self, "读取图纸保存位置")
+        lay = page_layout(self, "")
+
+        # 总状态
+        self.banner, banner = card(spacing=6)
+        self.headline = label("", "headline")
+        self.detail = label("", select=True)
+        banner.addWidget(self.headline)
+        banner.addWidget(self.detail)
+        self.actions = row(None)
+        banner.addLayout(self.actions)
+        lay.addWidget(self.banner)
+        self.action_buttons: list = []
+
+        # 要签的
+        self.pending, pending = card()
+        self.pending_text = label("", "section")
+        self.b_review = button("去审核", "primary", lambda: self.action.emit("review"))
+        line = row(self.pending_text, self.b_review)
+        line.setStretch(0, 1)
+        pending.addLayout(line)
+        self.pending.setStyleSheet(f"QFrame#card {{ background: {theme.TINTS['warn']}; border-color: #e8c27a; }}")
+        self.pending.setVisible(False)
+        lay.addWidget(self.pending)
+
+        # 状态卡片
+        grid = QGridLayout()
+        grid.setSpacing(12)
+        self.service_card = StatusCard("服务")
+        self.b_start = button("启动服务", on_click=lambda: self.action.emit("start"))
+        self.b_stop = button("停止服务", "quiet", lambda: self.action.emit("stop"))
+        self.service_card.add_button(self.b_start)
+        self.service_card.add_button(self.b_stop)
+        self.cad_card = CadCard(probe)
+        self.license_card = StatusCard("授权")
+        self.license_card.add_button(button("查看授权", "quiet", lambda: self.action.emit("license")))
+        self.client_card = StatusCard("AI 客户端")
+        self.client_card.add_button(button("接入方法", "quiet", lambda: self.action.emit("clients")))
+        for i, item in enumerate((self.service_card, self.cad_card, self.license_card, self.client_card)):
+            grid.addWidget(item, i // 2, i % 2)
+        grid.setColumnStretch(0, 1)
+        grid.setColumnStretch(1, 1)
+        lay.addLayout(grid)
+
+        # AI 正在做什么
+        frame, box = card(label("AI 正在做什么", "section"))
+        self.running = label("")
+        box.addWidget(self.running)
+        self.table = QTableWidget(0, 5)
+        self.table.setHorizontalHeaderLabels(["时间", "做了什么", "结果", "用时", "失败原因"])
+        self.table.verticalHeader().setVisible(False)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.table.setWordWrap(True)
+        header = self.table.horizontalHeader()
+        for column in range(4):
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Interactive)
+        header.setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
+        self.table.setColumnWidth(1, 190)
+        self.table.setVisible(False)
+        box.addWidget(self.table)
+        lay.addWidget(frame)
+        self._shown_calls: Any = None
+
+        # 图纸保存位置
+        frame, box = card(label("图纸保存在哪里", "section"))
+        self.folder_note = label("由 AI 软件指定目录。AI 开始画图后，最近的项目文件夹会列在这里。", "muted")
+        box.addWidget(self.folder_note)
+        self.folder_box = QVBoxLayout()
+        self.folder_box.setSpacing(4)
+        box.addLayout(self.folder_box)
+        self.folders: list[overview.Folder] = []
+        self.folder_buttons: list = []
+        lay.addWidget(frame)
+        lay.addStretch(1)
+
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(lambda: self.isVisible() and self.update_activity())
+        self.timer.start(1000)
+
+    # ---------- 总状态 ----------
+    def show_state(self, situation: overview.Situation, license_text: str, url: str = "") -> str:
+        """刷新横幅和卡片，返回设计软件连接摘要。situation.cad 由本页按服务状态自己算。"""
+        state = overview.status(situation)
+        if state != self.current:
+            self.current = state
+            self.headline.setText(state.title)
+            self.headline.setStyleSheet(f"color: {theme.TONES[state.tone]};")
+            self.detail.setText(soft(state.detail))
+            self.banner.setStyleSheet(f"QFrame#card {{ background: {theme.TINTS[state.tone]}; border-color: {theme.BORDER}; }}")
+            for item in self.action_buttons:
+                item.hide()
+                item.deleteLater()
+            self.action_buttons = []
+            for i, (key, text) in enumerate(state.actions):
+                item = button(text, "" if i else "primary", lambda k=key: self.action.emit(k))
+                self.actions.insertWidget(i, item)
+                self.action_buttons.append(item)
+        service = {"running": ("ok", "运行中"), "starting": ("busy", "启动中"), "stopping": ("busy", "正在停止"),
+                   "stopped": ("bad", "启动失败") if situation.error else ("off", "已停止")}[situation.service]
+        self.service_card.set(*service, url if situation.service == "running" else "")
+        alive = situation.service in ("running", "starting")
+        self.b_start.setVisible(not alive)
+        self.b_start.setEnabled(situation.service != "stopping")
+        self.b_stop.setVisible(alive)
+        self.license_card.set("ok" if situation.licensed else "bad",
+                              "已授权" if situation.licensed else "未激活",
+                              license_text if situation.licensed else situation.license_reason)
+        self._client_card(situation.http)
+
+    def _client_card(self, http: bool) -> None:
+        if not http:
+            self.client_card.set("off", "各自启动", "AI 软件自己启动 CadMCP，这里看不到它在做什么")
+        elif self.called:
+            self.client_card.set("ok", "已经在用", f"最近一次调用：{time.strftime('%H:%M', time.localtime(self.last_call))}")
+        else:
+            self.client_card.set("off", "还没收到调用", "打开 CadMCP 以来，还没有 AI 调用过")
+
+    def set_pending(self, count: int) -> None:
+        self.pending.setVisible(count > 0)
+        self.pending_text.setText(f"有 {count} 项设计等你审核签署")
+
+    # ---------- AI 调用 ----------
+    def update_activity(self) -> None:
+        running, recent = self.calls()
+        now = self.now()
+        self.busy = bool(running)
+        if running or recent:
+            self.called = True
+            self.last_call = max(c.started for c in [*running, *recent])
+        if running:
+            lines = [f"▶ {self._what(c)}　已用时 {overview.duration(max(0, now - c.started))}"
+                     + ("" if i == 0 else "（排队或同时进行）") for i, c in enumerate(running)]
+            self.running.setText("\n".join(lines))
+            self.running.setStyleSheet(f"color: {theme.PRIMARY}; font-weight: bold;")
+        else:
+            self.running.setText("现在没有正在执行的操作。" if recent else "还没有 AI 的操作记录。")
+            self.running.setStyleSheet(f"color: {theme.MUTED};")
+        if recent != self._shown_calls:
+            self._shown_calls = list(recent)
+            self.table.setVisible(bool(recent))
+            self.table.setRowCount(len(recent))
+            for i, call in enumerate(recent):
+                cells = (time.strftime("%H:%M:%S", time.localtime(call.started)), self._what(call),
+                         "成功" if call.ok else "失败", overview.duration(call.seconds), "" if call.ok else call.error)
+                for j, text in enumerate(cells):
+                    item = QTableWidgetItem(text)
+                    item.setToolTip(text)
+                    if j in (2, 4):
+                        item.setForeground(QColor(theme.OK if call.ok else theme.BAD))
+                    self.table.setItem(i, j, item)
+            fit_table(self.table)
+
+    @staticmethod
+    def _what(call) -> str:
+        return overview.tool_name(call.tool) + (f"：{call.subject}" if call.subject else "")
+
+    # ---------- 图纸位置 ----------
+    def refresh_folders(self) -> None:
+        if not self.folder_work.active:
+            node, workspace = self.settings.node_config, self.settings.workspace
+            self.folder_work.run(lambda: overview.recent_folders(node, workspace), self._folders)
+
+    def _folders(self, found, error) -> None:
+        if error is not None:
+            self.folder_note.setText("读不出最近的项目文件夹：" + soft(message(error)))
+            return
+        self.folder_note.setText("由 AI 软件指定目录。最近的项目：" if found else
+                                 "由 AI 软件指定目录。AI 开始画图后，最近的项目文件夹会列在这里。")
+        if found == self.folders:
+            return
+        self.folders = found
+        while self.folder_box.count():
+            if widget := self.folder_box.takeAt(0).widget():
+                widget.hide()
+                widget.deleteLater()
+        self.folder_buttons = []
+        for folder in found:
+            holder = QWidget()
+            line = QBoxLayout(QBoxLayout.Direction.LeftToRight, holder)
+            line.setContentsMargins(0, 0, 0, 0)
+            names = QVBoxLayout()
+            names.setSpacing(0)
+            names.addWidget(ElidedLabel(f"{folder.name}　{time.strftime('%m-%d %H:%M', time.localtime(folder.changed))}"))
+            path = ElidedLabel(str(folder.path))
+            path.setObjectName("muted")
+            names.addWidget(path)
+            line.addLayout(names, 1)
+            open_button = button("打开文件夹", on_click=lambda p=folder.path: open_path(p))
+            self.folder_buttons.append(open_button)
+            line.addWidget(open_button)
+            self.folder_box.addWidget(holder)
+
+    def showEvent(self, event) -> None:  # noqa: N802
+        super().showEvent(event)
+        self.update_activity()
+        self.refresh_folders()
