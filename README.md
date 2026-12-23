@@ -68,7 +68,7 @@ tool_timeout_sec = 900
 ```
 
 日常出图可在 `serve --stdio` 后加 `--tool-profile drawing`，只加载建模、装配、工程图和审图等常用工具的目录。
-专项计算按名称追加，例如 `--extra-tool cad_plan_buffer_rack`，可重复指定。改完参数后重新连接。
+专项计算按名称追加，例如 `--extra-tool cad_restore_part`，可重复指定。改完参数后重新连接。
 模式只缩小客户端收到的工具目录，保留各项输入校验和工程检查。默认 `full` 和 HTTP 继续提供完整目录。
 
 标准接口（MCP + REST `/v1`，OpenAPI 见 `interface/v1/openapi.json`）：工具清单、spec JSON Schema、错误码、能力项见 [`docs/INTERFACE.md`](docs/INTERFACE.md) 与 `interface/v1/`（语义化版本，v1 内只加不删）；接入新 CAD 见 [`docs/ADAPTER_SDK.md`](docs/ADAPTER_SDK.md)。

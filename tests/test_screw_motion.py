@@ -66,33 +66,6 @@ def test_interval_refinement_finds_thin_wall_off_cardinal_angles(tmp_path, monke
     assert witness(q, (14., -1., 3.), measure, .0001)["status"] == "unresolved"
 
 
-def test_installed_port_can_invalidate_the_end_pose_trial(tmp_path, monkeypatch):
-    pytest.importorskip("OCP")
-    from test_pusher_thread import setup_trial
-
-    spec, run = setup_trial(tmp_path, monkeypatch)
-
-    def solid(name, shape):
-        path = tmp_path/(name+".step")
-        path.write_bytes(_roundtrip({name: shape})[1])
-        return dict(file=str(path), sha256=_sha256(path))
-
-    spec["pusher"]["thread"]["turn_path"] = dict(
-        basis="rigid side fitting", spin="positive", position_error_mm=.001,
-        moving=solid("elbow", box(17.5, 2.5, 1.5, 1, 1, 1)), moving_pose=identity(),
-        points={"tip": dict(local_mm=[17.5, 2.5, 1.5])},
-        obstacle=solid("stop", box(17.65, .4, 3.4, .2, .2, .2)), obstacle_pose=identity())
-    result = run()
-    assert result["ok"], result
-    landing = result["landing"]
-    assert landing["trial_frame"] == "saved" and not landing["thread"]["trial"]
-    assert landing["thread"]["issues"] == [dict(reason="turn_obstruction")]
-    check, = landing["thread"]["turn_checks"]
-    assert check["turns"] == 2
-    assert check["points"]["tip"]["hit"]["point_mm"] == pytest.approx([17.75, .5, 3.5])
-    assert all("turn_obstruction" in row["issues"] for row in landing["thread"]["comparisons"][1:])
-
-
 def test_zero_axis_or_partial_saved_display_input_rejected(tmp_path, monkeypatch, svc):
     q, _ = case(tmp_path, monkeypatch, svc)
     with pytest.raises(ValueError):

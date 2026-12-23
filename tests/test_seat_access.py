@@ -3,10 +3,9 @@ import math
 
 import pytest
 
-from cadmcp.indexed_samples import IndexedSamples, check_samples
 from cadmcp.learn.mounting_seats import measure_device, measure_mounting_seats
 from cadmcp.learn.seat_access import SeatAccess
-from test_indexed_samples import catalog, request, samples
+from test_indexed_samples import catalog, samples
 from test_mounting_seats import part
 
 
@@ -68,47 +67,3 @@ def test_no_arbitrary_or_duplicate_start_points():
         measure_mounting_seats(data, access=req)
     with pytest.raises(ValueError, match="wall"):
         access({"tool": gauge(3., 4.)})
-
-
-def oriented(data, direction):
-    measured, probe = measure_device(data)
-    ref = dict(file="device.step", sha256=measured["sha256"], provenance="reconstruction",
-               basis="test", valve_outward=direction)
-    q = IndexedSamples.model_validate(dict(request().model_dump(), device=ref, variants=catalog()))
-    return check_samples(q, *samples(od=13., pad=1.2, height=4.7), device=measured, device_probe=probe)
-
-
-def test_oriented_recess_can_filter_one_direction_without_waiving_plate_contact():
-    data = part(pocket=.1, recess_radius=6.)
-    r = oriented(data, [0., 0., -1.])
-    assert r["trial"]["geometry_only"] == ["valve40"]
-    assert "valve_tool_path" in r["trial"]["options"]["plate40"]["issues"]
-    assert {v["option"] for v in r["variants"]["geometry_only"]} == {"valve40"}
-    paths = r["device_check"]["valve_paths"]
-    signatures = {(p["radius_mm"], p["radial_allowance_mm"], p["depth_mm"]) for p in paths}
-    assert len(paths) == len(signatures)
-    for option in r["trial"]["options"].values():
-        path = paths[option["valve_path_index"]]
-        assert path["depth_mm"] == option["sides"]["valve"]["depth_mm"]
-        assert len(path["paths"]) == 2
-    assert not r["device_check"]["interface_confirmed"] and not r["purchase_authorized"]
-    for axis in ([0., 0., 1.], [1., 0., 0.]):
-        r = oriented(data, axis)
-        assert r["device_check"]["issues"] and not r["variants"]["geometry_only"]
-
-
-def test_remote_projection_does_not_block_local_paths():
-    pytest.importorskip("OCP")
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Fuse
-    from cadmcp.learn.bench_export import _roundtrip
-    from cadmcp.learn.channel_export import _solid
-    from cadmcp.learn.spacer_fit import _box
-    from cadmcp.learn.step_pair import _read
-
-    body = _read(part())
-    boss = _box((8., 7., -9.), (12., 9., 1.))
-    data = _roundtrip({"device": _solid(BRepAlgoAPI_Fuse(body, boss).Shape())})[1]
-    r = oriented(data, [0., 0., -1.])
-    assert len(r["trial"]["geometry_only"]) == 2
-    assert all(item["status"] == "clear" and item["stroke_mm"] >= 10.-1e-5
-               for path in r["device_check"]["valve_paths"] for item in path["paths"])

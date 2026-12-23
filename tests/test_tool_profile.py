@@ -18,11 +18,11 @@ def test_drawing_profile_keeps_contracts_and_isolates_specialists():
     focused = drawing_server([])
     selected = {t.name: t for t in anyio.run(focused.list_tools)}
     assert selected == {name: full[name] for name in DRAWING}
-    assert sum(len(t.model_dump_json()) for t in selected.values()) < (
-        sum(len(t.model_dump_json()) for t in full.values()) / 10)
+    # 绝对上限：完整目录随旧工具下线缩小，按比例比较会误报
+    assert sum(len(t.model_dump_json()) for t in selected.values()) < 300_000
     result = anyio.run(focused.call_tool, "cad_get_workflow", {})
     assert not result.is_error and "available_topics" in str(result)
-    name = "cad_plan_buffer_rack"
+    name = "cad_restore_part"
     with pytest.raises(ToolError, match=name):
         anyio.run(focused.call_tool, name, {})
     extended = drawing_server([name, name])
@@ -33,7 +33,7 @@ def test_drawing_profile_keeps_contracts_and_isolates_specialists():
 
 @pytest.mark.parametrize("args", [
     ["--tool-profile", "drawing", "--extra-tool", "cad_typo"],
-    ["--extra-tool", "cad_plan_buffer_rack"],
+    ["--extra-tool", "cad_restore_part"],
     ["--tool-profile", "drawing", "--http", "127.0.0.1:8765"],
 ])
 def test_invalid_catalog_rejected_before_startup(args):

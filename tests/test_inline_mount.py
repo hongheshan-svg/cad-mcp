@@ -59,12 +59,3 @@ def test_wall_corner_and_validation():
     q["sites"][1]["occurrence"] = "A"
     with pytest.raises(ValidationError):
         InlineMount.model_validate(q)
-
-
-def test_planning_before_cad():
-    from cadmcp.design_workflow import plan_workflow
-    from cadmcp.library import Library
-
-    flow = plan_workflow([], Library.default(), activities=["inline-mount"])
-    assert "pneumatic#多站共用直通阀安装板" in flow["topics"]
-    assert "cad_design_inline_mount" in flow["activities"]["suggested_tools"]

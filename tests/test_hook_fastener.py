@@ -59,22 +59,6 @@ def test_incompatible_stack(kwargs):
         plan(**kwargs)
 
 
-def test_step_intersections_separate_from_actual_threads():
-    pytest.importorskip("OCP")
-    response = asyncio.run(server.mcp.call_tool("cad_plan_beam_hook", dict(request=case(), export_step=True)))
-    result = response.structured_content
-    assert result["ok"] and not result["production_release"]
-    trial = result["trial_step"]
-    assert hashlib.sha256(base64.b64decode(trial["step_base64"])).hexdigest() == trial["sha256"]
-    assert trial["solid_count"] == 10 and len(trial["pairs"]) == 45
-    assert sorted(v["qty"] for v in trial["bom"]) == [1, 1, 2, 2, 4]
-    pending = trial["unresolved_thread_overlaps"]
-    assert len(pending) == 4 and not trial["thread_verified"]
-    assert sum(p["overlap_mm3"] > 0 for p in trial["pairs"]) == 4
-    for pair in pending:
-        assert pair["overlap_mm3"] == pytest.approx(math.pi*22)
-
-
 @pytest.mark.parametrize("offset", [True, False])
 def test_shifted_screw_or_reversed_axis_cannot_hide_inside_pilot(offset):
     pytest.importorskip("OCP")

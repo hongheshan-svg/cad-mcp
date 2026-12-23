@@ -11,7 +11,6 @@ from cadmcp.errors import CadError
 from cadmcp.gateway.drawing_pool import DrawingJob
 from cadmcp.gateway.service import CadService
 from cadmcp.gateway.sw_preflight import preflight
-from cadmcp.indexed_mount import plan_indexed_mount
 from cadmcp.ir import PartSpec, DrawingSpec
 from cadmcp.ir.resolve import resolve_part
 from test_indexed_mount import example
@@ -78,34 +77,6 @@ def test_broken_plan_blocked(fault):
     assert any(f["rule"] == "D029" and f["severity"] == "error" for f in check_drawing(plan))
     with pytest.raises(CadError):
         compile_drawing(plan, "Test.SLDPRT")
-
-
-@pytest.mark.parametrize("frame", [10, 25])
-def test_pair_on_adjustment_plate(frame):
-    result = plan_indexed_mount(example())
-    part = PartSpec.model_validate(result["plate"]["part"])
-    sheet = DrawingSpec.model_validate(result["plate"]["drawing"])
-    plan = plan_part_drawing(sheet, resolve_part(part), frame_left_mm=frame)
-    notes = slot_note_plan(plan)
-    assert len(notes) == 2 and not check_drawing(plan)
-    ops = compile_drawing(plan, "Plate.SLDPRT")
-    export = ops[-1].args
-    assert export["required"] and export["reopen_saved"] and export["reverse_counterbores"] == notes
-    report = preflight(CadService, [DrawingJob(part=part, drawing=sheet)], None, None, frame)
-    assert report["documents"][1]["saved_slot_notes"] == notes
-    leaders = [o.args for o in ops if o.op == "leader_note" and o.args.get("exit_rim")]
-    assert len(leaders) == 2
-    for lead, spec, track in zip(leaders, notes, result["tracks"], strict=True):
-        assert lead["exit_rim"] == spec["rim"]
-        assert lead["text"] == spec["text"] and spec["slot_angle_deg"] == pytest.approx(track["angle_deg"])
-        assert min(math.dist(spec["rim"]["center_mm"][:2], pt) for pt in track["end_centers_mm"]) < 1e-6
-        for view in plan.views:
-            if view.type != spec["role"]:
-                assert not _leader_enters_box(lead["anchor"], lead["text_pos"], _view_box(view))
-    assert abs(leaders[0]["text_pos"][1] - leaders[1]["text_pos"][1]) > 6
-    dim = next(d for d in plan.dims if d.ref == "Slot1")
-    dim.extra["label"]["elbow"] = next(v.origin_on_sheet for v in plan.views if v.type == "front")
-    assert any(f["rule"] == "D029" for f in check_drawing(plan))
 
 
 def test_read_saved_blind_slot_and_require_depth_symbol(monkeypatch):

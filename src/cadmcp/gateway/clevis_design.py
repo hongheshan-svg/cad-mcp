@@ -133,10 +133,9 @@ def plan(service, file, digest):
                                    dwell_travel_reserve_mm=case["travel_reserve_mm"],
                                    dwell_gap_mm=case["throat"]["measured_gap_mm"])
                 if choice:
-                    summary.update(finger_plan_sha256=choice["plan_sha256"],
-                                   finger_trial_tool="cad_build_jaw_finger_trial", finger=finger["dimensions"])
+                    summary.update(finger_plan_sha256=choice["plan_sha256"], finger=finger["dimensions"])
             if queue is not None:
-                summary.update(plan_sha256=queue["plan_sha256"], trial_tool="cad_build_clevis_trial")
+                summary.update(plan_sha256=queue["plan_sha256"])
             data.update(native=native, request=spec.model_dump(mode="json"), source_sha256=digest)
             emit("review.json", _encoded(data))
             emit("manifest.json", _encoded(dict(summary=summary, files=hashes, source_sha256=digest)))

@@ -9,6 +9,7 @@ from cadmcp.ir.assembly_resolve import SourceInfo, resolve_assembly
 from cadmcp.ir.resolve import resolve_part
 from cadmcp.landing_stand import LandingStand, plan_landing_stand
 from cadmcp.library import Library
+import retired_entries as retired
 
 
 def example():
@@ -31,8 +32,7 @@ def trial(req):
 def test_route_and_tool():
     plan = plan_workflow([], Library.default(), activities=["landing-stand"])
     assert "motion#落地承接架试算" in plan["topics"]
-    assert "cad_plan_landing_stand" in plan["activities"]["suggested_tools"]
-    r = asyncio.run(server.mcp.call_tool("cad_plan_landing_stand", dict(request=example()))).structured_content
+    r = asyncio.run(retired.mcp.call_tool("cad_plan_landing_stand", dict(request=example()))).structured_content
     assert r["ok"] and r["selection_review"]["preferred"] == []
     assert not (r["motion_authorized"] or r["purchase_authorized"] or r["production_release"])
     assert r["deck_center_mm"] == [256, 0]

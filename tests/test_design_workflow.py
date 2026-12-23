@@ -63,12 +63,6 @@ def test_channel_plate_is_an_explicit_design_task(library):
     workflow = plan_workflow([], library, activities=["channel-plate"])
     assert "plate#从安装孔列反求开口导向座" in workflow["topics"]
     assert "cad_design_channel_plate" in recommended(workflow["activities"])
-    assert "cad_check_port_bank" in recommended(workflow["activities"])
-    assert "cad_check_bank_stroke" in recommended(workflow["activities"])
-    assert "cad_check_bank_reversal" in recommended(workflow["activities"])
-    assert "cad_check_bank_reversal" not in recommended(plan_workflow([pin()], library)["activities"])
-    assert "cad_check_bank_stroke" not in recommended(plan_workflow([pin()], library)["activities"])
-    assert "cad_check_port_bank" not in recommended(plan_workflow([pin()], library)["activities"])
     assert "cad_design_channel_plate" not in recommended(plan_workflow([pin()], library)["activities"])
 
 
@@ -81,8 +75,6 @@ def test_imprint_routes_only_to_installed_finger_review(library):
     plan = plan_workflow([], library, activities=["finger-imprint"])
     assert plan["status"] == "guidance_only"
     assert "motion#从产品反算夹爪仿形试件" in plan["topics"]
-    assert "cad_plan_finger_imprint" in recommended(plan["activities"])
-    assert "cad_compare_transfer_rests" in recommended(plan["activities"])
     assert not any(t.startswith("station-plan") for t in plan["topics"])
 
 
@@ -90,7 +82,6 @@ def test_parallel_fingers_routes_before_specs(library):
     plan = plan_workflow([], library, activities=["parallel-fingers"])
     assert plan["status"] == "guidance_only"
     assert "station-plan#平行夹指张开试装" in plan["topics"]
-    assert "cad_plan_buffer_rack" in recommended(plan["activities"])
     assert not any("pneumatic" in t for t in plan["topics"])
 
 
@@ -166,14 +157,8 @@ def test_tap_overlap_is_only_planned_on_request(library):
 
 def test_layout_check_only_for_traverse_studies(library):
     plain = plan_workflow([pin()], library)
-    assert "cad_plan_traverse_layout" not in recommended(plain["activities"])
-    assert "cad_prepare_traverse_rail" not in recommended(plain["activities"])
-    assert "cad_prepare_cylinder_pose" not in recommended(plain["activities"])
     plan = plan_workflow([pin()], library, activities=["traverse-layout"])
     assert "station-plan#横移机构重排与换型" in plan["topics"]
-    assert "cad_plan_traverse_layout" in recommended(plan["activities"])
-    assert "cad_prepare_traverse_rail" in recommended(plan["activities"])
-    assert "cad_prepare_cylinder_pose" in recommended(plan["activities"])
     assert {"cad_build_assembly", "cad_read_assembly_structure", "cad_check_interference"}.issubset(
         recommended(plan["activities"]))
 
@@ -313,7 +298,6 @@ def test_builtin_workflows_before_specs(svc):
                 assert {"cad_plan_product_family", "method/option-compare", "cad_prepare_review"} <= suggested
             if "guide-mount" in activities:
                 assert {"cad_plan_product_family", "cad_check_mounting_coverage"} <= suggested
-            assert ("cad_plan_pass_guide" in suggested) == ("pass-guide" in activities)
             loaded = (await server.call_tool("cad_get_workflow", {"topics": result["topics"]})).structured_content
             assert loaded["ok"] and len(loaded["references"]) == len(result["topics"])
             if "process-line" in activities:

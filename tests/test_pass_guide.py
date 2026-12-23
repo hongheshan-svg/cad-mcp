@@ -7,6 +7,7 @@ from cadmcp.gateway.drawing_pool import DrawingJob
 from cadmcp.gateway.server import init
 from cadmcp.ir.resolve import resolve_part
 from cadmcp.pass_guide import PassGuide, plan_pass_guide
+import retired_entries as retired
 
 
 def request(**changes):
@@ -49,7 +50,7 @@ def test_limits_and_unverified_pose():
 
 
 def test_mcp_can_preflight_the_returned_job(svc):
-    server = init(svc)
+    server = retired.init(svc)
 
     async def run():
         result = await server.call_tool("cad_plan_pass_guide", {"request": request().model_dump()})

@@ -7,7 +7,6 @@ import pytest
 
 from cadmcp.changeset import _sha256
 from cadmcp.errors import CadError
-from cadmcp.gateway.jaw_trial import prepare_pose
 from cadmcp.ir.assembly_resolve import translate
 from cadmcp.learn.step_pair import _bounds, _mounted
 from cadmcp.translation_cycle import TranslationCycle, plan_translation_cycle
@@ -108,46 +107,3 @@ def test_reject_wrong_path(setup_pose, up, error):
     q["stages"][0]["end_mm"]["Up"] = up
     with pytest.raises(ValueError, match=error):
         plan(q, s)
-
-
-def test_staging_reopens_checks_all_bodies_and_never_overwrites(tmp_path, setup_pose, drive):
-    q, s = setup_pose
-    work = tmp_path/"work"
-    work.mkdir()
-    for f in tmp_path.glob("*.SLDPRT"):
-        (work/f.name).write_bytes(f.read_bytes())
-    released = []
-    session = SimpleNamespace(target_id="test", root=tmp_path, work=work, log=lambda *a: None)
-    moved = drive
-
-    def build(source, copy, spec):
-        assert source.read_bytes() == b"Drive"
-        copy.write_bytes(b"trial")
-        return dict(sha256=_sha256(copy))
-
-    def export(path, config, step):
-        assert config == "part"
-        if path.name == "ContactDrive.SLDPRT":
-            write_step(step, moved)
-        else:
-            step.write_bytes((tmp_path/(path.stem+".step")).read_bytes())
-
-    adapter = SimpleNamespace(single_project=lambda: nullcontext(77), project_memory=lambda pid: nullcontext(),
-                              release_project_references=released.append, require_idle_readback=lambda op: None,
-                              build_contact_drive=build, export_contact_step=export)
-    target = SimpleNamespace(adapter=adapter, lock=nullcontext())
-    service = SimpleNamespace(_session=lambda: session, _target=lambda name: target,
-                              policy=SimpleNamespace(check_read=lambda path: None),
-                              drawing_pool=SimpleNamespace(require_document_headroom=lambda *a, **kw: None))
-    request = TranslationCycle(**q)
-    dest = work/"ContactDrive.SLDPRT"
-    with pytest.raises(CadError, match="unexpected position"):
-        prepare_pose(service, request)
-    assert not dest.exists() and released == [77]
-    moved = [_mounted(a, translate(0, y, 0)[:3]) for a, y in zip(drive, (1.5, 0, -1.5))][::-1]
-    result = prepare_pose(service, request)
-    assert released == [77, 77] and result["native_sha256"] == _sha256(dest)
-    assert result["volume_errors_mm3"]["drive"] == [0]*3
-    with pytest.raises(CadError, match="exists"):
-        prepare_pose(service, request)
-    assert (work/"Drive.SLDPRT").read_bytes() == b"Drive"

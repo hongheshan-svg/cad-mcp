@@ -84,40 +84,6 @@ def test_inconsistent_routes_or_recipes(bad):
         _demand(report, BufferStudy(**raw), geometry)
 
 
-def test_buffer_mcp_roundtrip(tmp_path, monkeypatch):
-    pytest.importorskip("OCP")
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
-    from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
-
-    request = example(tmp_path, monkeypatch)
-    study = setup_buffer()
-    root = tmp_path / "ws"
-    study["products"]["box"].update(_write(root / "box.step", BRepPrimAPI_MakeBox(8., 10., 4.).Solid()))
-
-    def run():
-        args = dict(request=request, study=study)
-        return asyncio.run(retired.mcp.call_tool("cad_plan_feed_buffer", args)).structured_content
-
-    result = run()
-    assert result["selected"] == "first" and not result["production_release"]
-    assert result["proposals"]["first"]["depth_mm"] == 30
-    study["vessels"]["cheap"].update(risk=1, fixed_minor=250)
-    assert not run()["jobs"]
-    study["vessels"]["cheap"]["fixed_minor"] = 1
-    assert run()["selected"] == "cheap"
-    blank = BRepPrimAPI_MakeCylinder(24., 36.).Solid()
-    axis = gp_Ax2(gp_Pnt(0, 0, 6), gp_Dir(0, 0, 1))
-    bore = BRepPrimAPI_MakeCylinder(axis, 20., 31.).Solid()
-    study["built"] = dict(code="cheap", **_write(root / "cup.step", BRepAlgoAPI_Cut(blank, bore).Shape()))
-    assert run()["export"]["matched"]
-    study["products"]["box"]["fill_fraction"] = .2
-    changed = run()
-    assert not changed["export"]["matched"] and not changed["jobs"]
-    study["built"]["sha256"] = "0"*64
-    assert "error" in run()
-
-
 def test_native_side_view_matches_exact_end_and_rejects_doubled_diameter(monkeypatch):
     from types import SimpleNamespace
     from unittest.mock import Mock
@@ -182,73 +148,6 @@ def test_bore_series_scope_and_old_depth():
     raw["vessels"]["cheap"]["series"] = series
     with pytest.raises(ValueError, match="128"):
         _options(BufferStudy(**raw))
-
-
-def test_existing_buffer_and_replacement(tmp_path, monkeypatch):
-    pytest.importorskip("OCP")
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
-    from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
-
-    request = example(tmp_path, monkeypatch)
-    root = tmp_path / "ws"
-    study = setup_buffer()
-    study["products"]["box"].update(_write(root / "box.step", BRepPrimAPI_MakeBox(8., 10., 4.).Solid()))
-
-    def cup(code, radius, floor=6):
-        blank = BRepPrimAPI_MakeCylinder(radius+4, 36.).Solid()
-        axis = gp_Ax2(gp_Pnt(0, 0, floor), gp_Dir(0, 0, 1))
-        bore = BRepPrimAPI_MakeCylinder(axis, radius, 36.).Solid()
-        path = root / f"cup-{radius}-{floor}.step"
-        return dict(code=code, **_write(path, BRepAlgoAPI_Cut(blank, bore).Shape()))
-
-    def run():
-        args = dict(request=request, study=study)
-        return asyncio.run(retired.mcp.call_tool("cad_plan_feed_buffer", args)).structured_content
-
-    study["existing"] = cup("first", 20., floor=7)
-    assert "error" in run()
-    study["existing"] = cup("first", 20.)
-    reuse = run()
-    assert reuse["status"] == "reuse_for_review" and not reuse["jobs"]
-    study["vessels"]["first"]["risk"] = 3
-    assert run()["selected"] == "cheap"
-    study["vessels"]["first"]["risk"] = 1
-    study["products"]["box"]["fill_fraction"] = .2
-    study.update(max_height_mm=36, max_outer_mm=54)
-    failed = run()
-    assert not failed["jobs"] and failed["existing"]["issues"] == ["capacity:box"]
-    charge = failed["existing"]["charges"]["box"]
-    assert charge["shortfall_pcs"] == 4 and charge["buffer_ms_at_limit"] == 47000
-    study["vessels"]["first"]["series"] = dict(basis="trial", pitch_mm=2, increments=4,
-                                               extra_per_increment_minor=3)
-    sized = run()
-    assert sized["selected"] == "first+2" and sized["proposals"]["first+2"]["depth_mm"] == 30
-    assert sized["jobs"][0]["part"]["parameters"]["Bore"] == 44
-    from cadmcp.adapters.solidworks.compile import compile_drawing
-    from cadmcp.detailing import plan_part_drawing
-    from cadmcp.ir import DrawingSpec, PartSpec
-    from cadmcp.ir.resolve import resolve_part
-
-    job, = sized["jobs"]
-    part = resolve_part(PartSpec(**job["part"]))
-    plan = plan_part_drawing(DrawingSpec(**job["drawing"]), part, frame_left_mm=25)
-    ops = {op.args["ref"]: op.args for op in compile_drawing(plan, "Trial.SLDPRT")
-           if op.op == "overall_dimension"}
-    assert ops["overall_z"]["shaft_end_rims"] and ops["overall_z"]["part_extent"]
-    assert ops["overall_z"]["view"] == ops["overall_y"]["view"] == "left"
-    assert ops["overall_y"]["disc_rim"] and ops["overall_y"]["orient"] == "h"
-    assert ops["overall_y"]["projected_rim"] == dict(center_mm=[0, 0, 0], axis=[0, 0, 1], diameter_mm=52)
-    note, = [op.args for op in compile_drawing(plan, "Trial.SLDPRT") if op.op == "leader_note"]
-    assert note["opening_rim"] == dict(center_mm=[0, 0, 36], axis=[0, 0, 1], diameter_mm=44)
-    assert sized["proposals"]["first+4"]["issues"] == ["outside"]
-    study["built"] = dict(study["existing"], code="first+2")
-    assert not run()["jobs"]
-    study["built"] = cup("first+2", 22.)
-    proof = run()
-    assert proof["export"]["matched"] and proof["existing"]["export"]["matched"]
-    study["existing"]["sha256"] = "0"*64
-    assert "error" in run()
 
 
 def tolerance_trial():
@@ -316,32 +215,6 @@ def test_larger_inspection_losses_still_apply():
     assert result["envelope"]["min_wall_mm"] == 3.4
     assert result["envelope"]["min_floor_mm"] == 5.3
     assert "outside_limit" in result["issues"]
-
-
-def test_tolerance_stock_mcp_job_and_real_geometry(tmp_path, monkeypatch):
-    pytest.importorskip("OCP")
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-
-    request = example(tmp_path, monkeypatch)
-    study = setup_buffer()
-    _, trial, _ = tolerance_trial()
-    study["tolerance"] = trial["tolerance"]
-    study["vessels"] = trial["vessels"]
-    study["products"]["box"].update(_write(tmp_path/"ws"/"box.step", BRepPrimAPI_MakeBox(8., 10., 4.).Solid()))
-
-    def run():
-        return asyncio.run(retired.mcp.call_tool("cad_plan_feed_buffer", dict(request=request, study=study))).structured_content
-
-    result = run()
-    assert result["selected"] == "first+W1F1"
-    job, = result["jobs"]
-    assert job["part"]["parameters"]["FloorT"] == 6.5
-    assert job["part"]["parameters"]["Wall"] == 4.5
-    assert "外径±0.6，内径±0.6 mm。" in job["drawing"]["notes"]
-    assert "全深轴线偏移不大于0.5 mm。" in job["drawing"]["notes"]
-    assert not result["production_release"]
-    study["tolerance"]["height_limit_mm"] = 30
-    assert not run()["jobs"]
 
 
 def test_revision_reconstructs_previous_stock_only_for_verification():
