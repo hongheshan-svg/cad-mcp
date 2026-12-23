@@ -26,13 +26,13 @@ full-only 按文件名前缀最多的是 row、jaw、drill、socket、pickup、t
 
 ## 为什么大头还不能删
 
-full 目录 367 个工具里，core 之外的 327 个有 319 个写在技能专题文档（`skills/mechanical-drawing/references/`）里。
+full 目录基线 377 个工具里，core 之外的 337 个有 329 个写在技能专题文档（`skills/mechanical-drawing/references/`）里。
 如果只认 `SKILL.md` 和 `main-flow.md`（只提到 14 个 core 外工具），另有约 585 个模块、9.7 万行只靠专题文档挂着。
-删这一批等于下线对应专题和工具，需要用户决定，本次没有动。
+删这一批等于下线对应专题和工具。分类和实际可删量见 `docs/SLIM_PLAN.md`（9.7 万行里含平台能力，可删的少于这个数）。
 
 ## 精简结果
 
-现在 1187 个模块 267327 行（基线 1193 / 268363），full 目录 366 个工具。
+现在 1187 个模块 267327 行（基线 1193 / 268363），full 目录 376 个工具（脚本输出的“全部 366”只数 `server.py`，不含另外注册的 10 个通用和设计工具）。
 
 - 删除：`adapters/solidworks/body_clearance`、`adapters/solidworks/survey_mirror`、`interference_policy`、`relief`、
   `learn/sleeve_occurrences`、`learn/assembly_recovery`、`learn/head_seat`，以及工具 `cad_derive_gusset`（含 `gusset.py`、服务方法）。
