@@ -123,8 +123,23 @@ def record(tool: str, arguments: dict[str, Any], run: Callable[[], Any], *, note
                 _recent.append(done)
 
 
+def _with_images(answer: Any) -> Any:
+    """结果里列了缩略图的，把图一并放进返回内容，客户端可以直接显示。"""
+    texts = [c.text for c in getattr(answer, "content", ()) if c.type == "text"]
+    if len(texts) != 1 or '"thumbnails"' not in texts[0] or answer.structured_content:
+        return answer
+    data = json.loads(texts[0])
+    from mcp.types import ImageContent
+
+    from .. import thumbnails
+    for _, picture in thumbnails.images(data):
+        answer.content.append(ImageContent(type="image", data=picture, mime_type="image/png"))
+    return answer
+
+
 def watch_rejected(server: Any) -> None:
-    """没进到工具就被退回的调用（没有这个工具、参数格式不对）也要记：否则日志里看不出 AI 错在哪。"""
+    """没进到工具就被退回的调用（没有这个工具、参数格式不对）也要记：否则日志里看不出 AI 错在哪。
+    正常返回的，附上缩略图。"""
     manager = server._tool_manager
     if getattr(manager.call_tool, "_cadmcp_logged", False):
         return
@@ -133,7 +148,7 @@ def watch_rejected(server: Any) -> None:
     @functools.wraps(original)
     async def call_tool(name, arguments, *args, **kwargs):
         try:
-            return await original(name, arguments, *args, **kwargs)
+            return _with_images(await original(name, arguments, *args, **kwargs))
         except Exception as exc:
             log.warning("%s 被退回，没有执行：%s", name, str(exc)[:ERROR_LIMIT])
             log.debug("%s 入参 %s", name, text(arguments, ARGS_LIMIT))

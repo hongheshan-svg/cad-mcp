@@ -7,8 +7,12 @@ ChatGPT 桌面版与 Codex 共用 `~/.codex/config.toml`（Windows 为 `%USERPRO
 1. 在 CadMCP 的“客户端接入”页复制“Codex”配置，写进该文件；已有 `[mcp_servers.cad]` 段就整段替换。
 2. 重启 ChatGPT 桌面版，在输入框打 `/mcp`，能看到 `cad` 即已接通。
 
+3. 在“客户端接入”页点“安装 /cad 命令”。以后输入 `/cad 画一个带底板和立柱的支架` 就直接用 CadMCP 画，不用再说明用哪个工具；不打 `/cad`、直接说画零件或出图，AI 一般也会自动用它。命令没出现就重启 ChatGPT。
+
+零件、装配建好后会返回缩略图，AI 会把成品图贴进回答。原图是模型旁边的 `<模型名>.thumbnail.png`，CadMCP 首页也能看。
+
 也可在 设置 → MCP servers → Add server 里添加（选 Streamable HTTP，填本机地址），但工具超时默认 60 秒，建模容易超时，仍要在配置文件里加 `tool_timeout_sec = 900`。
-依据：<https://learn.chatgpt.com/docs/extend/mcp>。尚未在 Windows 上实测。
+依据：<https://learn.chatgpt.com/docs/extend/mcp>、<https://learn.chatgpt.com/docs/build-skills>。尚未在 Windows 上实测。
 
 ## 网页版（远程 HTTP）
 

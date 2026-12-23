@@ -54,6 +54,14 @@ REQUIRED_CAPABILITIES = ("build_part.extrude", "build_assembly", "build_drawing"
 ASSEMBLY_PLANAR_DIMENSIONS = (("linear", 80), ("linear", 50))
 
 
+def _text_body(response):
+    """带缩略图的工具只返回文字和图片，没有结构化结果。"""
+    try:
+        return json.loads(next(c.text for c in response.content if getattr(c, "type", "") == "text"))
+    except (StopIteration, ValueError):
+        return None
+
+
 def server_env() -> dict[str, str]:
     """只给服务子进程多传 PYTHONPATH（MCP 客户端默认不传），让它与本进程用同一份 cadmcp。"""
     source = Path(importlib.util.find_spec("cadmcp").origin).resolve().parents[1]
@@ -1856,7 +1864,7 @@ async def workflow(client, selected, output, report, submission=None, *, verify_
 
 async def mcp_call(client, report, tool, *, expected_error=None, **args):
     response = await client.call_tool(tool, args)
-    body = response.structured_content
+    body = response.structured_content or _text_body(response)
     report["steps"].append({"tool": tool, "args": args, "result": body if body is not None else str(response.content)})
     if checkpoint := report.get("_progress_path"):
         path = Path(checkpoint)

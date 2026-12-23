@@ -37,6 +37,9 @@ cad_validate cad_check_interference cad_export_bom cad_verify_drawing cad_prepar
 cad_doc_read cad_doc_set cad_doc_export cad_job_status cad_job_cancel
 """.split())
 
+# 会附成品缩略图的工具只返回文字和图片，不带结构化结果：ChatGPT 桌面版（Codex）收到结构化结果时会丢掉图片
+PICTURED = frozenset("cad_build_part cad_build_checked cad_build_assembly cad_change_commit cad_job_status".split())
+
 # 大入参只声明 object，完整定义放在能力库；服务端校验仍用原模型。
 _SPEC_ENTRY = {"cad_build_part": "data/part-spec", "cad_build_assembly": "data/assembly-spec",
                "cad_build_drawing": "data/drawing-spec"}
@@ -55,7 +58,7 @@ cad_build_checked → 校验和 cad_check_interference → cad_prepare_review �
 单独建模出图：先按上面列出拆解 → cad_get_conventions、cad_list_targets、cad_get_capabilities → cad_change_begin(output_dir=…) →
 cad_build_part / cad_build_assembly / cad_build_drawing（spec 字段先用 cad_describe('data/part-spec') 等读取）→
 cad_validate、cad_check_interference、cad_verify_drawing → cad_change_commit。
-耗时调用传 background=true，用 cad_job_status 取结果。不要覆盖原始文件，出错先读 error.hint。
+画完把结果里 thumbnails 的 markdown 原样贴进回复，让用户看到成品图。耗时调用传 background=true，用 cad_job_status 取结果。不要覆盖原始文件，出错先读 error.hint。
 工具说明里提到但本目录没有的工具，用 cad_find 查对应方法，或以 --tool-profile full 启动。
 """
 
@@ -74,7 +77,7 @@ _CORE_WORDING = {
 }
 
 
-def _focus(names: frozenset[str], instructions: str) -> MCPServer:
+def _focus(names: frozenset[str], instructions: str, pictured: frozenset[str] = frozenset()) -> MCPServer:
     """Register the same @safe callables on an isolated server."""
     from . import server
 
@@ -85,7 +88,8 @@ def _focus(names: frozenset[str], instructions: str) -> MCPServer:
     focused = MCPServer(source.name, version=source.version, instructions=instructions)
     for name, tool in tools.items():
         focused.add_tool(getattr(server, name), name=name, annotations=tool.annotations,
-                         title=tool.title, description=tool.description, icons=tool.icons, meta=tool.meta)
+                         title=tool.title, description=tool.description, icons=tool.icons, meta=tool.meta,
+                         structured_output=False if name in pictured else None)
     if "cad_plan_workflow" in names:
         planner = focused._tool_manager.get_tool("cad_plan_workflow")
         full = planner.fn
@@ -126,7 +130,7 @@ def _slim(schema: dict, entry: str) -> dict:
 
 def core_server() -> MCPServer:
     """通用工具加常用平台、建模、出图和审图工具。"""
-    focused = _focus(CORE, _CORE_INSTRUCTIONS)
+    focused = _focus(CORE, _CORE_INSTRUCTIONS, PICTURED)
     for name, entry in _SPEC_ENTRY.items():
         tool = focused._tool_manager.get_tool(name)
         tool.parameters = _slim(tool.parameters, entry)
