@@ -866,7 +866,7 @@ def slot_fixture(policy, request, fixture, export_step):
 
 
 def ring_plate(policy, request, *, reopened=None):
-    from ..fastener_catalog import CatalogRequest, plan_catalog, read_catalog
+    from ..catalogs.fastener import CatalogRequest, plan_catalog, read_catalog
     from ..mate_plate import MateRequest, plan_mate
     from ..through_fastening import FastenRequest, plan_fastening
     from ..ring_plate import plan_ring

@@ -6,7 +6,7 @@ import math
 from pydantic import Field, model_validator
 
 from ..counterbore_joint import ScrewOption, minimum_thread_overlap
-from ..driver_catalog import DriverCatalog, plan_drivers
+from ..catalogs.driver import DriverCatalog, plan_drivers
 from ..ir.assembly_resolve import apply
 from ..locator_envelope import LocatorReview
 from ..ir.common import Strict

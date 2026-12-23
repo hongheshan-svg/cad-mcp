@@ -4,8 +4,8 @@ from typing import Annotated
 
 from pydantic import Field, model_validator
 
-from .ir.common import Strict
-from .joint_preload import Nonnegative, Positive, Source
+from ..ir.common import Strict
+from ..joint_preload import Nonnegative, Positive, Source
 
 Length = Annotated[float, Field(strict=True, ge=1e-4, le=10000)]
 Allowance = Annotated[float, Field(strict=True, ge=0, le=10000)]

@@ -1,6 +1,6 @@
 import pytest
 
-from cadmcp.driver_catalog import DriverCatalog, plan_drivers
+from cadmcp.catalogs.driver import DriverCatalog, plan_drivers
 
 
 def option(code, cost=1, **changes):

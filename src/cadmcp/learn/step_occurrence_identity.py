@@ -3,7 +3,7 @@ import hashlib
 import io
 import re
 
-from .offline import _STEP_ENTITY, _step_statements
+from ..geom.step_text import _STEP_ENTITY, _step_statements
 from .step_leaf import PlacementOnly, _Index
 from .step_structure import _OPT, _REF, _STRING, _USE, _entities, _fields, _name
 

@@ -13,7 +13,7 @@ from .post_screws import PostScrews, _d, screw_group, select_post_screws
 from .row_payload import _mass
 from .rules import check_part, summarize
 from .slot_layout import Allowance, Length
-from .socket_catalog import SocketDemand
+from .catalogs.socket import SocketDemand
 from .standards import clearance, counterbore, ext_thread
 
 

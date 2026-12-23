@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from cadmcp.detailing import plan_shaft_drawing
-from cadmcp.fastener_catalog import CatalogRequest, CatalogSource, plan_catalog, read_catalog, read_record
+from cadmcp.catalogs.fastener import CatalogRequest, CatalogSource, plan_catalog, read_catalog, read_record
 from cadmcp.gateway.server import init
 from cadmcp.ir import DrawingSpec, PartSpec
 from cadmcp.ir.resolve import resolve_part

@@ -61,7 +61,7 @@ def _shape_facts(shape: Any) -> dict[str, Any]:
 
 
 def _step(path: Path) -> tuple[str, str, dict, dict]:
-    from ..learn.offline import read_step
+    from ..geom.step_text import read_step
 
     rec: dict[str, Any] = {"errors": [], "texts": [], "properties": {}, "size": path.stat().st_size}
     read_step(path, rec, MAX_STEP)

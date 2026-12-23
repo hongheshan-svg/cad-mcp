@@ -107,7 +107,6 @@ cad_compare_structures
 cad_compare_transfer_rests
 cad_compile_drawing_studies
 cad_compile_project_brief
-cad_derive_gusset
 cad_design_adjustable_plate
 cad_design_adjuster_plate
 cad_design_arc_mate

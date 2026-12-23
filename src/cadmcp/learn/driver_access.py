@@ -1,5 +1,5 @@
 """Conditional straight insertion checks against all registered carrier solids."""
-from ..driver_catalog import DriverAccess as DriverAccess
+from ..catalogs.driver import DriverAccess as DriverAccess
 
 
 def _sweep(mounted, origin, radius):

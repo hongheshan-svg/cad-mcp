@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from cadmcp.fastener_catalog import CatalogRequest
+from cadmcp.catalogs.fastener import CatalogRequest
 from cadmcp.hex_trial import compare_import, compare_trial, hex_trial
 from cadmcp.ir.assembly_resolve import matmul, rotate_xyz, translate
 from cadmcp.learn.step_pair import _read

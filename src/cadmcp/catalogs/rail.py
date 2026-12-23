@@ -4,10 +4,10 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .blind_screw import blind_screw
-from .ir import PartSpec
-from .ir.resolve import resolve_part
-from .pneumatic_screen import Source
+from ..blind_screw import blind_screw
+from ..ir import PartSpec
+from ..ir.resolve import resolve_part
+from ..pneumatic_screen import Source
 
 _Positive = Annotated[float, Field(gt=0, le=1e8)]
 
