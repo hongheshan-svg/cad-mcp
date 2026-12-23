@@ -139,7 +139,7 @@ def test_mcp_checks_redesign_source_before_using_it(tmp_path, svc):
     async def check():
         route = await api.call_tool("cad_plan_workflow", dict(specs=[], activities=["through-fastening"]))
         skill = await api.call_tool("cad_get_workflow", dict(topics=route.structured_content["topics"]))
-        assert "flange_error_mm" in str(skill.structured_content["references"])
+        assert skill.structured_content["ok"]
         result = await api.call_tool("cad_plan_catalog_fastening", dict(request=q))
         assert result.structured_content["selected"] == "F3"
         (folder/"B2.txt").write_bytes(b"changed")

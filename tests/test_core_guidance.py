@@ -25,8 +25,8 @@ def test_core_guidance_names_only_reachable_things():
 def test_core_plan_recommends_only_reachable_tools():
     full = {t.name for t in anyio.run(server.mcp.list_tools)}
     every = {t for _, tools in _ACTIVITIES.values() for t in tools}
-    methods = {t for t in every if t.startswith("method/")}
-    assert methods <= set(catalog().methods) and every - methods <= full
+    methods = {t for t in every if t.startswith(("method/", "card/"))}
+    assert methods <= set(catalog().entries) and every - methods <= full
     tools = sorted(every - methods)
     plan = scope_plan({"activities": {"suggested_tools": tools}, "objects": []}, CORE)["activities"]
     assert set(plan["suggested_tools"]) == set(tools) & CORE

@@ -7,7 +7,7 @@ description: 用 cad MCP 完成非标自动化设备零件和装配的建模、�
 
 **从产品 3D 和工艺文件做新设计，按[主流程](references/main-flow.md)走**（`cad_get_workflow(topics=["main-flow"])`），它只用 core 目录的工具。
 
-本文下面的内容和其他专题是按完整目录写的。安装版默认 core 目录里没有的工具，能在 `cad_find` 查到对应方法的用 `cad_run`，其余需要“全部工具”模式（桌面程序“设置”页，或 `--tool-profile full`），主要是：历史样本学习与各类专用试算和试装、SW 重连、排队预检和并行出图、交付包打包与接收。做不了的报告工程师，不能记为通过。安装版里没有 Python 和 uv：各专题中 `uv run …`、`python …` 开头的命令只在源码环境可用，安装版跳过，并把对应检查列为未做。
+本文下面的内容和其他专题是按完整目录写的。安装版默认 core 目录里没有的工具，能在 `cad_find` 查到对应方法的用 `cad_run`，其余需要“全部工具”模式（桌面程序“设置”页，或 `--tool-profile full`），主要是：历史样本学习、少量专用复核、SW 重连、排队预检和并行出图、交付包打包与接收。专项计算不再单列工具，用 `cad_find` 查方法。做不了的报告工程师，不能记为通过。安装版里没有 Python 和 uv：各专题中 `uv run …`、`python …` 开头的命令只在源码环境可用，安装版跳过，并把对应检查列为未做。
 
 以机械设计和自动出图为目标。用户要求学习历史样本时，优先[提炼可迁移的设计方法](references/design-transfer.md)。历史项目仅作取证和对照，未经明确要求不补旧图、不修旧项目。客户给新产品与工艺时直接从需求拆解开始，已有规格再按特征分流。
 
@@ -45,33 +45,28 @@ description: 用 cad MCP 完成非标自动化设备零件和装配的建模、�
 | 触发条件 | 只读相关内容 |
 |---|---|
 | 已有整机快照和模型目录，需要分批复核或核对变更 | [整机任务与按需查询](references/machine-work.md)，先用 `cad_plan_machine_work` 取得摘要，再用 `cad_read_machine_work` 查异常 |
-| 平垫片或直套筒复刻、配合反算和试建 | 用 `cad_plan_round_sleeve` 先查摘要，再按[直套筒与平垫片](references/round-sleeve.md)复核或试建 |
+| 平垫片或直套筒复刻、配合反算和试建 | [支承与隔套](../../src/cadmcp/data/knowledge/support-spacer.md)：`cad_read('card/support-spacer')`，复刻用 `cad_plan_round_sleeve` |
 | 圆管和圆棒描述不一致，或需核对中空截面 | 调用 `cad_check_round_stock`，按[用料与工序复核](references/machine-work.md#圆料与工序)保留原文和同截面证据 |
-| 从需求拆整机、工位或选型 | [项目拆解](references/project.md)、[工位规划](references/station-plan.md)、[按四原则选型](references/design-priorities.md#选型比较)。有规格时选型任务用 `selection`，尚无规格时可直接调用 `cad_run('method/option-compare')` |
+| 从需求拆整机、工位或选型 | [主流程](references/main-flow.md)、[工位规划](references/station-plan.md)、[按四原则选型](references/design-priorities.md#选型比较)。有规格时选型任务用 `selection`，尚无规格时可直接调用 `cad_run('method/option-compare')` |
 | 按节拍和装填率确定备料数量、复核旧筒、极限壁厚、载重与换型尺寸 | [按换批配方反算备料容量](references/station-plan.md#按换批配方反算备料容量)，任务选 `feed-buffer` |
 | 已有备料筒，需要配套单排底板、批次载荷和装拆空间 | [分筒底座与竖直取放](references/station-plan.md#分筒底座与竖直取放)，任务选 `buffer-rack` |
 | 两对正交指外夹直立圆件，按偏载、力矩和壁面限力初筛驱动，反算夹指接板、复核滑座力矩、适配径向直线导轨、反算定心后的夹持停止区间或检查失压与失电后的分段保持力 | [四指外夹与驱动选型](references/grip-drive.md)，任务选 `grip-drive` |
 | 按产品三维模型修形夹爪、区分夹持面与挡肩、检查离座趋势或试排共用随动承托板 | [从产品反算夹爪仿形试件](references/motion.md#从产品反算夹爪仿形试件)，任务选 `finger-imprint` |
-| 圆件在圆腔内分步对中、反求预定位净距，或用两对夹指试装 | [圆腔双轴定心](references/station-plan.md#圆腔双轴定心)，任务选 `round-centering` |
-| 总长、停位相同的端部凸台，按宽度分档试配 | [端部凸台分档试验板](references/station-plan.md#端部凸台分档试验板)，任务选 `tab-gauge` |
-| 区分多个停位，反算感应开关设定、靶面覆盖和台架孔距 | [轴向检测开关试验板](references/station-plan.md#轴向检测开关试验板)，任务选 `switch-plate` |
 | 由产品实体反推平行夹指开口、接触面、避筋凸台、行程、带件接触试装、双指夹持选型、带件平移避碰、随动级相对运动及停位行程核对，气爪双孔座试装，或圆筒外侧的进入空间 | [平行夹指张开试装](references/station-plan.md#平行夹指张开试装)，任务选 `parallel-fingers` |
-| 已验证底座的空筒取出、横移避让和试装姿态 | [空筒撤出与横移](references/station-plan.md#空筒撤出与横移)，任务选 `buffer-withdrawal` |
 | 从供应商目录筛选内六角螺钉或核对装入型号和质量 | [内六角螺钉目录与实装质量](references/station-plan.md#内六角螺钉目录与实装质量)，任务选 `socket-catalog` |
 | 横移行程不足，比较保留、重排和换型，换轨重排支承板孔位，试装驱动端与截短导轨，核对缸杆随动、杆孔干涉、推板与螺母旋合、保持工位调节杆端、紧固件和两端工具空间 | [横移机构重排与换型](references/station-plan.md#横移机构重排与换型)，任务选 `traverse-layout` |
 | 单导轨平移、调整基准、同程换轨比选、按杆端位置重画推板、偏载和驱动位置 | [单导轨驱动线与压紧增量](references/station-plan.md#单导轨驱动线与压紧增量)，任务选 `slide-drive` |
 | 机加工板块、槽腔或孔 | [板块](references/plate.md)、[孔与孔表](references/holes.md) |
 | 按固定沉孔列与导向轴设计单端开口座，联选毛坯、沉孔及螺钉 | [开口导向座](references/plate.md#从安装孔列反求开口导向座)，任务选 `channel-plate` |
 | 环板穿栓、外六角件 STEP 量测与原生试装、扳手连续接触高度、目录与板厚联选、偏载预紧试算、承压失效后的法兰替换 | [双面穿板紧固试装](references/plate.md#双面穿板紧固试装)，任务选 `through-fastening` |
-| 产品端面有多组通孔，需反算配套板并试装 | [按实测通孔生成配套板](references/plate.md#按实测通孔生成配套板)，任务选 `mate-plate` |
 | 矩形板四角等距切边、中心孔与等分安装通孔 | [四角切边等分通孔板](references/plate.md#四角切边等分通孔板)，任务选 `flange-plate` |
 | 圆环板中心通孔与一圈等分安装通孔 | [单圈等分通孔环板](references/plate.md#单圈等分通孔环板)，任务选 `ring-plate` |
-| 对称燕尾滑配、快换定位截面 | [燕尾副核查](references/dovetail.md)，任务选 `dovetail` |
+| 对称燕尾滑配、快换定位截面 | `cad_run('method/dovetail-clearance')`，判据见 `cad_read('card/linear-guide')` |
 | 需用槽调位或验算可调范围 | [长槽调节](references/slot-adjustment.md)，任务选 `slot-adjustment` |
 | 沿同心圆弧槽调角、反算接板、查垫圈承托和转动时工具空间 | [同心圆弧槽与共同转角](references/slot-adjustment.md#同心圆弧槽与共同转角)，任务选 `arc-slot` |
 | 主板通孔和配板止口共用空心销、反算间隙及中心螺钉 | [双孔定心与中心紧固](references/slot-adjustment.md#双孔定心与中心紧固)，任务选 `pivot-joint` |
 | 紧固件在落座后被挡，需验证原位驱动或螺钉头通过 | [原位检修与配板改型](references/slot-adjustment.md#原位检修与配板改型)，任务选 `pivot-access` |
-| 上层不能单独移走，允许主板整体撤出后再取螺钉 | [保持上层固定并撤出下层](references/service-route.md#保持上层固定并撤出下层)，任务选 `pivot-removal` |
+| 上层不能单独移走，允许主板整体撤出后再取螺钉 | `cad_read('card/interference-access')`，任务选 `pivot-removal` |
 | 切向微调座台肩与座边冲突，或需联查浮动销防卡间隙和换向回差 | [切向调节与浮动销](references/slot-adjustment.md#切向调节与浮动销)，任务选 `slide-register` |
 | 双耳支承调节杆，需联查有效牙段、换向窜动和分组选垫 | [调整螺杆与轴向窜动](references/slot-adjustment.md#调整螺杆与轴向窜动)，任务选 `register-drive` |
 | 锁母端面有一字槽、杆端占中或需要比较侧向扁位与轴向工具 | [端槽与扁位工具空间](references/slot-adjustment.md#端槽与扁位工具空间)，任务选 `face-drive` |
@@ -90,23 +85,23 @@ description: 用 cad MCP 完成非标自动化设备零件和装配的建模、�
 | 阀组接头是否贴肩、相邻弯头能否依次装入 | [接头肩面与相邻弯头装配](references/pneumatic.md#接头肩面与相邻弯头装配)，任务选 `ports` |
 | 通过长槽向盲孔拧入螺钉并直接压紧 | [长槽紧固选型](references/slot-fastening.md)，任务选 `slot-fastening` |
 | 无垫片平底沉孔螺钉选长与试装 | [沉孔螺钉筛选](references/counterbore-joint.md)，任务选 `counterbore-joint` |
-| 直接压紧连接的预紧范围、抗滑和防松审查 | [紧固工艺筛选](references/joint-preload.md)，任务选 `joint-preload` |
-| 已知孔组、受力路径，需分配偏心载荷或试算定轴转动 | [螺钉组载荷分配](references/joint-loads.md)，任务选 `joint-loads` |
-| 汇总转盘、摆臂等定轴负载的惯量及输出轴力矩 | [定轴驱动复核](references/rotary-drive.md)，任务选 `rotary-drive` |
-| 比较回转件减重方案、装配惯量降幅或各工位装载组合 | [回转件减重试验](references/rotary-options.md)，任务选 `rotary-options` |
-| 比较圆盘单腔和带中肋双腔的孔边余壁、厚度偏差、切除惯量与加工量 | [径向减重腔初筛](references/radial-pockets.md)，任务选 `radial-pockets` |
-| 总长与分段、公差叠加、参考尺寸或厚度链核对 | [共线尺寸链](references/linear-chain.md)，任务选 `linear-chain` |
-| 安装孔位置固定，需调整矩形件直边余壁或斜面到孔口的间距 | [孔边余壁试改](references/edge-stock.md)，任务选 `edge-stock` |
+| 直接压紧连接的预紧范围、抗滑和防松审查 | [受力前提与判据](references/counterbore-joint.md#受力前提与判据)，任务选 `joint-preload` |
+| 已知孔组、受力路径，需分配偏心载荷 | `cad_run('method/bolt-group')`，[受力前提与判据](references/counterbore-joint.md#受力前提与判据)，任务选 `joint-loads` |
+| 汇总转盘、摆臂等定轴负载的惯量及输出轴力矩 | [回转布局与分度](references/motion.md#回转布局与分度)、`cad_run('method/rotary-drive')`，任务选 `rotary-drive` |
+| 比较回转件减重方案、装配惯量降幅或各工位装载组合 | [回转件减重](references/motion.md#回转件减重)，任务选 `rotary-options` |
+| 比较圆盘单腔和带中肋双腔的孔边余壁和切除惯量 | [径向减重腔](references/motion.md#径向减重腔)，任务选 `radial-pockets` |
+| 总长与分段、公差叠加、参考尺寸或厚度链核对 | `cad_run('method/linear-chain')`，判据见 `cad_read('card/tolerance-fit')`，任务选 `linear-chain` |
+| 安装孔位置固定，需调整矩形件直边余壁或斜面到孔口的间距 | [板块](references/plate.md)、`cad_read('card/plate-design')`，任务选 `edge-stock` |
 | 需判断内六角工具能否轴向插入、退出或原位维护 | [内六角工具通道](references/socket-access.md)，任务选 `socket-access` |
-| 需要拆出子组或先移走挡件才能操作 | [分步拆出与维护空间](references/service-route.md)，任务选 `service-route` |
-| 复核螺钉随工具直抽、横移和手柄净空 | [螺钉与工具扫掠](references/service-route.md#螺钉随工具直抽和横移)，任务选 `service-route` |
-| 历史螺钉换长、换型，检查换件后干涉为何减少 | [按支承面试换螺钉](references/service-route.md#按支承面试换螺钉)，任务选 `screw-substitution` |
-| 保持接板安装界面，按实测短螺钉反算整组沉孔深度 | [按实测螺钉加深沉孔](references/service-route.md#按实测螺钉加深沉孔)，任务选 `screw-seat` |
+| 需要拆出子组或先移走挡件才能操作 | [内六角工具通道](references/socket-access.md)、`cad_read('card/interference-access')`，任务选 `service-route` |
+| 复核螺钉随工具直抽、横移和手柄净空 | [螺钉随工具直抽和横移](references/socket-access.md#螺钉随工具直抽和横移)，任务选 `service-route` |
+| 历史螺钉换长、换型，检查换件后干涉为何减少 | [按支承面试换螺钉](references/socket-access.md#按支承面试换螺钉)，任务选 `screw-substitution` |
+| 保持接板安装界面，按实测短螺钉反算整组沉孔深度 | [按实测螺钉加深沉孔](references/socket-access.md#按实测螺钉加深沉孔)，任务选 `screw-seat` |
 | 复核整套装配的光杆与攻牙底孔重叠，查图纸引线、牙深和环带外干涉 | [按螺孔组复核整套装配干涉](references/counterbore-joint.md#按螺孔组复核整套装配干涉)，任务选 `tap-overlap` |
 | 同一装配有多种相似螺钉，核对混料和误装，按总装图序号编写并复查防错说明 | [螺钉长度防错](references/counterbore-joint.md#螺钉长度防错)，任务选 `screw-mixups` |
-| 已知撤离要求，需要自动寻找路线或生成试装姿态 | [撤离路线搜索](references/service-search.md)，任务选 `service-search` |
+| 已知撤离要求，需要核对给定撤离路线 | `cad_run('method/service-path')`，任务选 `service-search` |
 | 轴、实心销、轴套或盘盖 | [轴与销](references/shaft.md)、[套与盘盖](references/sleeve.md)。有轴端孔、横孔时加[轴上孔](references/shaft-holes.md) |
-| 圆料轴套的一对扳手平面、按工具厚度反算扁位 | [带扳手平面的配作轴套](references/sleeve.md#带扳手平面的配作轴套)，任务选 `spanner-sleeve` |
+| 圆料轴套的一对扳手平面 | [套与盘盖](references/sleeve.md) |
 | 齿轮、花键、配合或形位要求 | [齿轮](references/gear.md)、[花键](references/spline.md)、[精度与表面](references/precision.md) |
 | 折弯、焊接或铸造 | [钣金](references/sheet-metal.md)、[机架](references/frame.md)、[铸件](references/casting.md) |
 | 已有装配 STEP，需要查单组或多组绕平行轴独立开合时的中途碰撞 | [独立转轴与实体全程净距](references/motion.md#独立转轴与实体全程净距)，任务选 `pivot-sweep` |
@@ -116,19 +111,18 @@ description: 用 cad MCP 完成非标自动化设备零件和装配的建模、�
 | 滑台、托盘、料箱平移时检查偏载与接托切换 | [等高滑移与支承交接](references/motion.md#等高滑移与支承交接)，任务选 `slide-support` |
 | 由实际接触区试算落地接架并拆成可复用板件 | [落地承接架试算](references/motion.md#落地承接架试算)，任务选 `landing-stand` |
 | 在梁背试排可拆止挡、连接孔与工具空间 | [可拆梁钩与工具空间](references/motion.md#可拆梁钩与工具空间)，任务选 `beam-hook` |
-| 四边双折回边的盖板或门板，需要核对展开尺寸、角部让位与切割清单 | [回边板试展](references/sheet-metal.md#四边双折回边试展)，任务选 `return-panel` |
-| 面板锁、穿板插座或拉手，需要区分贴合、穿板间隙和背件位置 | [穿板件与开口配合](references/sheet-metal.md#穿板件与开口配合)，任务选 `panel-insert` |
+| 四边双折回边的盖板或门板，需要核对展开尺寸、角部让位与切割清单 | [钣金](references/sheet-metal.md) |
+| 面板锁、穿板插座或拉手，需要区分贴合、穿板间隙和背件位置 | [钣金](references/sheet-metal.md) |
 | 两版装配中应只改指定实体，需识别移位、镜像、配错构型和额外去料 | [装配变更逐体核对](references/part-comparison.md#装配变更逐体核对)，任务选 `assembly-change` |
-| 销、止挡或杆件贴合后仍可能沿轴滑动，需要找离缝和阻挡位置 | [轴向保持与接触变化](references/motion.md#轴向保持与接触变化)，任务选 `axial-restraint` |
-| 从 STEP 复核圆角矩形管和各壁开孔 | [矩形管分壁开孔](references/frame.md#矩形管分壁开孔)，任务选 `tube-member` |
-| 矩形管孔靠近弯角，需要联查移孔、对壁和安装干涉 | [矩形管孔组横移](references/frame.md#矩形管孔组横移)，任务选 `tube-shift` |
-| 装配、连接、接口核验 | [装配](references/assembly.md)、[安装与紧固](references/mounting.md)、[接口量测](references/assembly-interface-checks.md) |
-| 从孔位反求安装姿态或检查反装 | [孔组定位与方向复核](references/mount-search.md)，任务选 `mount-search` |
-| 变更厚度后调整背面安装件、孔口与贯通孔深度 | [厚度变化与安装面](references/mount-shift.md)，任务选 `mount-shift` |
-| 圆孔或短槽定位销的长度、伸入与背面退让 | [试验销轴向包络](references/pin-span.md)，任务选 `pin-span` |
+| 销、止挡或杆件贴合后仍可能沿轴滑动，需要找离缝和阻挡位置 | [行程与止挡](references/motion.md) |
+| 复核圆角矩形管和各壁开孔 | [机架](references/frame.md) |
+| 装配、连接、接口核验 | [装配](references/assembly.md)、[接口量测](references/assembly-interface-checks.md)、`cad_read('card/locating-pin')` |
+| 从孔位反求安装姿态或检查反装 | `cad_run('method/hole-pattern-pose')`、`cad_run('method/mount-play')`，任务选 `mount-search` |
+| 变更厚度后调整背面安装件、孔口与贯通孔深度 | [厚度变化后的安装件](references/precision.md#厚度变化后的安装件)，任务选 `mount-shift` |
+| 圆孔或短槽定位销的长度、伸入与背面退让 | [销长与工装刻度](references/precision.md#销长与工装刻度) |
 | 检查盲孔是否可侧靠，或两个零件是否有三段连续同轴孔壁 | [侧靠定位销](references/precision.md#侧靠定位销)，任务选 `side-locator` |
 | 两个吸盘共用产品顶面、需避开凹字或检查反装 | [双吸盘落点与偏置安装板](references/design-transfer.md#双吸盘落点与偏置安装板)，活动 `pickup-plate` |
-| 有运动、气动或取放 | [行程与止挡](references/motion.md)、[气动安装](references/pneumatic.md)、[气缸初选](references/pneumatic-screen.md) |
+| 有运动、气动或取放 | [行程与止挡](references/motion.md)、[气动安装](references/pneumatic.md)、[气缸初选](references/pneumatic.md#按工序分段核对气缸) |
 | 出图或采购 | [零件图与打印](references/drawing.md)、[明细与序号](references/bom.md)、[批量出图](references/batch.md) |
 | 改图、替换或发布 | [参数改版](references/revision.md)、[外来模型](references/edit-existing.md)、[发布](references/release.md) |
 | 单层装配换件后对照两版图纸、位姿和干涉 | [装配改版复核](references/bom.md#装配改版复核)，活动 `assembly-revision`，含视图构型和重绑复印检查，再按[四原则选型](references/design-priorities.md#选型比较) |

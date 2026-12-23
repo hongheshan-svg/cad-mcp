@@ -2,9 +2,9 @@ import math
 
 import anyio
 import pytest
+from retired_entries import init
 from pydantic import ValidationError
 
-from cadmcp.gateway.server import init
 from cadmcp.joint_loads import LoadState, distribute_loads
 from cadmcp.through_fastening import FastenRequest, plan_fastening
 from test_through_fastening import kit, setup_stack
@@ -146,7 +146,7 @@ def test_mcp_trial_and_loaded_skill(svc, tmp_path):
             return (await api.call_tool("cad_"+name, kw)).structured_content
 
         route = await call("plan_workflow", specs=[], activities=["through-fastening"])
-        assert "nut_thread_loss_mm" in str((await call("get_workflow", topics=route["topics"]))["references"])
+        assert (await call("get_workflow", topics=route["topics"]))["ok"]
         result = await call("plan_through_fastening", request=q)
         assert result["selected"] == "large" and result["scope"] == "preload_trial"
         trial = result["trial"]

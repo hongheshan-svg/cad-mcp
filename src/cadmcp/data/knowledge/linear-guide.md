@@ -7,7 +7,7 @@ stages: [concept, detail]
 functions: [guide, support]
 tags: [导轨, 滑块, 行程, 偏载]
 related: [card/support-spacer, card/interference-access, module/pneumatic-push]
-source: "skills/mechanical-drawing/references/station-plan.md#单导轨驱动线与压紧增量; skills/mechanical-drawing/references/motion.md#等高滑移与支承交接; skills/mechanical-drawing/references/mounting.md#安装位与紧固"
+source: "skills/mechanical-drawing/references/station-plan.md#单导轨驱动线与压紧增量; skills/mechanical-drawing/references/motion.md#等高滑移与支承交接"
 ---
 ## 什么时候用
 滑台、托盘、座板沿直线导轨或支承面平移时。
@@ -19,11 +19,13 @@ source: "skills/mechanical-drawing/references/station-plan.md#单导轨驱动线
 4. 水平支承滑移时，核合重心投影是否全程落在接触凸包内，查接触切换点和最早失效位置。
 5. 换轨时用同一行程比较组合高度、轨长、孔列和端距。
 6. 轨条、滑块和支座的螺钉分开核对；导轨安装孔用 mount 特征，不手抄孔位。
+7. 燕尾副（两件共肩贴合、直颈后向两侧扩展、对称无倾斜）用 `cad_run('method/dovetail-clearance')`：按极限偏差核槽底、颈宽与斜面间隙，扣横向偏心。斜镶条、弹性预紧另建模。
 
 ## 容易错在哪
 - 缺质量或重心时用目录质量配包围盒中心代替。
 - 为消除重叠而削改导轨、忽略重叠；简化滚道和密封件可能造成假重叠，须向供应商或实物确认。
 - 几何有间隙就认为通过：可能省略了滚动体。
+- 燕尾只核颈部漏掉斜面相碰；水平间隙当法向间隙；偏差方向标反时静默交换（应保留原值发回确认）；滑配说明当作可互换。
 
 ## 怎样验证
-复开原生装配回读结构和精确干涉；额定载荷、寿命、刚度和挠度另按样本和工况核对。
+复开原生装配回读结构和精确干涉；燕尾另查圆角清根、滑入路径、润滑锁紧并实测滑动力，额定载荷、寿命、刚度和挠度另按样本和工况核对。

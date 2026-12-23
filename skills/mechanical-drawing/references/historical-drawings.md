@@ -12,15 +12,15 @@ SolidWorks 出图后查看 `drawing_pdf_inspection.deviation_print_checks`。双
 
 遇到配作、配做、配合制作、配钻、配铰、配磨、拧入或轻松放入等说明时，先从标题栏核对完整图号，查当前构型实际加载的两个实例。用 `cad_review_mate_notes` 核对两侧工艺文字。按原文件和页码保留文字行序，保留空行，禁止将筛选后不相邻的文字拼成一句。旧图号和同名件图号放入 `other_numbers`。文件哈希相同的副本不重复计证，哈希不同则对照尺寸、材料、版本和工艺变化。
 
-一侧引用别的图号时，先排查跨工位复用、多配作件、装配构型和换版记录。缺少反向引用时复查原图引线和分页。双向提及也要独立核对配合、公差和安装。螺纹用 `cad_screen_thread_fit`，燕尾槽查滑配、基准和全行程，软塑料件查装入余量和变形。不把不同配合类型的要求混用。
+一侧引用别的图号时，先排查跨工位复用、多配作件、装配构型和换版记录。缺少反向引用时复查原图引线和分页。双向提及也要独立核对配合、公差和安装。螺纹配作用 `cad_run('method/thread-fit')`，燕尾槽查滑配、基准和全行程，软塑料件查装入余量和变形。不把不同配合类型的要求混用。
 
 ## 从相似件中识别改参候选
 
-用 `cad_find_similar` 取完整路径，再用 [cad_compare_part_family](../../../docs/INTERFACE.md#v1188-对照已学习的参数化零件) 核对来源、特征名、单位与装配引用。先排除同哈希副本，再比较不同文件。核对每个实例的 `version_match`。仅路径一致时补查版本，哈希冲突时隔离旧版。导入实体即使外形相同也要分别测量功能面与接口，缺少可编辑尺寸时只把 `rejected` 中的记录用于追溯。对同一草图的多个尺寸按重复次数区分，不能按出现次序认定尺寸对应。回到原生约束、孔位和相配件复核后再建立参数表达式。
+用 `cad_find_similar` 取完整路径，再用 `cad_compare_part_family` 核对来源、特征名、单位与装配引用。先排除同哈希副本，再比较不同文件。核对每个实例的 `version_match`。仅路径一致时补查版本，哈希冲突时隔离旧版。导入实体即使外形相同也要分别测量功能面与接口，缺少可编辑尺寸时只把 `rejected` 中的记录用于追溯。对同一草图的多个尺寸按重复次数区分，不能按出现次序认定尺寸对应。回到原生约束、孔位和相配件复核后再建立参数表达式。
 
-准备复用缺少独立回读摘要的 SW 零件时，在空闲桌面会话调用 [cad_inspect_sw_part_links](../../../docs/INTERFACE.md#v1189-查询-sw-零件保存的直接引用)。先读取保存的直接依赖，再看同目录候选和反向实例。遇 possible_context_cycle 要在原装配中核实关联草图、驱动尺寸和构型。保留关联时按原上下文验证，独立重建时应重新定义和核对接口。不得按文件名自动换件。空引用表仍需检查辅助引用。
+准备复用缺少独立回读摘要的 SW 零件时，在空闲桌面会话调用 `cad_inspect_sw_part_links`。先读取保存的直接依赖，再看同目录候选和反向实例。遇 possible_context_cycle 要在原装配中核实关联草图、驱动尺寸和构型。保留关联时按原上下文验证，独立重建时应重新定义和核对接口。不得按文件名自动换件。空引用表仍需检查辅助引用。
 
-若有上级装配候选，把核实过的同目录装配路径传给 [assemblies](../../../docs/INTERFACE.md#v1190-核对装配保存的反向路径)。先核对 assembly_check 的路径依据，再从原构型检查启用实例与关联草图。只有同名或反向路径缺失时应追查改名、层级和版次。若完整导入报告零件外部依赖，记录来源并复核驱动接口，不得通过关闭引用导入来宣称副本独立。
+若有上级装配候选，把核实过的同目录装配路径传给 `assemblies`。先核对 assembly_check 的路径依据，再从原构型检查启用实例与关联草图。只有同名或反向路径缺失时应追查改名、层级和版次。若完整导入报告零件外部依赖，记录来源并复核驱动接口，不得通过关闭引用导入来宣称副本独立。
 
 历史指向装配的路径，须与同目录装配记录中的实例互证。核对时注意实例的加工构型。同名接头引用可能对应不同版本，不能只靠颜色或包围盒选择。文件哈希一致仅能确认字节相同。
 
@@ -53,7 +53,7 @@ SolidWorks 出图后查看 `drawing_pdf_inspection.deviation_print_checks`。双
 ## 四柱支架
 
 - 以装配共同基准定义板厚、孔径、孔位误差、支点偏移以及通道内的凸出量。孔口最大尺寸用于核支承，孔内最小通径用于核贯通。同一图内的同名隔套可能孔型不同。名称或外径相同不能证明互换。若 STEP 开口与标称孔径有差异，保留双方读数，复核舍入、公差和实际版次。
-- 两板厚度与一根隔套串联，四支点并联。分别检查单站高度、最大站间差和两对角高度和之差。四根套的独立长度偏差均为 ±0.05 mm 时，站间最坏差为 0.10 mm，对角和差可到 0.20 mm。总高满足仍可能翘动。复核加载变形、端面形位、支点调平和防松措施。
+- 两板厚度与一根隔套串联，四支点并联。分别检查单站高度、最大站间差和两对角高度和之差。四根套的独立长度偏差均为 ±t 时，站间最坏差为 2t，对角和差可到 4t。总高满足仍可能翘动。复核加载变形、端面形位、支点调平和防松措施。
 - 方案应一并比较板外形变化引起的成本。孔距或孔径变动后重算全部候选，禁止只校验原隔套的任务摘要。试装记录逐站核对上板孔、隔套内孔和底板孔的轴线，检查两端贴合，再查装配干涉、序号引线和明细数量。
 - 无直接零件图的编号零件可能只出现在成组采购图的明细表中。逐件对照完整模型名、配置、有效实例数、气泡所指路径、采购 PDF 和 STEP 产品名。“参考”数量差异、外发缺项、名称和材料冲突分列。成组供货记录不能自动免除独立制造图。
 - 核对 STEP 数量时从根装配逐层展开每条实例引用。同一产品定义可由多个父实例共用，需保留每条完整路径。若几种子件的差数成固定比例，先查上级是否相差整套含这些子件的组件。图号复用时须核对文件全名，另有单件图的零件也可能未包含在外发组装模型中。保留供货版次疑问，不自动增删采购行。
@@ -101,7 +101,7 @@ SolidWorks 出图后查看 `drawing_pdf_inspection.deviation_print_checks`。双
 - SolidWorks 长批次采用 专用后台节点的内存保护与恢复。文件读数落盘后再回收实例。保护触发时保留已提交断点，监督进程确认旧 CAD 退出、主机可用内存和提交额度连续达到原阈值后，从未提交的文件继续。
 - 专用只读批次可按大装配实测耗时启用 `--file-timeout-seconds`。回读两次超时后，把确切原路径记入 `deferred_for_timeout` 并继续批次。查该清单安排单独复测，待成功回读后再纳入学习结果。
 - 大装配超时后，先核对源文件与本地副本的 SHA-256。可对未打开的副本调用 SolidWorks `GetDocumentDependencies2(副本路径, False, False, False)`，按返回的名称与路径配对，保存为含 `name`、`path` 的 JSON 数组。用 [引用清单比对脚本](../scripts/audit_saved_assembly_refs.py) 检查保存路径与库存路径。保留文件名的特殊字符。组件实例数、不同引用路径数和实际加载数分开记录。
-- 另有同版 `read_saved_index` 的完整 JSON 时，传 `--saved-index`。按原名与末尾实例号关联，保留前导特殊字符。索引截断须重新读取，重名、改名或重复实例标签只列待核。水箱组装线的保存索引有 17 个实例标签、13 个不同引用，清单缺 2 个文件，涉及 4 个实例。不要把清单缺项直接算作原生丢件或自动替换成相近文件。
+- 另有同版 `read_saved_index` 的完整 JSON 时，传 `--saved-index`。按原名与末尾实例号关联，保留前导特殊字符。索引截断须重新读取，重名、改名或重复实例标签只列待核。不要把清单缺项直接算作原生丢件或自动替换成相近文件。
 
   ```powershell
   python skills/mechanical-drawing/scripts/audit_saved_assembly_refs.py dependencies.json inventory.jsonl --saved-root 'E:\项目' --inventory-root 'Z:\部门\项目'
@@ -121,7 +121,7 @@ SolidWorks 出图后查看 `drawing_pdf_inspection.deviation_print_checks`。双
 - `reference_scope: active_occurrences` 表示顶层引用按当前构型的活动实例回读。抑制实例在 `suppressed_instances` 中单独核对，保留其报告路径和组件构型。复用装配时继续展开活动子装配，按本项目使用的构型核对完整引用链。
 - 如果 `cad_find_similar` 返回 `assembly_state_conflicts`，历史记录将同一实例同时列为抑制和活动引用未解析。保留原记录，暂停用它推算用量和质量。SolidWorks 的 [IsSuppressed 对轻化件也可能返回真](https://help.solidworks.com/2024/English/api/sldworksapiprogguide/Overview/Work_with_Lightweight_Components.htm?format=P&value=)。复读 `GetSuppression2`，按 `suppression_state` 区分 0 抑制、1 或 4 轻化、2 或 3 已解析。状态 5 表示内部 ID 不匹配，须查来源。每个活动实例还要核对实际加载路径及构型。
 - 先激活对应装配并检查 [ResolveAllLightWeightComponents](https://help.solidworks.com/2021/english/api/sldworksapi/SolidWorks.interop.sldworks~SolidWorks.interop.sldworks.IAssemblyDoc~ResolveAllLightWeightComponents.html) 的返回状态。在独占进程新开的只读装配中，如返回 2（未执行），可按父级到子级逐层加载。每次调用 [SetSuppression2](https://help.solidworks.com/2024/english/api/sldworksapi/SOLIDWORKS.Interop.sldworks~SOLIDWORKS.Interop.sldworks.IComponent2~SetSuppression2.html) 前重查该实例仍为轻化，跳过已加载的重复件和抑制实例，每层重取子件清单。核对剩余轻化数、缺失引用和外部路径。用原生 BOM 行反查实例，并另列当前构型排除项。只保存新工程图。
-- 直接组件均为同目录独立零件的装配可用 `--stage-flat-assemblies`。先核对保存的引用名单与按原目录搜索得到的路径，再复制装配与全部零件。打开副本后检查所有组件确实从暂存目录加载，读数映射回实际原路径。检查副本 SHA-256 及源文件版本后落盘。子装配、抑制组件、辅助或外部引用及未解析引用回原目录读取。两份实机样本已对照组件配置、位置、质量和包围盒。[SolidWorks 依赖项接口](https://help.solidworks.com/2020/english/api/sldworksapi/SolidWorks.Interop.sldworks~SolidWorks.Interop.sldworks.ISldWorks~GetDocumentDependencies2.html)。
+- 直接组件均为同目录独立零件的装配可用 `--stage-flat-assemblies`。先核对保存的引用名单与按原目录搜索得到的路径，再复制装配与全部零件。打开副本后检查所有组件确实从暂存目录加载，读数映射回实际原路径。检查副本 SHA-256 及源文件版本后落盘。子装配、抑制组件、辅助或外部引用及未解析引用回原目录读取。[SolidWorks 依赖项接口](https://help.solidworks.com/2020/english/api/sldworksapi/SolidWorks.Interop.sldworks~SolidWorks.Interop.sldworks.ISldWorks~GetDocumentDependencies2.html)。
 - 桌面 SolidWorks 占用唯一实例期间，可以先按文件名和大小筛选重复零件，再逐份只读计算 SHA-256。校验和分组用于安排原生回读。已有无外部引用的独立件回读记录时，续跑会用当前文件的校验值查找该记录并保留原始路径。`cad_find_similar` 返回的 `readback_snapshot` 提供校验和，`reused_from` 指向最初的原生回读来源。
 - 批量读 SolidWorks 工程图时优先使用原路径及其引用环境。归档回读中，同名同大小的图纸在不同目录仍出现悬空标注、图页和注释差异。按实际原路径回读并保留各条记录。带模型引用的图纸移到本地后，即使文件字节不变且保留原搜索目录，也可能失去实际模型引用并改变显示注释。需要在工作区复用时，先按已核实的模型路径重绑，再比较原生引用、标注和 PDF。
 
@@ -192,7 +192,7 @@ STEP 的标准缩写和长实体名读入同一结构。二维图纸按图页实
 - 用 `cad_find_similar` 按完整图号查询，从 `drawing_pdf_references` 找到确切的 SLDDRW、模型与采购 PDF 页。模型可能另有与图纸版次不同的 `Revision` 字段，保留两项原值，图纸版次读标题栏。
 - 在该轴段的 `diameter_tolerance` 中按原注填写 `upper` 和 `lower`。SolidWorks 关联外径回读应等于公称值，上下偏差独立保存。内孔口倒角用 `edges: points`，点分别落在两端内孔圆边上。
 - 此类图用 `sections: none`、`views: [front, left, iso]`、`shaft_break`（`start_mm`、`end_mm`、`gap_mm`）。先把两个断开位置投影到未断开的主视图，再应用原生断开和设定纸面间隙。按模型两端圆边建立总长尺寸。保存重开确认三视图、断开间隙、关联实长、孔径、外径偏差和零悬空标注，再查看打印的孔壁虚线和端视同心圆。直线度一类原注放入技术要求，中心线跨过断开间隙，质量按本机材料卡复算。
-- 对单一直径、无轴段附加特征的通孔管，首次 PDF 校验回传 `drawing_pdf_inspection.broken_tube_print`。查上下外轮廓的断口位置和间隙，以及左右保留段的两条孔壁虚线。轴测图用成对的倾斜外轮廓核对长度与间距。检查失败时保留上一份原生工程图和 PDF。删除半段孔壁虚线、把虚线印成实线、用实线封住断口三种 PDF 试改均被拦截。
+- 对单一直径、无轴段附加特征的通孔管，首次 PDF 校验回传 `drawing_pdf_inspection.broken_tube_print`。查上下外轮廓的断口位置和间隙，以及左右保留段的两条孔壁虚线。轴测图用成对的倾斜外轮廓核对长度与间距。检查失败时保留上一份原生工程图和 PDF。
 - SolidWorks 保存的 `CADMCP_BrokenTubePrintV1` 记录图纸的印刷检查参数。后续从原生图重出 PDF 时自动复查；用 `verify_drawing_views: true` 归档，清单记录前视、端视和轴测检查证据，归档重出再次校验。同页比较仅在墨迹位置完全一致、灰度差最多一级且每个颜色通道最多差两级时接受渲染取整，记录 `raster_rounding_pages`。更改管径、断开位置或视图比例时，从更新的规格重新出图以同步校验参数。
 
 ## SolidWorks 坐标重关联
@@ -213,9 +213,9 @@ STEP 的标准缩写和长实体名读入同一结构。二维图纸按图页实
   "view": "工程图视图1",
   "name": "D2",
   "datum": "D1",
-  "value_mm": 15.5,
-  "center_mm": [5, 4.5, -3.5],
-  "diameter_mm": 7
+  "value_mm": 20,
+  "center_mm": [10, 5, -3],
+  "diameter_mm": 6
 }
 ```
 
@@ -227,4 +227,4 @@ STEP 的标准缩写和长实体名读入同一结构。二维图纸按图页实
 
 从交付包续改后，用 `cad_prepare_review` 生成当前审图包。已恢复的原生旧图会列入图纸清单，输入一致时在本次重新导出的 PDF 上复核已保存的印字证据。图纸清单中的尺寸字样链接直接打开对应页。
 
-改型前先看 [历史使用记录](../../../docs/INTERFACE.md#v1191-分开核对装配使用记录和保存引用)。按 recorded_occurrences 列出受影响装配、实例与构型，即使零件没有反向引用也要检查。将拟复核装配的绝对路径传给 assemblies。若 shared_saved_paths 指向多个装配，先核实版本和文件摘要，再分别检查安装孔位、定位基准和运动包络。若只改其中一站，先明确是否另立图号并隔离引用。实际安装位置和草图驱动来源分别取证。
+改型前先看历史使用记录。按 recorded_occurrences 列出受影响装配、实例与构型，即使零件没有反向引用也要检查。将拟复核装配的绝对路径传给 assemblies。若 shared_saved_paths 指向多个装配，先核实版本和文件摘要，再分别检查安装孔位、定位基准和运动包络。若只改其中一站，先明确是否另立图号并隔离引用。实际安装位置和草图驱动来源分别取证。

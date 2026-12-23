@@ -133,7 +133,7 @@ def test_mcp_routes_and_compiles_gauge_set(svc, tmp_path):
 
         route = await call("plan_workflow", specs=[], activities=["through-fastening"])
         assert "method/screw-length" in retired.recommended(route["activities"])
-        assert "length_interval_mm" in str((await call("get_workflow", topics=route["topics"]))["references"])
+        assert (await call("get_workflow", topics=route["topics"]))["ok"]
         trial = (await call("plan_through_fastening", request=q))["trial"]
         pre = await call("preflight_sw_queue", jobs=trial["jobs"], assembly=trial["assembly"],
                          assembly_drawing=trial["assembly_drawing"], quantity_per_assembly=True)

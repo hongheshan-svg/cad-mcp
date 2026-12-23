@@ -1,5 +1,67 @@
 # 接口 v1 变更记录
 
+## 1.688.0
+
+下线 227 个实验性工具（都不在稳定名单里）。旧工具名调用得到 `Unknown tool`；用 `cad_find` 查替代方法，`cad_describe` 看入参，`cad_run` 执行。
+
+### 下线：改用能力库方法
+
+- `method/assembly-order`：`cad_plan_assembly_order`
+- `method/bolt-group`：`cad_plan_joint_loads`
+- `method/damper-duty`：`cad_screen_damper_duty`
+- `method/drill-limits`：`cad_screen_drill_limits`
+- `method/fitting-spacing`：`cad_plan_port_spacing`、`cad_plan_port_order`
+- `method/gripper-grip`：`cad_screen_grip_drive`
+- `method/hole-pattern-pose`：`cad_search_mounting_poses`、`cad_plan_mount_key`、`cad_check_mount_reversal`、`cad_screen_locator_pair`
+- `method/jaw-contact`：`cad_compare_jaw_sets`、`cad_design_parallel_jaws`
+- `method/linear-sweep`：`cad_plan_linear_clearance`
+- `method/option-compare`：`cad_compare_selection`
+- `method/rotary-drive`：`cad_plan_rotary_drive`、`cad_plan_index_cycle`、`cad_plan_cam_index`、`cad_prepare_moving_mass`
+- `method/rotary-sweep`：`cad_plan_rotary_clearance`、`cad_check_pivot_sweep`
+- `method/screw-length`：`cad_plan_counterbore_joint`、`cad_plan_common_screws`、`cad_plan_blind_fastening`、`cad_plan_through_fastening`、`cad_plan_side_fastening`
+- `method/service-path`：`cad_plan_service_route`、`cad_search_service_route`
+- `method/slide-drive`：`cad_plan_slide_drive`
+- `method/slot-adjust`：`cad_plan_slot_joint`、`cad_plan_slot_pattern_motion`、`cad_design_adjustable_plate`
+- `method/support-reactions`：`cad_check_support_envelope`、`cad_check_slide_support`
+- `method/takt-buffer`：`cad_plan_feed_buffer`、`cad_plan_process_line`
+- `method/thread-fit`（`internal_wall` 字段）：`cad_screen_thread_wall`
+- `method/tool-access`：`cad_plan_socket_access`、`cad_plan_socket_sweep`、`cad_plan_axial_access`
+- `method/transfer-stroke`：`cad_plan_transfer`、`cad_plan_guided_axis`
+- `method/variant-supports`：`cad_plan_product_support`、`cad_plan_product_guides`
+- `method/wrench-swing`：`cad_plan_hex_key`
+
+### 下线：按组
+
+- 被现有能力库方法覆盖（9）：`cad_plan_station`、`cad_screen_pneumatic_duties`、`cad_plan_spacer`、`cad_plan_linear_chain`、`cad_screen_dovetail`、`cad_screen_joint_preload`、`cad_screen_thread_fit`、`cad_screen_mount_play`、`cad_plan_slot_layout`
+- 被主流程覆盖（cad_project_begin/put/check）（5）：`cad_read_station_inputs`、`cad_plan_station_supports`、`cad_compile_drawing_studies`、`cad_compile_project_brief`、`cad_check_process_order`
+- 被机构模板覆盖（four-post-support）（3）：`cad_plan_support`、`cad_measure_support`、`cad_check_support`
+- 旧夹爪/夹指结构与其试建（9）：`cad_check_jaw_changeover`、`cad_prepare_gripper_pose`、`cad_prepare_jaw_contact`、`cad_plan_finger_imprint`、`cad_build_clevis_trial`、`cad_build_jaw_finger_trial`、`cad_plan_clevis_design`、`cad_read_clevis_review`、`cad_check_fork_drive`
+- 旧供料/接料/交接结构（21）：`cad_trial_bend_guide`、`cad_trial_feed_line`、`cad_trial_feed_joint`、`cad_trial_feed_seat`、`cad_check_guide_travel`、`cad_plan_round_centering`、`cad_plan_buffer_rack`、`cad_plan_pass_guide`、`cad_plan_guided_handoff`、`cad_plan_handoff_assembly`、`cad_prepare_handoff_assembly`、`cad_verify_handoff_assembly`、`cad_compare_transfer_rests`、`cad_plan_indexed_transfer`、`cad_plan_orientation_ports`、`cad_plan_pusher_changeover`、`cad_plan_landing_stand`、`cad_plan_beam_hook`、`cad_check_indexed_hardware`、`cad_design_indexed_mount`、`cad_design_inline_mount`
+- 旧横移/直驱缸单元（15）：`cad_prepare_traverse_rail`、`cad_plan_traverse_layout`、`cad_plan_runner_shift`、`cad_plan_installed_cylinder_tools`、`cad_plan_cylinder_tools`、`cad_prepare_cylinder_pose`、`cad_plan_cylinder_poses`、`cad_check_cylinder_poses`、`cad_check_bank_reversal`、`cad_check_bank_stroke`、`cad_check_port_bank`、`cad_plan_port_transfer`、`cad_check_rod_coupling`、`cad_plan_coupled_axis`、`cad_plan_axis_setting`
+- 旧试验板（凸台、开关、缓冲止挡、销工装）（11）：`cad_plan_tab_gauge`、`cad_plan_switch_plate`、`cad_plan_pin_reset`、`cad_plan_pin_span`、`cad_plan_damper_fit`、`cad_plan_damper_setting`、`cad_plan_stop_window`、`cad_plan_stop_relief`、`cad_compare_pin_stages`、`cad_read_pin_stage`、`cad_build_lead_pin_trial`
+- 旧长槽/调节板试件（通用部分并入 slot-adjust）（12）：`cad_review_plate_duty`、`cad_plan_plate_fasteners`、`cad_plan_plate_access`、`cad_review_plate_installation`、`cad_design_adjuster_plate`、`cad_trial_slot_inset`、`cad_check_recessed_slot_travel`、`cad_rebuild_recessed_plate`、`cad_design_slot_bridge`、`cad_check_slot_readback`、`cad_design_channel_plate`、`cad_inspect_arc_slots`
+- 旧背装/螺钉试件与逐实例螺钉回读（16）：`cad_screen_backed_joint`、`cad_review_backed_joint_loads`、`cad_trial_backed_patterns`、`cad_trial_pin_bracing`、`cad_compare_pin_service`、`cad_trial_captive_pins`、`cad_check_screw_readback`、`cad_check_guide_screws`、`cad_check_screw_routes`、`cad_check_screw_mixups`、`cad_check_screw_substitution`、`cad_plan_screw_seat`、`cad_measure_screw_gauges`、`cad_measure_socket`、`cad_measure_side_locators`、`cad_find_locator_interfaces`
+- 旧法兰/套筒/接头构件（24）：`cad_inspect_spanner_flats`、`cad_plan_spanner_sleeve`、`cad_plan_catalog_fastening`、`cad_screen_socket_catalog`、`cad_prepare_catalog_assembly`、`cad_verify_catalog_assembly`、`cad_plan_mate_plate`、`cad_rebuild_stepped_flange`、`cad_design_captive_flange`、`cad_plan_flange_assembly`、`cad_prepare_flange_assembly`、`cad_screen_flange_fasteners`、`cad_check_socket_drive`、`cad_design_hollow_insert`、`cad_plan_insert_cover`、`cad_plan_socket_trial`、`cad_plan_socket_group`、`cad_plan_groove_joint`、`cad_plan_groove_options`、`cad_plan_saddle_joint`、`cad_plan_radial_seat`、`cad_check_port_seat`、`cad_check_ports`、`cad_plan_opposed_ports`
+- 旧转台/转盘/随动轴件（14）：`cad_extract_shaft_envelope`、`cad_review_shaft_envelope`、`cad_plan_port_body`、`cad_review_port_body`、`cad_plan_radial_pockets`、`cad_compare_rotary_payloads`、`cad_compare_rotary_groups`、`cad_compare_rotary_options`、`cad_review_pad_support`、`cad_plan_pad_ring`、`cad_inspect_saved_coupler`、`cad_check_pickup_surface`、`cad_check_seated_rotation`、`cad_check_screw_motion`
+- 旧钻削工装（2）：`cad_plan_drill_backing`、`cad_plan_drill_route`
+- 旧封板/沉孔加宽/尾端铣削件（8）：`cad_plan_panel_ends`、`cad_plan_counterbore_pads`、`cad_plan_seat_tail`、`cad_trial_seat_extension`、`cad_trial_axial_adjustment`、`cad_recheck_placed_solids`、`cad_plan_face_delta`、`cad_plan_mount_shift`
+- 旧检修/俯仰/定心/弧槽试件（15）：`cad_plan_pivot_removal`、`cad_revise_pivot_access`、`cad_design_pivot_joint`、`cad_design_arc_mate`、`cad_check_pivot_withdrawal`、`cad_check_pivot_context`、`cad_plan_pitch_design`、`cad_build_link_gauge`、`cad_check_pitch_link`、`cad_check_trunnion`、`cad_plan_drive_project`、`cad_build_drive_project`、`cad_check_face_drive`、`cad_check_register_drive`、`cad_fit_slide_register`
+- 旧成形/型管/同族改型试件（10）：`cad_review_return_panel`、`cad_balance_span_pair`、`cad_plan_tube_shift`、`cad_rebuild_tube_member`、`cad_trial_adjuster_relief`、`cad_check_axial_restraint`、`cad_check_panel_insert`、`cad_fit_end_clearance`、`cad_trial_pin_relief`、`cad_trial_native_resize`
+- 旧采购图逐项核对（通用对账已在 A）（6）：`cad_compare_step_plate_pdf`、`cad_review_part_mass`、`cad_review_counterbore_faces`、`cad_review_blind_plate`、`cad_review_member_threads`、`cad_review_step_threads`
+- 旧快照装配试建（2）：`cad_plan_snapshot_assembly`、`cad_build_snapshot_assembly`
+
+### 其他变化
+
+- `cadmcp turned-review` 命令下线。
+- `cad_plan_workflow`：下线任务从 `activities` 枚举里去掉；推荐里的能力库方法放在新字段 `via_library`，同时建议 `cad_run`。
+- `method/gripper-grip` 新增可选入参 `jaw_force_max_N`、`retention`（失压保持校核）。
+- 下线工具独用的入参模型从快照中消失。PartSpec、AssemblySpec、DrawingSpec、错误码、能力项不变。
+
+### 新增能力库方法（21）
+
+`method/takt-buffer`、`method/jaw-contact`、`method/linear-sweep`、`method/rotary-sweep`、`method/service-path`、`method/tool-access`、`method/wrench-swing`、`method/screw-length`、`method/bolt-group`、`method/slot-adjust`、`method/hole-pattern-pose`、`method/rotary-drive`、`method/slide-drive`、`method/damper-duty`、`method/support-reactions`、`method/drill-limits`、`method/fitting-spacing`、`method/assembly-order`、`method/option-compare`、`method/transfer-stroke`、`method/variant-supports`
+
+
 ## 1.687.0
 
 - 删除实验性工具 `cad_derive_gusset`（只服务个别结构，不在 core 目录）。

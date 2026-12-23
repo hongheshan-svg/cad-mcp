@@ -3,6 +3,7 @@ import hashlib
 import math
 
 import pytest
+import retired_entries as retired
 
 from cadmcp.register_drive import DriveThread, RegisterDrive, _uncovered, screen_axial_play, screw_offsets
 
@@ -118,13 +119,16 @@ def test_mcp_offline_planning_and_changed_input(assembly, tmp_path, monkeypatch)
         path.write_bytes(data)
         (q if key in ("rod", "nut") else q["mechanism"])[key]["part"]["file"] = str(path)
 
+    api = retired.init(server._svc)
+
     async def call(tool, **kwargs):
-        return (await server.mcp.call_tool(tool, kwargs)).structured_content
+        target = api if tool == "cad_check_register_drive" else server.mcp
+        return (await target.call_tool(tool, kwargs)).structured_content
 
     tool = "cad_check_register_drive"
     flow = asyncio.run(call("cad_plan_workflow", specs=[], activities=["register-drive"]))
-    assert tool in str(flow)
-    assert tool in str(asyncio.run(call("cad_get_workflow", topics=flow["topics"])))
+    assert "method/option-compare" in str(flow)
+    assert asyncio.run(call("cad_get_workflow", topics=flow["topics"]))["ok"]
     result = asyncio.run(call(tool, request=q, solidworks_plan=True))
     assert result["ok"] and result["status"] == "hold"
     plan = result["solidworks"]

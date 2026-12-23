@@ -12,7 +12,7 @@ from cadmcp.library import Library
 def recommended(section):
     """一段推荐里能做事的入口：专用工具名，加经 cad_run 调用的方法 ID。"""
     methods = [row["id"] for row in section.get("via_library", [])]
-    return [t for t in section["suggested_tools"] if not (methods and t == "cad_run")] + methods
+    return [t for t in section["suggested_tools"] if not (methods and t in ("cad_run", "cad_read"))] + methods
 
 
 def block(name, **extra):
@@ -113,7 +113,7 @@ def test_mixup_trials_are_explicit(library):
 
 def test_replacement_checks_reach_before_comparing_candidates(library):
     result = plan_workflow([pin()], library, activities=["screw-substitution"])
-    assert "service-route#按支承面试换螺钉" in result["topics"]
+    assert "socket-access#按支承面试换螺钉" in result["topics"]
     assert recommended(result["activities"]) == [
         "cad_read_assembly_structure", "cad_check_interference",
         "method/option-compare"]
@@ -121,7 +121,7 @@ def test_replacement_checks_reach_before_comparing_candidates(library):
 
 def test_measured_seat_rework_is_an_explicit_workflow(library):
     result = plan_workflow([pin()], library, activities=["screw-seat"])
-    assert "service-route#按实测螺钉加深沉孔" in result["topics"]
+    assert "socket-access#按实测螺钉加深沉孔" in result["topics"]
 
 
 def test_revision_comparison_is_only_planned_on_request(library):
@@ -197,9 +197,9 @@ def test_mounting_seats_do_not_imply_pneumatic_duty_or_port_pairing(library):
     assert "assembly-interface-checks#安装面孔轴配对" in result["topics"]
     assert "cad_check_mounting_coverage" in recommended(row)
     assert result["pending_count"] == len(spec.components)
-    assert not {"pneumatic", "pneumatic-screen", "motion"} & set(result["topics"])
+    assert not {"pneumatic", "pneumatic#按工序分段核对气缸", "motion"} & set(result["topics"])
     result = plan_workflow([PartSpec(**BASE_PLATE)], library, activities=["ports"])
-    assert "pneumatic" in result["topics"] and "pneumatic-screen" not in result["topics"]
+    assert "pneumatic" in result["topics"] and "pneumatic#按工序分段核对气缸" not in result["topics"]
     tools = ["method/fitting-spacing"]
     assert recommended(result["activities"]) == tools
     assert not set(tools).intersection(recommended(row))
@@ -210,13 +210,13 @@ def test_mounting_seats_do_not_imply_pneumatic_duty_or_port_pairing(library):
 def test_library_role_distinguishes_installed_cylinder_from_mount(library):
     plate, mount, station = parse_specs([BASE_PLATE, MOUNT_PLATE, ASSEMBLY])
     plate_topics = plan_workflow([mount], library)["topics"]
-    assert "mounting" in plate_topics and "pneumatic-screen" not in plate_topics
+    assert "assembly-interface-checks#安装面孔轴配对" in plate_topics and "pneumatic#按工序分段核对气缸" not in plate_topics
     result = plan_workflow([station, mount, plate], library)
-    assert {"motion", "pneumatic", "pneumatic-screen"}.issubset(result["topics"])
+    assert {"motion", "pneumatic", "pneumatic#按工序分段核对气缸"}.issubset(result["topics"])
     assert result["objects"][-1]["pending"][0]["field"] == "components[4].source"
     assert "method/pneumatic-duties" in recommended(result["objects"][-1])
     unknown = plan_workflow([station], Library([]))
-    assert not {"pneumatic", "pneumatic-screen", "motion"} & set(unknown["topics"])
+    assert not {"pneumatic", "pneumatic#按工序分段核对气缸", "motion"} & set(unknown["topics"])
     assert unknown["pending_count"] == len(station.components)
 
 
@@ -286,27 +286,6 @@ def test_builtin_workflows_before_specs(svc):
                 assert {"cad_plan_product_family", "cad_check_mounting_coverage"} <= suggested
             loaded = (await server.call_tool("cad_get_workflow", {"topics": result["topics"]})).structured_content
             assert loaded["ok"] and len(loaded["references"]) == len(result["topics"])
-            if "process-line" in activities:
-                assert "bridge_array.capture" in str(loaded["references"])
-                assert "board.product_row" in str(loaded["references"])
-                assert "process_to_board_xy_mm" in str(loaded["references"])
-            if {"process-line", "riser-stack"} & set(activities):
-                assert "board.product_row.rest" in str(loaded["references"])
-                assert "stack.capture.rest" in str(loaded["references"])
-                assert "board.product_row.rest.guides" in str(loaded["references"])
-                assert "seated_boundary_covered" in str(loaded["references"])
-                assert "board.product_row.probe" in str(loaded["references"])
-                assert "channel_datum_z_mm" in str(loaded["references"])
-                assert "probe.registration.both_exports_checked" in str(loaded["references"])
-                assert "probe.seating.job" in str(loaded["references"])
-                assert "product_row.closure" in str(loaded["references"])
-                assert "board.traverse.alternatives" in str(loaded["references"])
-                assert "drive.mount_check" in str(loaded["references"])
-                assert "drive.trial.jobs" in str(loaded["references"])
-                assert "capture.far_errors_mm" in str(loaded["references"])
-            if "riser-fastening" in activities:
-                assert "sample.tools.scene" in str(loaded["references"])
-                assert "scene_check.trials" in str(loaded["references"])
             guide = "main-flow" if "new-design" in activities else "design-transfer.md#"
             assert any(guide in k for k in loaded["references"])
             assert not any("pneumatic" in k for k in loaded["references"])

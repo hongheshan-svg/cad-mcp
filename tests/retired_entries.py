@@ -610,4 +610,4 @@ def init(service):
 def recommended(section):
     """一段推荐里能做事的入口：专用工具名，加经 cad_run 调用的方法 ID。"""
     methods = [row["id"] for row in section.get("via_library", [])]
-    return [t for t in section["suggested_tools"] if not (methods and t == "cad_run")] + methods
+    return [t for t in section["suggested_tools"] if not (methods and t in ("cad_run", "cad_read"))] + methods

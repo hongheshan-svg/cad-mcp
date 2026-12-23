@@ -98,9 +98,9 @@ def test_mcp_and_workflow(svc):
 
     blank = PartSpec(name="Blank", part_no="Q-1", title="快换座", material="45#",
                      base=dict(type="extrude", thickness=20, profile=dict(shape="rect", width=110, height=60)))
-    assert "dovetail" not in plan_workflow([blank], Library.default())["topics"]
+    assert "card/linear-guide" not in retired.recommended(plan_workflow([blank], Library.default())["activities"])
     flow = plan_workflow([blank], Library.default(), activities=["dovetail"])
-    assert "dovetail" in flow["topics"]
+    assert "card/linear-guide" in retired.recommended(flow["activities"])
     assert "method/dovetail-clearance" in retired.recommended(flow["activities"])
     server = retired.init(svc)
 

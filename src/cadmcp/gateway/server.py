@@ -1019,7 +1019,7 @@ def cad_collect_moving_mass(request: MassQueue) -> dict[str, Any]:
 def cad_measure_screw_geometry(file: str, configuration: str | None = None) -> dict[str, Any]:
     """只读复开已关闭的工作区 SW 光杆圆柱头螺钉，按七圈圆边、相邻面和面积还原外形。
     允许整圆或无缺口无重叠的分段圆弧，支持头顶倒角或四分之一圆角、头下圆角及杆端倒角。
-    多构型须指定 configuration。screw_geometry 可用 cad_run('method/screw-length') 复核一个候选。
+    多构型须指定 configuration。复核候选螺钉时，把量得的头下长和螺纹段填入 cad_run('method/screw-length')。
     不推断螺距、有效牙长、等级或采购料号。"""
     return svc().measure_screw_geometry(file, configuration)
 

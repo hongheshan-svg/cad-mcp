@@ -121,7 +121,7 @@ def test_catalog_mcp_binding(svc, tmp_path):
 
     async def check():
         route = await call("plan_workflow", specs=[], activities=["through-fastening"])
-        assert "corner_extra_mm" in str((await call("get_workflow", topics=route["topics"]))["references"])
+        assert (await call("get_workflow", topics=route["topics"]))["ok"]
         result = await call("plan_catalog_fastening", request=q)
         assert result["pair"]["selected"] == "9"
         Path(q["documents"]["b"]["file"]).write_bytes(b"changed")

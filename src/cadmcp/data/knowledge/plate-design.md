@@ -7,7 +7,7 @@ stages: [detail]
 tags: [板件, 型腔, 长圆孔, 孔边距]
 related: [card/hole-callout, card/tolerance-fit, card/screw-counterbore]
 rules: [R002, R003, R006, R009, R011, R012, R014, R019]
-source: "skills/mechanical-drawing/references/holes.md#机加工孔与孔表; skills/mechanical-drawing/references/edge-stock.md#孔边余壁试改; skills/mechanical-drawing/references/plate.md#平行直槽与插入件配合"
+source: "skills/mechanical-drawing/references/holes.md#机加工孔与孔表; skills/mechanical-drawing/references/plate.md#平行直槽与插入件配合"
 ---
 ## 什么时候用
 机加工板、座板、带型腔或槽的矩形件。
@@ -19,6 +19,14 @@ source: "skills/mechanical-drawing/references/holes.md#机加工孔与孔表; sk
 4. 有凸台时区分各孔起算面；同一组孔分属不同表面要拆组。
 5. 孔口遇横向开槽或斜面时，单独复核开口到切口起点的距离，按同一基准叠加偏差。
 6. 改外形时保持独立安装接口位置不变，重查缺口、切口和镀层后的余量。
+
+## 孔边余壁试改
+孔位固定、要加宽外形或改切口时用 `cad_plan_edge_stock`。
+- 从实际装配确认可外扩方向和每端空间，复用件核全部实例；缺条件标为试验假设。
+- 名义直边余壁扣单端向内偏差、孔心朝该端偏移和开口直径增量的一半，不重复扣减。按最大开口（沉孔、长槽端点）取边距，无偏差依据只做灵敏度试算。
+- 整件加宽会碰邻件时，只在孔排处局部加高：根部给圆角，平台不相接、不盖原端角。
+- 斜面与孔口相邻时缩短斜面理论高度会改变角度，先确认角度区间、有效直段和端面剩余长度，再查接触点移动。
+- 试改在新图号副本上做，复测孔口、端面、安装基准、板厚、剖切箭头和尺寸链，旧尺寸说明不遗留。
 
 ## 容易错在哪
 - 孔破边、孔间壁太薄、孔骑在型腔侧壁或凸台边上。

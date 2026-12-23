@@ -120,10 +120,10 @@ def test_mcp(svc):
     server = retired.init(svc)
     part = PartSpec(name="Plate", part_no="Test", title="试板", material="Q235",
                     base=dict(type="extrude", profile=dict(shape="rect", width=80, height=40), thickness=10))
-    assert "joint-preload" not in plan_workflow([part], Library.default())["topics"]
+    assert "counterbore-joint#受力前提与判据" not in plan_workflow([part], Library.default())["topics"]
     flow = plan_workflow([part], Library.default(), activities=["joint-preload"])
     assert "method/joint-preload" in retired.recommended(flow["activities"])
-    assert "joint-preload" in flow["topics"]
+    assert "counterbore-joint#受力前提与判据" in flow["topics"]
 
     async def run():
         tool = next(t for t in await server.list_tools() if t.name == "cad_screen_joint_preload")

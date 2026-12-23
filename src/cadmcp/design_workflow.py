@@ -111,20 +111,21 @@ _ACTIVITIES = {
          "cad_check_assembly_revision", "method/option-compare"]),
     "tap-overlap": (["counterbore-joint#按螺孔组复核整套装配干涉", "design-priorities#选型比较"],
         ["cad_read_assembly_structure", "cad_check_interference", "cad_audit_tap_overlaps", "method/thread-fit"]),
-    "screw-seat": (["service-route#按实测螺钉加深沉孔", "counterbore-joint", "design-priorities#选型比较"],
+    "screw-seat": (["socket-access#按实测螺钉加深沉孔", "counterbore-joint", "design-priorities#选型比较"],
         ["cad_measure_screw_geometry", "cad_read_assembly_structure", "cad_check_interference",
          "method/option-compare"]),
-    "screw-substitution": (["service-route#按支承面试换螺钉", "design-priorities#选型比较"],
+    "screw-substitution": (["socket-access#按支承面试换螺钉", "design-priorities#选型比较"],
         ["cad_read_assembly_structure", "cad_check_interference", "method/option-compare"]),
     "selection": (["design-priorities#选型比较"], ["method/option-compare"]),
     "traverse-layout": (["station-plan#横移机构重排与换型", "design-priorities#选型比较"],
         ["method/transfer-stroke", "cad_capture_assembly_trial", "cad_build_assembly", "cad_build_drawing",
          "cad_read_assembly_structure", "cad_check_interference", "cad_prepare_review"]),
-    "slide-drive": (["station-plan#单导轨驱动线与压紧增量", "joint-loads", "design-priorities#选型比较"],
+    "slide-drive": (["station-plan#单导轨驱动线与压紧增量", "counterbore-joint#受力前提与判据", "design-priorities#选型比较"],
         ["cad_read_assembly_structure", "cad_measure_mass_frame", "method/rotary-drive", "method/slide-drive",
          "method/option-compare"]),
-    "dovetail": (["dovetail"],
-        ["cad_review_mate_notes", "cad_read_pdf_deviations", "method/dovetail-clearance", "cad_check_interference"]),
+    "dovetail": (["precision"],
+        ["cad_review_mate_notes", "cad_read_pdf_deviations", "method/dovetail-clearance", "cad_check_interference",
+         "card/linear-guide"]),
     "revision": (["revision"], ["cad_set_project_parameters"]),
     "edit-existing": (["edit-existing", "archive"], ["cad_inspect_existing"]),
     "part-comparison": (["part-comparison"],
@@ -144,26 +145,31 @@ _ACTIVITIES = {
                           ["cad_capture_configuration_fit", "cad_compare_configuration_fit"]),
     "side-locator": (["precision#侧靠定位销", "design-priorities#选型比较"],
         ["cad_read_assembly_structure", "method/option-compare"]),
-    "mount-search": (["mount-search", "assembly-interface-checks#安装面孔轴配对"],
+    "mount-search": (["assembly-interface-checks#安装面孔轴配对"],
         ["method/hole-pattern-pose", "method/mount-play", "cad_check_bore_growth"]),
     "release": (["release"], ["cad_validate", "cad_prepare_review"]),
     "batch": (["batch"], ["cad_drawing_capacity", "cad_build_checked", "cad_review_build_retries", "cad_build_history",
                           "cad_plan_trial_project", "cad_preflight_sw_queue", "cad_draw_parallel"]),
-    "edge-stock": (["edge-stock"], ["cad_plan_edge_stock", "cad_validate"]),
+    "edge-stock": (["plate"],
+        ["cad_plan_edge_stock", "cad_validate"]),
     "channel-plate": (["plate#从安装孔列反求开口导向座", "counterbore-joint#已装配的盲孔连接",
-                       "pneumatic-screen#按工序分段核对气缸",
+                       "pneumatic#按工序分段核对气缸",
                        "design-priorities#选型比较"],
         ["cad_preflight_sw_queue", "method/screw-length", "cad_validate"]),
-    "linear-chain": (["linear-chain"], ["method/linear-chain"]),
-    "mount-shift": (["mount-shift", "assembly-interface-checks#安装面孔轴配对"],
+    "linear-chain": (["precision"],
+        ["method/linear-chain", "card/tolerance-fit"]),
+    "mount-shift": (["precision#厚度变化后的安装件", "assembly-interface-checks#安装面孔轴配对"],
         ["cad_check_mounting_coverage", "cad_check_interference"]),
-    "radial-pockets": (["radial-pockets", "rotary-options", "linear-chain"], ["method/linear-chain", "cad_validate"]),
+    "radial-pockets": (["motion#径向减重腔", "motion#回转件减重"],
+        ["method/linear-chain", "cad_validate", "card/tolerance-fit"]),
     "bom": (["bom"], ["cad_export_bom", "cad_plan_drawing_reuse", "cad_check_drawing_set",
                       "cad_check_drawing_tree", "cad_check_drawing_tree_views"]),
     "assembly-order": (["station-plan#分组预装与直线装入"], ["method/assembly-order"]),
     "socket-access": (["socket-access", "station-plan#分组预装与直线装入"], ["method/tool-access", "method/assembly-order"]),
-    "service-route": (["service-route", "station-plan#分组预装与直线装入"], ["method/service-path", "method/assembly-order"]),
-    "service-search": (["service-route", "service-search"], ["method/service-path", "cad_check_interference"]),
+    "service-route": (["socket-access", "station-plan#分组预装与直线装入"],
+        ["method/service-path", "method/assembly-order", "card/interference-access"]),
+    "service-search": (["socket-access"],
+        ["method/service-path", "cad_check_interference", "card/interference-access"]),
     "linear": (["motion", "assembly-interface-checks#核对行程和工件表面"],
         ["method/linear-sweep", "cad_plan_translation_cycle"]),
     "rotary": (["motion", "assembly-interface-checks#回转净距"], ["method/rotary-sweep"]),
@@ -174,13 +180,16 @@ _ACTIVITIES = {
     "slide-support": (["motion#等高滑移与支承交接"], ["method/support-reactions"]),
     "landing-stand": (["motion#等高滑移与支承交接", "motion#落地承接架试算"], ["method/support-reactions", "cad_build_checked"]),
     "beam-hook": (["motion#落地承接架试算", "motion#可拆梁钩与工具空间"], ["cad_inspect_socket_step", "cad_build_checked"]),
-    "rotary-drive": (["rotary-drive", "joint-loads"],
+    "rotary-drive": (["motion#回转布局与分度", "counterbore-joint#受力前提与判据"],
         ["cad_measure_mass_frame", "method/rotary-drive", "cad_plan_rotary_layout"]),
-    "rotary-options": (["rotary-drive", "rotary-options"], ["cad_measure_mass_frame", "method/rotary-drive"]),
-    "pickup": (["motion", "pickup-motion"], ["method/transfer-stroke"]),
+    "rotary-options": (["motion#回转布局与分度", "motion#回转件减重"],
+        ["cad_measure_mass_frame", "method/rotary-drive"]),
+    "pickup": (["motion"], ["method/transfer-stroke"]),
     "ports": (["pneumatic"], ["method/fitting-spacing"]),
-    "metering": (["pneumatic#气缸双向节流与直通调速阀", "pneumatic-screen"], ["cad_plan_metering", "method/pneumatic-duties"]),
-    "cylinder-duty": (["pneumatic-screen", "motion"], ["method/pneumatic-duties"]),
+    "metering": (["pneumatic#气缸双向节流与直通调速阀", "pneumatic#按工序分段核对气缸"],
+        ["cad_plan_metering", "method/pneumatic-duties"]),
+    "cylinder-duty": (["pneumatic#按工序分段核对气缸", "motion"],
+        ["method/pneumatic-duties"]),
     "slot-adjustment": (["slot-adjustment"], ["method/slot-layout", "cad_calc"]),
     "pitch-design": (["slot-adjustment#俯仰调节链反算", "design-priorities#选型比较"], ["method/option-compare"]),
     "clevis-design": (["slot-adjustment#双耳座改型", "design-priorities#选型比较"], ["method/option-compare"]),
@@ -192,7 +201,8 @@ _ACTIVITIES = {
     "register-drive": (["slot-adjustment#调整螺杆与轴向窜动", "design-priorities#选型比较"],
         ["method/option-compare", "cad_preflight_sw_queue"]),
     "slide-register": (["slot-adjustment#切向调节与浮动销", "design-priorities#选型比较"], ["method/option-compare"]),
-    "pivot-removal": (["service-route#保持上层固定并撤出下层", "design-priorities#选型比较"], ["method/option-compare"]),
+    "pivot-removal": (["socket-access", "design-priorities#选型比较"],
+        ["method/option-compare", "card/interference-access"]),
     "pivot-access": (["slot-adjustment#原位检修与配板改型", "design-priorities#选型比较"],
         ["method/option-compare", "cad_preflight_sw_queue"]),
     "pivot-joint": (["slot-adjustment#双孔定心与中心紧固", "design-priorities#选型比较"],
@@ -201,14 +211,15 @@ _ACTIVITIES = {
         ["method/option-compare", "cad_preflight_sw_queue"]),
     "slot-pattern": (["slot-adjustment", "slot-fastening"],
         ["method/slot-adjust", "cad_inspect_fastener_step", "cad_build_checked"]),
-    "slot-fastening": (["slot-adjustment", "mounting", "slot-fastening"], ["method/slot-adjust", "cad_calc"]),
+    "slot-fastening": (["slot-adjustment", "assembly-interface-checks#安装面孔轴配对", "slot-fastening"],
+        ["method/slot-adjust", "cad_calc"]),
     "saddle-joint": (["counterbore-joint#夹片折弯与盲孔试配", "design-priorities#选型比较"],
         ["method/thread-fit", "cad_check_interference"]),
-    "counterbore-joint": (["mounting", "counterbore-joint"],
+    "counterbore-joint": (["assembly-interface-checks#安装面孔轴配对", "counterbore-joint"],
         ["method/screw-length", "cad_measure_screw_geometry", "cad_check_interference"]),
-    "joint-preload": (["mounting", "counterbore-joint", "joint-preload"],
+    "joint-preload": (["assembly-interface-checks#安装面孔轴配对", "counterbore-joint", "counterbore-joint#受力前提与判据"],
         ["method/screw-length", "method/joint-preload", "cad_check_interference"]),
-    "joint-loads": (["mounting", "counterbore-joint", "joint-loads", "joint-preload"],
+    "joint-loads": (["assembly-interface-checks#安装面孔轴配对", "counterbore-joint", "counterbore-joint#受力前提与判据"],
         ["method/rotary-drive", "cad_collect_moving_mass", "cad_measure_mass_frame", "method/bolt-group",
          "method/joint-preload"]),
 }
@@ -259,13 +270,14 @@ class _Advice:
         self.pending.append({"field": field, "reason": reason})
 
     def report(self):
-        methods = [t for t in self.tools if t.startswith("method/")]
-        tools = [t for t in self.tools if not t.startswith("method/")]
+        entries = [t for t in self.tools if t.startswith(("method/", "card/"))]
+        tools = [t for t in self.tools if t not in entries]
         out = {"reasons": self.topics, "suggested_tools": tools, "pending": self.pending}
-        if methods:
-            if "cad_run" not in tools:
-                tools.append("cad_run")
-            out["via_library"] = [{"call": "cad_run", "id": i, "input": "cad_describe"} for i in methods]
+        if entries:
+            rows = [{"call": "cad_run", "id": i, "input": "cad_describe"} if i.startswith("method/")
+                    else {"call": "cad_read", "id": i} for i in entries]
+            tools += [call for call in dict.fromkeys(row["call"] for row in rows) if call not in tools]
+            out["via_library"] = rows
         return out
 
 
@@ -275,14 +287,14 @@ def _library_item(a: _Advice, library: Library, code: str, field: str, *, instal
         a.review(field, "库中未登记，核对型号、用途和安装接口")
         return
     if item.get("threads") or item.get("mount"):
-        a.add("mounting", field)
+        a.add("assembly-interface-checks#安装面孔轴配对", field)
     if item.get("fits"):
         a.add("precision", field)
     if item.get("design_role") == "pneumatic_cylinder":
         a.add("pneumatic", field)
         if installed:
             a.add("motion", field)
-            a.add("pneumatic-screen", field, "method/pneumatic-duties")
+            a.add("pneumatic#按工序分段核对气缸", field, "method/pneumatic-duties")
             a.review(field, "核对实际作用方式、压力、载荷、行程和端位后再做工况初筛")
 
 
@@ -350,7 +362,7 @@ def _part(a: _Advice, part: PartSpec, library: Library):
                 a.add("precision#双圆销定位", path, "method/hole-pattern-pose")
         elif feature.feature == "mount":
             a.add("holes", path)
-            a.add("mounting", path)
+            a.add("assembly-interface-checks#安装面孔轴配对", path)
             _library_item(a, library, feature.item, path + ".item", installed=False)
         elif feature.feature == "pocket":
             if feature.width_tolerance:
@@ -366,10 +378,10 @@ def _part(a: _Advice, part: PartSpec, library: Library):
 def _assembly(a: _Advice, spec: AssemblySpec, library: Library):
     a.add("assembly", "components", "cad_check_interference")
     if spec.mounting_sites:
-        a.add("mounting", "mounting_sites", "cad_check_mounting_coverage")
+        a.add("assembly-interface-checks#安装面孔轴配对", "mounting_sites", "cad_check_mounting_coverage")
         a.add("assembly-interface-checks#安装面孔轴配对", "mounting_sites")
     if spec.insert_sites:
-        a.add("mounting", "insert_sites")
+        a.add("assembly-interface-checks#安装面孔轴配对", "insert_sites")
         a.add("assembly-interface-checks#量测安装接口", "insert_sites")
     if spec.parameter_links:
         a.add("revision", "parameter_links")

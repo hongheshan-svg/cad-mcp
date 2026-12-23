@@ -85,7 +85,7 @@
 
 **下一步必须做**：让工程师统计常画零件类型及占比，按占比决定 spec 扩展顺序。
 
-**退路**：spec 覆盖不了的零件，走"打开现有模型 → 改参数/替换"或受控原生调用（`cad_native_call`，默认关闭）。
+**退路**：spec 覆盖不了的零件，走"打开现有模型 → 改参数/替换"；受控原生调用只是设想，未实现。
 
 ---
 
@@ -266,7 +266,7 @@ class CadAdapter(Protocol):
 
 ### 5.1 设计原则
 
-1. **工具数量控制在 30 个左右**，按任务而不是按 API 划分；每个工具描述写清楚“何时用 / 不要何时用”。
+1. **默认目录不超过 40 个工具**，按任务而不是按 API 划分；专项计算登记到能力库，经 `cad_find` / `cad_describe` / `cad_run` 调用，不再各占一个工具。
 2. **每个工具都带 MCP 注解**：`readOnlyHint` / `destructiveHint` / `idempotentHint`，让 Claude Code / Codex 的审批机制正确生效（只读工具可放行，写工具需确认）。
 3. **写操作必须在变更会话内**（`cad_change_begin` 之后），否则 Gateway 直接拒绝并提示。
 4. **返回值 = 结果 + 证据**：写操作默认附带再生状态；可选附带截图。
@@ -275,46 +275,16 @@ class CadAdapter(Protocol):
 
 ### 5.2 工具清单
 
-| 分组 | 工具 | 读/写 | 说明 |
-|------|------|------|------|
-| 会话 | `cad_list_targets` | R | 列出可用 Worker：CAD、版本、状态、所在节点 |
-| | `cad_select_target` | R | 设置当前活动目标 |
-| | `cad_get_capabilities` | R | 当前目标对每个工具的支持级别（full/partial/none）及限制说明 |
-| 项目 | `cad_open` | R | 打开模型（默认只读）；返回 `doc_id`、文件保存版本、是否会被升级 |
-| | `cad_clone_project` | W | 从历史项目复制到新项目（SW 用 Pack and Go；Creo 用 Save a Copy + 重命名），自动改名规则 |
-| | `cad_list_open_docs` | R | 当前打开文档 |
-| 变更会话 | `cad_change_begin` | W | 开始隔离变更会话，支持从已发布版本恢复规格及原生文件，返回 `change_id` |
-| | `cad_change_status` | R | 当前会话已执行操作、受影响文件、再生状态 |
-| | `cad_change_commit` | W | 校验通过后保存为新版本（新文件名/新修订号），可选检入 PDM |
-| | `cad_change_rollback` | W | 回滚到会话开始（或某个检查点） |
-| | `cad_checkpoint` | W | 会话内打检查点 |
-| 读取 | `cad_get_structure` | R | 装配结构树（深度、分页、过滤：按名称/属性/是否标准件） |
-| | `cad_get_features` | R | 零件特征树（含抑制状态、错误状态） |
-| | `cad_get_parameters` | R | 全局变量/方程式/尺寸/自定义属性（SW）；参数/尺寸/关系（Creo）统一成 `Param` |
-| | `cad_get_references` | R | 列出模型中的命名基准（接口平面/轴/坐标系），供装配与约束使用 |
-| | `cad_where_used` | R | 某零件在装配中的所有实例及其约束 |
-| 修改 | `cad_set_parameters` | W | 修改单个已登记模型的参数，自动再生关联装配和工程图 |
-| | `cad_set_project_parameters` | W | 预检合并后的规格，使用同一检查点按依赖顺序更新多个模型及其工程图。SolidWorks 和 Creo 可批量原位改参已登记的直肩阶梯轴及独立板厚驱动的通孔矩形板，同时更新由参数驱动的零件命名坐标系及依赖它的装配配合 |
-| | `cad_move_plate_holes` | W | 按孔组和规格序号修改原生孔位，重出登记的依赖模型和工程图并回读校验 |
-| | `cad_replace_component` | W | 替换零部件（如换气缸/电机型号），返回失效约束列表 |
-| | `cad_insert_component` | W | 插入零部件（标准件库 ID 或路径），按命名基准放置 |
-| | `cad_add_constraint` | W | 添加装配约束（只接受命名引用） |
-| | `cad_create_part` | W | 用声明式 PartSpec 创建零件（草图 + 拉伸/旋转/孔/阵列等） |
-| | `cad_suppress` | W | 抑制/解除抑制特征或零部件 |
-| 校验 | `cad_regenerate` | R* | 重建并返回所有错误/警告特征 |
-| | `cad_check_interference` | R | 干涉检查（可限定组件集合，忽略螺纹/标准件配合） |
-| | `cad_check_clearance` | R | 最小间隙检查 |
-| | `cad_mass_properties` | R | 质量、重心、惯性 |
-| | `cad_validate_design` | R | 执行企业规则（命名、属性完整性、材质、最小壁厚、标准件编码等），规则在 Gateway 中实现，跨 CAD 复用 |
-| 输出 | `cad_generate_drawing` | W | 按公司模板生成工程图（视图、尺寸导入、BOM 表、标题栏属性） |
-| | `cad_export_bom` | R | 从结构树 + 自定义属性生成 BOM（不依赖工程图表格），输出 CSV/XLSX |
-| | `cad_export` | R | 导出 STEP/PDF/DXF/PNG 到工作区 |
-| | `cad_export_release` | R | 从发布目录中的原生文件导出到当前会话，返回发布版本、源文件和成品的 SHA-256 |
-| | `cad_screenshot` | R | 指定视角截图，供多模态模型目视检查 |
-| 异步 | `cad_job_status` / `cad_job_cancel` | R | 查询/取消长任务 |
-| 逃生 | `cad_native_call` | W | 原生 API 调用（默认关闭；仅管理员 policy 打开，且仅在变更会话内） |
+默认（core）目录 40 个，完整目录 149 个。以 `cad_get_interface` 和 `interface/v1/` 为准。
 
-\* `cad_regenerate` 会改变模型的内存状态但不落盘，归为只读+需会话。
+| 分组 | core 里的主要工具 |
+|------|------|
+| 目标与会话 | `cad_list_targets`、`cad_get_capabilities`、`cad_change_begin` / `status` / `commit` / `rollback`、`cad_checkpoint` |
+| 设计项目 | `cad_project_begin` / `get` / `put` / `check` / `expand` |
+| 能力库 | `cad_find`、`cad_describe`、`cad_read`、`cad_run`、`cad_apply` |
+| 建模与出图 | `cad_build_part`、`cad_build_checked`、`cad_build_assembly`、`cad_build_drawing`、`cad_set_parameters` |
+| 读取 | `cad_get_model`、`cad_get_structure` |
+| 校验与交付 | `cad_validate`、`cad_check_interference`、`cad_verify_drawing`、`cad_prepare_review`、`cad_export`、`cad_export_bom` |
 
 ### 5.3 关键工具 schema 示例
 
@@ -408,7 +378,7 @@ AI 不选面、不选边。所有装配放置与约束只接受**命名引用**�
 | `CS_` | 连接坐标系（首选：一个坐标系对齐就完成定位） |
 | `PT_` | 关键点 |
 
-`cad_get_references` 会列出这些基准；没有基准的模型只能做参数修改/替换，不能可靠地新增约束——这是平台能力的硬边界，要在 Skills 中写明。
+模型回读（`cad_get_model`）会列出这些基准；没有基准的模型只能做参数修改/替换，不能可靠地新增约束——这是平台能力的硬边界，要在 Skills 中写明。
 
 ### 6.4 结构节点
 
@@ -465,9 +435,9 @@ D:/cadmcp/workspaces/<change_id>/
 cad_change_begin(project, target)
    ├─ 检出/复制 → work/，记录源文件哈希
    └─ 快照 #0
-cad_set_parameters / replace / insert ...   （每步记录到 changeset.jsonl）
+cad_set_parameters / cad_build_* ...   （每步记录到 changeset.jsonl）
 cad_checkpoint  → 快照 #n（可选）
-cad_regenerate / interference / validate    （提交前必须通过的检查由 policy 定义）
+cad_validate / cad_check_interference   （提交前必须通过的检查由 policy 定义）
 cad_change_commit(rev_rule)
    ├─ 保存到新文件名/新修订号（绝不覆盖 src/）
    ├─ 生成变更报告（参数前后值、替换清单、校验结果、截图）
@@ -487,7 +457,6 @@ defaults:
   commit_requires: [regen_ok, validate_design]
   max_open_assembly_components: 8000
 tools:
-  cad_native_call: { enabled: false }
   cad_change_commit:
     require_human_confirm: true      # 通过 MCP elicitation 或客户端审批
 paths:
@@ -562,8 +531,8 @@ Creo Worker (Python)
 ```yaml
 # capabilities.generated.yaml （示意，值来自测试结果）
 solidworks:
-  "2024": { cad_set_parameters: full, cad_replace_component: full,
-            cad_generate_drawing: partial, cad_check_interference: full, ... }
+  "2024": { cad_set_parameters: full, cad_build_assembly: full,
+            cad_build_drawing: partial, cad_check_interference: full, ... }
   "2022": { ... }
 creo:
   "10.0": { cad_set_parameters: full, cad_check_interference: full(ext), ... }
@@ -610,7 +579,7 @@ Gateway 以 `cadmcp serve --http :8765` 运行，客户端用 URL 配置。当�
 
 ### 10.3 客户端侧指令
 
-- 仓库根目录同时放 `CLAUDE.md` 和 `AGENTS.md`（内容相同，或 `AGENTS.md` 引用 `CLAUDE.md`），写入：永远先 `cad_change_begin`；修改后必须 `cad_regenerate` + `cad_validate_design`；不确定命名引用时先 `cad_get_references`；禁止要求用户手工选择几何。
+- 仓库根目录同时放 `CLAUDE.md` 和 `AGENTS.md`（内容相同，或 `AGENTS.md` 引用 `CLAUDE.md`），写入：永远先 `cad_change_begin`；修改后必须 `cad_validate`；不确定命名引用时先 `cad_get_model`；禁止要求用户手工选择几何。
 - Skills（§11）以 `SKILL.md` 形式放在仓库 `skills/`，两个客户端都能加载。
 
 ---
@@ -678,7 +647,7 @@ cad-mcp/
 | P1 只读 | 3–4 | SW 2024 + Creo 10：打开、结构树、参数、质量、再生、截图、BOM | 三套金样模型结构树与 BOM 和人工结果一致 |
 | P2 修改 | 5–7 | 改参数、替换零部件、插入+命名基准约束、干涉（含 CREOSON 扩展） | 验收清单第 1–9 项在两个主版本通过 |
 | P3 兼容 | 6–8（并行） | SW 2022/2026、Creo 7/9 契约测试 → 能力矩阵；版本保护路由 | 6 个版本能力矩阵生成；降级保护用例 100% 通过 |
-| P4 输出 | 8–9 | 工程图（公司模板）、BOM 导出、`cad_validate_design` 规则 | 出图返工时间 vs 人工基线 |
+| P4 输出 | 8–9 | 工程图（公司模板）、BOM 导出、`cad_validate` 规则 | 出图返工时间 vs 人工基线 |
 | P5 Skills | 9–11 | `mecalc` + 首批 Skills（机架、夹具、气缸/电机替换、design-review） | 验收清单 12 项端到端，AI 成功率指标 |
 | P6 集成 | 11–12 | PDM/Windchill 检出检入、节点池模式、推广培训 | 试点小组真实项目使用 2 周 |
 
