@@ -95,6 +95,6 @@ def table(library, *, indexer_model, body_w_mm, body_d_mm, body_h_mm, indexer_ma
         base_t=base_t, base_l=base_l, base_w=base_w, frame_x=frame_x, frame_y=frame_y,
         mount_x=mount_pitch_x_mm / 2, mount_y=mount_pitch_y_mm / 2, out_radius=output_pcd_mm / 2,
         density=round(indexer_mass_kg / (body_w_mm * body_d_mm * body_h_mm * 1e-9), 1), part_no=indexer_model,
-        pilot_upper=standards.limit_deviations(pilot_d_mm, "H7")[0], station_features=features, station1_holes=port_holes[:1], out_screw_code=out_screw_sel["code"],
+        station_features=features, station1_holes=port_holes[:1], out_screw_code=out_screw_sel["code"],
         mount_screw_code=mount_screw_sel["code"], station_pitch=station_hole_pitch_mm, station_count=n,
         asm_sheet="A2" if disc_diameter_mm > 250 else "auto")

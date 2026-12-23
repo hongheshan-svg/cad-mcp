@@ -16,10 +16,11 @@ from .base import (
     ViewPlan, vrange,)
 from .bom import bom_left_box, bom_pages, bom_sheet_count, choose_bom_layout, sheet_label
 from .dim_sheets import overall_dim_sheet
-from .geometry import _box_hit, _leader_enters_box, text_width, _uv_sheet
-from .notes import parameter_notes
+from .geometry import (
+    _box_hit, _leader_enters_box, dim_line_overlaps, text_width, _uv_sheet, view_overlaps)
+from .notes import parameter_notes, with_deviations
 from .sheet_space import _balance_views, _fit_iso_beside_column
-from .views import _layout
+from .views import GAP, _layout
 
 
 def plan_assembly_drawing(spec: DrawingSpec, a: ResolvedAssembly, today: date | None = None, *,
@@ -34,12 +35,32 @@ def plan_assembly_drawing(spec: DrawingSpec, a: ResolvedAssembly, today: date | 
     if spec.overall_plus_minus_mm or spec.overall_deviations_mm:
         raise CadError(SPEC_INVALID, "overall tolerances require a rectangular part")
     plan = _plan_assembly(spec, a, today, frame_left_mm=frame_left_mm)
+    gap_extra = 0.0
+    long_fits = [d for d in plan.dims if (d.extra or {}).get("fit") and "(" in d.text]
+    if long_fits and (problems := _fit_problems(plan, a)):
+        # 配合代号带极限偏差后变长，视图间距里写不下：加宽间距重排（比例/图幅随之缩小或加大），取第一个排得开的
+        need = max(0.0, max(text_width(d.text, 3.5) for d in long_fits) + 10 - GAP)
+        sizes = list(SHEETS)
+        bigger_sheets = sizes[sizes.index(plan.sheet) + 1:] if spec.sheet in (None, "auto") else []
+        tries = [(None, extra) for extra in (need, need + 12, need + 26, need + 44)]
+        # 几个配合挤在同一薄板上时上下错不开：换大图幅（比例随之放大）
+        tries += [(sh, extra) for sh in bigger_sheets for extra in (need, need + 26)]
+        for sheet, extra in tries:
+            try:
+                wider = _plan_assembly(spec.model_copy(update={"sheet": sheet}) if sheet else spec, a, today,
+                                       frame_left_mm=frame_left_mm, gap_extra=extra)
+            except CadError:
+                continue  # 指定的图幅/比例放不下更大的间距
+            if (left := _fit_problems(wider, a)) < problems:
+                plan, problems, gap_extra = wider, left, extra
+            if not problems:
+                break
     names = list(SHEETS)
     if any(b.get("overflow") for b in plan.balloons) and spec.sheet in (None, "auto") \
             and names.index(plan.sheet) + 1 < len(names):
         # 比例不变、加大一号图幅（视图四周多出放序号的地方）；不更好就不换
         bigger = _plan_assembly(spec.model_copy(update={"sheet": names[names.index(plan.sheet) + 1]}), a, today,
-                                max_scale=plan.scale, frame_left_mm=frame_left_mm)
+                                max_scale=plan.scale, frame_left_mm=frame_left_mm, gap_extra=gap_extra)
         if not any(b.get("overflow") for b in bigger.balloons):
             plan = bigger
     if any(b.get("overflow") for b in plan.balloons):
@@ -72,6 +93,15 @@ def plan_assembly_drawing(spec: DrawingSpec, a: ResolvedAssembly, today: date | 
                 view.panel_boxes_mm = [(b.xmin, b.xmax, b.ymin, b.ymax, b.zmin, b.zmax)
                                        for b in (i.world_bbox for i in a.instances)]
     return plan
+
+
+def _fit_problems(plan: "DrawingPlan", a: ResolvedAssembly) -> int:
+    """按渲染结果数压字、出框和视图/尺寸线重叠（判断配合尺寸是否排得开）。"""
+    from ..render_svg import render
+
+    _, out = render(plan, a)
+    return sum(len(out.get(k) or ()) for k in ("crossings", "collisions", "outside", "frame_clashes")) \
+        + len(view_overlaps(plan)) + len(dim_line_overlaps(plan))
 
 
 def _panel_outlines(view, assembly):
@@ -128,9 +158,10 @@ def _assembly_rim_dims(rim, assembly, views):
 
 
 def _plan_assembly(spec: DrawingSpec, a: ResolvedAssembly, today: date | None = None,
-                   max_scale: float | None = None, *, frame_left_mm: float = 5.0) -> DrawingPlan:
+                   max_scale: float | None = None, *, frame_left_mm: float = 5.0,
+                   gap_extra: float = 0.0) -> DrawingPlan:
     sheet, scale, views = _layout(a.bbox, spec, None, spec.sheet, kind="assembly", max_scale=max_scale,
-                                  frame_left_mm=frame_left_mm)
+                                  frame_left_mm=frame_left_mm, gap_extra=gap_extra)
     size = sheet_dimensions(sheet, spec.orientation)
     dims: list[Dim] = []
     if spec.assembly_rim is None and spec.dimensions != "none":
@@ -161,7 +192,7 @@ def _plan_assembly(spec: DrawingSpec, a: ResolvedAssembly, today: date | None = 
             raise CadError(SPEC_INVALID, "assembly_rim requires automatic dimensions and sections='none'")
         dims = _assembly_rim_dims(spec.assembly_rim, a, views)
     balloons: list[dict[str, Any]] = []
-    fdims = fit_dims(a, views, None, size, frame_left_mm=frame_left_mm) if spec.dimensions != "none" else []
+    fdims = fit_dims(a, views, None, size, frame_left_mm=frame_left_mm, fit_deviations=spec.fit_deviations) if spec.dimensions != "none" else []
     avoid = []
     if (lb_ := bom_left_box(probe)) is not None:  # 标题栏左边续排的明细表：序号气泡与引线让开
         avoid.append((lb_[0] - 3, lb_[1], lb_[2], lb_[3] + 3))
@@ -214,7 +245,8 @@ def _plan_assembly(spec: DrawingSpec, a: ResolvedAssembly, today: date | None = 
                 return sum(_leader_enters_box(b_["anchor"], b_["pos"], _fit_text_box(d_)) for d_ in fd
                            for b_ in balloons if "pos" in b_ and "anchor" in b_)
             if thru(fdims):
-                f2 = fit_dims(a, views, balloons, size, frame_left_mm=frame_left_mm)
+                f2 = fit_dims(a, views, balloons, size, frame_left_mm=frame_left_mm,
+                              fit_deviations=spec.fit_deviations)
                 if thru(f2) < thru(fdims):
                     fdims = f2
     if not spec.bom_table:
@@ -229,6 +261,8 @@ def _plan_assembly(spec: DrawingSpec, a: ResolvedAssembly, today: date | None = 
         base_notes.append(inst_note)
     notes = ["技术要求："] + [f"{i}. {t}" for i, t in enumerate(base_notes, 1)]
     notes += [f"{i}. {t}" for i, t in enumerate(parameter_notes(spec.notes, a.parameters), len(notes))]
+    if spec.fit_deviations:
+        notes = [with_deviations(line) for line in notes]
     tb = {"name": a.title, "part_no": a.part_no, "material": "", "scale": scale_label(scale),
           "mass": drawing_mass_label(a.mass_kg, decimals=2), "sheet": sheet,
           "projection": "第一角" if spec.projection == "first_angle" else "第三角",
@@ -283,6 +317,15 @@ def _plan_assembly(spec: DrawingSpec, a: ResolvedAssembly, today: date | None = 
         if spec.bom_table:
             plan.bom = bom2
     return plan
+
+
+def _collinear(a, b) -> bool:
+    """两条水平（或竖直）线段同线且投影重叠。"""
+    for i, j in ((1, 0), (0, 1)):
+        if all(abs(p[i] - a[0][i]) < 1.0 for p in (*a, *b)):
+            (a0, a1), (b0, b1) = sorted((a[0][j], a[1][j])), sorted((b[0][j], b[1][j]))
+            return min(a1, b1) - max(a0, b0) > 0.1
+    return False
 
 
 def _fit_text_box(d: "Dim") -> tuple[float, float, float, float]:
@@ -621,17 +664,18 @@ def asm_section_regions(a: ResolvedAssembly, view: ViewPlan, sec: dict[str, Any]
 
 
 def fit_dims(a: ResolvedAssembly, views: list[ViewPlan], balloons: list[dict[str, Any]] | None = None,
-             sheet_size: tuple[float, float] = (420.0, 297.0), *, frame_left_mm: float = 5.0) -> list[Dim]:
+             sheet_size: tuple[float, float] = (420.0, 297.0), *, frame_left_mm: float = 5.0,
+             fit_deviations: bool = True) -> list[Dim]:
     """两种候选顺序（中点优先 / 两端优先）各排一遍，取总冲突少的（多个配合挤在同一段时两端优先才排得开）。"""
     best = None
     for ts in ((0.5, 0.2, 0.8, 0.35, 0.65, 0.1, 0.9), (0.15, 0.85, 0.5, 0.3, 0.7)):
-        dims, cost = _fit_dims(a, views, balloons, sheet_size, ts, frame_left_mm)
+        dims, cost = _fit_dims(a, views, balloons, sheet_size, ts, frame_left_mm, fit_deviations)
         if best is None or cost < best[1]:
             best = (dims, cost)
     return best[0]
 
 
-def _fit_dims(a, views, balloons, sheet_size, ts, frame_left_mm) -> tuple[list[Dim], int]:
+def _fit_dims(a, views, balloons, sheet_size, ts, frame_left_mm, fit_deviations=True) -> tuple[list[Dim], int]:
     """配合尺寸（GB/T 4458.5，装配图注 Φd 孔公差带/轴公差带）：在轴线平行于图面的第一个视图上，
     于重叠段中点横跨直径画尺寸线（箭头抵两侧轮廓），尺寸线延伸出视图包络后写配合代号。"""
     from ..ir.assembly_resolve import assembly_fits
@@ -661,7 +705,8 @@ def _fit_dims(a, views, balloons, sheet_size, ts, frame_left_mm) -> tuple[list[D
             cx, cy = v.origin_on_sheet
             vw, vh = v.size_mm
             vertical_axis = abs(p1[0] - p0[0]) < abs(p1[1] - p0[1])
-            tw = text_width(f["text"], 3.5)
+            label = with_deviations(f["text"]) if fit_deviations else f["text"]
+            tw = text_width(label, 3.5)
             best = None
             # 候选：沿重叠段取点 × 文字再外移；文字框不压已排的配合文字与序号气泡
             others = [(o.origin_on_sheet[0] - o.size_mm[0] / 2 - 2, o.origin_on_sheet[1] - o.size_mm[1] / 2 - 2,
@@ -711,7 +756,8 @@ def _fit_dims(a, views, balloons, sheet_size, ts, frame_left_mm) -> tuple[list[D
                     + 3 * sum(seg_box(*sg, box) for sg in segs) + 3 * sum(seg_box(*line, t__) for t__ in texts) \
                     + sum(seg_box(*line, t__) for t__ in obst + others) \
                     + 3 * sum(seg_box(*line, t__) for t__ in parts_) \
-                    + 3 * sum(seg_box(*sg, box) for sg in bsegs)
+                    + 3 * sum(seg_box(*sg, box) for sg in bsegs) \
+                    + 3 * sum(_collinear(line, sg) for sg in segs)
                 if best is None or hit < best[0]:
                     best = (hit, pts, pos, box, orient, axis, line, side)
                 if hit == 0:
@@ -720,9 +766,9 @@ def _fit_dims(a, views, balloons, sheet_size, ts, frame_left_mm) -> tuple[list[D
             _, pts, pos, box, orient, axis, line, side = best
             texts.append(box)
             segs.append(line)
-            out.append(Dim(v.type, "linear", axis, f["d"], f["text"], f"fit:{f['inst_hole']}.{f['hole']}",
+            out.append(Dim(v.type, "linear", axis, f["d"], label, f"fit:{f['inst_hole']}.{f['hole']}",
                            extra={"fit": True, "sheet_pts": pts, "sheet_pos": pos, "orient": orient, "side": side,
-                                  "prefix": "Φ", "suffix": f["text"].split(f"{f['d']:g}", 1)[1],  # CAD：Φ<DIM>H7/k6
+                                  "prefix": "Φ", "suffix": label.split(f"{f['d']:g}", 1)[1],  # CAD：Φ<DIM>H7/k6
                                   "pair": [f["inst_hole"], f["inst_shaft"]]}))
             break
     return out, total

@@ -457,7 +457,7 @@ def tk_detail_ops(plan, hole_parameters: dict[str, str] | None = None, *, native
                 args["text"] = d.text
                 from ...detailing import split_deviation
                 sp = split_deviation(d.text)
-                if sp:  # 极限偏差交给 Creo 原生公差显示（叠写），文字只留代号
+                if sp and split_deviation(sp[3]) is None:  # 极限偏差交给 Creo 原生公差显示（叠写），文字只留代号
                     args["text"] = sp[0] + sp[3]
                     args["tol"] = [float(sp[1]), float(sp[2])]
             lead = ex.get("dia_leader")
