@@ -115,7 +115,7 @@
 按步做，一次只做一步：
 
 1. 建本步零件（`cad_build_part` 或 `cad_build_checked`）。
-2. 建本步装配（`cad_build_assembly`）。出装配图时填 `assembly_steps`：按装配先后写每步装哪几件、装到哪、靠什么定位和固定；件号取明细表序号，所以明细表和序号不要关。
+2. 建本步装配（`cad_build_assembly`）。出装配图时填 `assembly_steps`：按装配先后写每步装哪几件、装到哪、靠什么定位和固定；件号取明细表序号，所以明细表和序号不要关。每个自制零件都用 `cad_build_drawing` 出零件图，安装版缺一张就不能发布。
 3. `cad_validate` 和 `cad_check_interference`（查本步装配）。此时后面步骤的内容还没做，对应的门未过是正常的；本步模型的规则错误和干涉不能放过。
 4. `cad_checkpoint`，说明里写步号。
 5. 向用户报告：完成了什么、检查结果（没能检查的照实说未检查）、遗留问题、下一步。

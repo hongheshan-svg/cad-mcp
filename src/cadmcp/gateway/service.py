@@ -938,6 +938,19 @@ class CadService:
             lines.insert(0, "✅ 已建好：" + "、".join(names[:-1]))
         return "\n\n".join([*lines, *(row["markdown"] for row in shown if row.get("markdown"))])
 
+    def _undrawn_parts(self) -> tuple[list[str], int]:
+        """还没出图的自制零件（导入的原生件不算），以及自制零件总数。"""
+        own = {m.name for m in self._models().values()
+               if m.kind == "part" and m.spec.category not in {"purchased", "standard"}}
+        return [row["name"] for row in self._missing_part_drawings() if row["name"] in own], len(own)
+
+    def _drawing_progress(self, s: ChangeSession, name: str) -> str:
+        if breakdowns.load(s.root) is None:
+            return ""
+        missing, total = self._undrawn_parts()
+        return f"✅ 已出图：{name}（零件图 {total - len(missing)}/{total}）" + (
+            f"\n\n还要出零件图：{'、'.join(missing)}" if missing else "\n\n自制零件都有零件图了")
+
     def _breakdown_progress(self, s: ChangeSession) -> dict[str, Any]:
         plan = breakdowns.load(s.root)
         return {"breakdown": breakdowns.progress(plan, self.models[s.id])} if plan else {}
@@ -1086,7 +1099,11 @@ class CadService:
         result["workflow_topics"] = list(advice(spec, self.library, drawing_model=model.spec if model else None).topics)
         if spec.kind != "drawing" and (shown := thumbnails.rows([self._models()[spec.name]])):
             result["thumbnails"] = shown
-        if spec.kind != "drawing" and (text := self.progress_text(s, [spec.name], result.get("thumbnails", ()))):
+        if spec.kind == "drawing":
+            text = self._drawing_progress(s, result["name"])
+        else:
+            text = self.progress_text(s, [spec.name], result.get("thumbnails", ()))
+        if text:
             result["show_user"] = text
         if spec.kind == "drawing" and result.get("drawing_pdf_inspection"):
             from ..drawing_review import build_previews
@@ -5287,6 +5304,9 @@ class CadService:
             if pending := self._unresolved(s):
                 raise CadError(CHECKS_NOT_PASSED, f"接着画时这些模型的文件有问题、还没重建：{'、'.join(pending[:8])}",
                                hint="按恢复时返回的 changed_files 处理并重建，再提交", details={"unresolved": pending})
+            if self.require_breakdown and (undrawn := self._undrawn_parts()[0]):
+                raise CadError(CHECKS_NOT_PASSED, f"还有 {len(undrawn)} 个自制零件没有零件图，不能发布：{'、'.join(undrawn[:20])}",
+                               hint="用 cad_build_drawing 给每个零件各出一张图，再提交", details={"missing_part_drawings": undrawn})
             # 试算件和签署已失效的设计项目件不能提交、发布
             design_approval.verify_specs(design_approval.service_root(self),
                                          [m.spec for m in self._models().values() if m.spec is not None],

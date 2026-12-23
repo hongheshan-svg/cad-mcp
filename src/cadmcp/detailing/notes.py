@@ -14,6 +14,7 @@ from ..ir.counterbore_channels import counterbore_channels
 from ..ir.drawing import DrawingSpec
 from ..ir.resolve import ResolvedPart
 from .base import drawing_mass_label, scale_label, vc, VIEW_AXES, vrange
+from .geometry import text_width
 from .shaft_common import _shaft_dia_label
 
 
@@ -40,6 +41,20 @@ def parameter_notes(notes: list[str], parameters: dict[str, float]) -> list[str]
             raise CadError(SPEC_INVALID, f"malformed drawing note expression in {note!r}")
         rendered.append(line)
     return rendered
+
+
+def wrap_note(line: str, width_mm: float = 170.0) -> list[str]:
+    """过长的行折开，续行缩进；有空格时在空格处断，不拆开数字。"""
+    out = []
+    while line:
+        cut = len(line)
+        while cut > 1 and text_width(line[:cut], 3.5) > width_mm:
+            cut -= 1
+        if cut < len(line) and (space := line.rfind(" ", len(line) - len(line.lstrip()) + 1, cut + 1)) > cut * 2 // 3:
+            cut = space
+        out.append(line[:cut])
+        line = "   " + line[cut:].lstrip() if line[cut:].strip() else ""
+    return out
 
 
 def _dedupe_notes(extra: list[str], auto: list[str]) -> list[str]:
@@ -265,6 +280,15 @@ def _notes_and_title(spec: DrawingSpec, p: ResolvedPart, sheet: str, scale: floa
     for extra in _dedupe_notes([*review_notes, *mouth_notes, *custom], auto=notes):
         notes.append(f"{n}. {extra}")
         n += 1
+    if spec.dimensions != "none":
+        from .part import shape_pockets
+
+        shapes = shape_pockets(p)
+        if shapes:
+            notes.append(f"{n}. 异形凹槽各轮廓点到零件左边、下边的距离（X, Y），mm：")
+            n += 1
+        for number, points in shapes.values():
+            notes += wrap_note(f"轮廓{number}：" + " ".join(f"({x:g},{y:g})" for x, y in points))
     if spec.fit_deviations:
         notes = [with_deviations(line) for line in notes]
 

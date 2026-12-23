@@ -3,6 +3,9 @@
 ## 1.693.0
 
 - `DrawingSpec` 增加可选字段 `assembly_steps`（实验性）：装配步骤，每步 `parts`（顶层实例 ID 或图号）和 `do`。印在装配图技术要求下方，件号取明细表序号。填了以后 `bom_table`、`balloons` 不能关，每个顶层实例都要安排到某一步。
+- 填了 `assembly_steps` 的装配图同时印各件安装位置（自总装最左、最前、最低处量起；30 件以内）。
+- 零件图：不通的长圆槽标宽度、全长、方向和中心；顶面异形凹槽编号，轮廓点坐标写进技术要求（原来是外框尺寸和“轮廓按模型”）。
+- 行为变化：安装版里还有自制零件没有零件图时，`cad_change_commit` 返回 `CHECKS_NOT_PASSED`，`details.missing_part_drawings` 列出缺哪些；`cad_build_drawing` 返回 `show_user`（零件图进度）。
 - 行为变化：安装版里两件以上的装配出图不填 `assembly_steps` 时返回 `SPEC_INVALID`，`details.instances` 列出实例。
 
 ## 1.692.0

@@ -50,6 +50,37 @@ def _slot_locators(pr):
     return [(cx - dx, cy - dy), (cx + dx, cy + dy)]
 
 
+def shape_pockets(p) -> dict[str, tuple[int, list[tuple[float, float]]]]:
+    """顶面上、整个在外形内的异形（多边形）型腔：编号和各轮廓点到零件左边、下边的距离，写进技术要求。"""
+    if p.base_type != "extrude" or p.profile is None:
+        return {}
+    b, out = p.bbox, {}
+    for pk in p.pockets:
+        pr = pk["profile"]
+        if (pr.shape != "polygon" or pk["face"] != "top" or pk.get("at") is not None or pk.get("end_groove_axis")
+                or pk.get("entry_flare") or "width_tolerance" in pk or len(pr.outline) > 40
+                or not (b.xmin < pr.bbox2d[0] and pr.bbox2d[1] < b.xmax and b.ymin < pr.bbox2d[2] and pr.bbox2d[3] < b.ymax)):
+            continue
+        out[pk["name"]] = len(out) + 1, [(round(x - b.xmin, 3), round(y - b.ymin, 3)) for x, y in pr.outline]
+    return out
+
+
+def _blind_slot_text(p, pk) -> str | None:
+    """单独的不通长圆槽：大小、方向和中心位置都写在引线上。与孔或别的型腔重叠的（沉槽等）另有标注。"""
+    pr, b = pk["profile"], p.bbox
+    x0, x1, y0, y1 = pr.bbox2d
+    if (pr.shape != "slot" or pk["through"] or pk["face"] != "top" or pk.get("at") is not None or p.base_type != "extrude"
+            or "width_tolerance" in pk or pk.get("entry_flare")
+            or not (b.xmin < x0 and x1 < b.xmax and b.ymin < y0 and y1 < b.ymax)
+            or any(q is not pk and q["profile"].bbox2d[0] < x1 and x0 < q["profile"].bbox2d[1]
+                   and q["profile"].bbox2d[2] < y1 and y0 < q["profile"].bbox2d[3] for q in p.pockets)
+            or any(x0 < i.xyz[0] < x1 and y0 < i.xyz[1] < y1 for h in p.holes for i in h.instances)):
+        return None
+    angle, (cx, cy) = pr.data["angle"] % 180, pr.data["center"]
+    return (f"长圆槽 宽{pr.data['width']:g} 全长{pr.data['length']:g}" + (f" 方向{angle:g}°" if round(angle, 6) else "")
+            + f" 中心({cx - b.xmin:g}, {cy - b.ymin:g})")
+
+
 def _slot_size(pr):
     """长圆槽尺寸。正交槽两端圆心已有坐标尺寸，全长是参考尺寸（括号）。"""
     length, width, angle = pr.data["length"], pr.data["width"], pr.data["angle"] % 180
@@ -443,14 +474,17 @@ def plan_part_drawing(spec: DrawingSpec, p: ResolvedPart, today: date | None = N
                         continue
                     ordinates.setdefault((view, ax, 0.0), Dim(view, "ordinate", ax, 0.0, "0", f"ord:{view}.{ax}=0", lo))
             dims += sorted(ordinates.values(), key=lambda d: (d.view, d.axis, d.value))
+        shapes = shape_pockets(p)
         for pk in p.pockets:
             if "width_tolerance" in pk and "floor_thickness_tolerance" in pk:
                 continue
             pr = pk["profile"]
             model_contour = pr.shape == "polygon" or pk["name"] in open_rect_cuts
-            txt = ("槽" if pk.get("end_groove_axis") else "轮廓按模型" if model_contour
+            txt = ("槽" if pk.get("end_groove_axis") else f"轮廓{shapes[pk['name']][0]}" if pk["name"] in shapes
+                   else "轮廓按模型" if model_contour
                    else f"Φ{pr.data['diameter']:g}" if pr.shape == "circle"
                    else _slot_size(pr) if pk["name"] in plain_slots
+                   else blind if (blind := _blind_slot_text(p, pk))
                    else f"{pr.bbox2d[1] - pr.bbox2d[0]:g}×{pr.bbox2d[3] - pr.bbox2d[2]:g}")
             if "width_tolerance" in pk and open_rect_pocket_axis(p.profile, pk):
                 txt = "通槽"

@@ -18,7 +18,7 @@ from .bom import bom_left_box, bom_pages, bom_sheet_count, choose_bom_layout, sh
 from .dim_sheets import overall_dim_sheet
 from .geometry import (
     _box_hit, _leader_enters_box, dim_line_overlaps, text_width, _uv_sheet, view_overlaps)
-from .notes import parameter_notes, with_deviations
+from .notes import parameter_notes, with_deviations, wrap_note
 from .sheet_space import _balance_views, _fit_iso_beside_column
 from .views import GAP, _layout
 
@@ -395,7 +395,7 @@ def asm_notes(a: ResolvedAssembly) -> list[str]:
     return out
 
 
-def assembly_step_notes(steps, a: ResolvedAssembly, bom: list[dict[str, Any]], width_mm: float = 170.0) -> list[str]:
+def assembly_step_notes(steps, a: ResolvedAssembly, bom: list[dict[str, Any]]) -> list[str]:
     """装配步骤文字，件号取明细表序号。实例写错或有零件没安排到步骤里时报错。"""
     if not steps:
         return []
@@ -425,12 +425,7 @@ def assembly_step_notes(steps, a: ResolvedAssembly, bom: list[dict[str, Any]], w
             qty = r["qty"] if ids is None else len(ids)
             names.append(f"件{item}" + (f"（{r['title']}）" if r["title"] else "") + (f"×{qty:g}" if qty != 1 else ""))
         line = f"{n}) {'、'.join(names)}：{' '.join(step.do.split())}"
-        while line:  # 过长折行，续行缩进
-            cut = len(line)
-            while cut > 1 and text_width(line[:cut], 3.5) > width_mm:
-                cut -= 1
-            lines.append(line[:cut])
-            line = "   " + line[cut:] if line[cut:] else ""
+        lines += wrap_note(line)
     left = [i.id for i in a.instances if i.id not in placed]
     if unknown or left:
         raise CadError(SPEC_INVALID, "装配步骤和装配体对不上：" + "；".join(
@@ -438,6 +433,23 @@ def assembly_step_notes(steps, a: ResolvedAssembly, bom: list[dict[str, Any]], w
             + ([f"没安排到步骤里：{'、'.join(left)}"] if left else [])),
             hint="parts 填顶层实例 ID 或图号，每个件都要安排到某一步",
             details={"instances": {i.id: i.source.part_no for i in a.instances}})
+    return lines + _position_notes(a, row_of)
+
+
+def _position_notes(a: ResolvedAssembly, row_of: dict[str, dict[str, Any]], limit: int = 30) -> list[str]:
+    """各件装好后占的范围，自总装最左、最前、最低处量起。斜装件的范围不是实测值，不写数。"""
+    if not 2 <= len(a.instances) <= limit:
+        return []
+    lines = ["安装位置（自总装最左、最前、最低处量起，mm）："]
+    for i in sorted(a.instances, key=lambda i: row_of[i.id]["item"]):
+        r = row_of[i.id]
+        name = f"件{r['item']}" + (f"（{r['title']}）" if r["title"] else "")
+        if any(max(map(abs, row[:3])) < 1 - 1e-6 for row in i.transform[:3]):
+            lines += wrap_note(f"{name}：斜装，位置按模型")
+            continue
+        spans = [f"{label} {low - base:.6g}～{high - base:.6g}" for label, axis in (("左右", "x"), ("前后", "y"), ("高低", "z"))
+                 for (low, high), base in [([round(v, 2) for v in vrange(i.world_bbox, axis)], round(vrange(a.bbox, axis)[0], 2))]]
+        lines += wrap_note(f"{name}：" + "，".join(spans))
     return lines
 
 
