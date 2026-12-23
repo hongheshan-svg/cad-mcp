@@ -43,7 +43,7 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 Name: "autostart"; Description: "开机自动运行（最小化到托盘）"; GroupDescription: "启动："
 
-; 升级：同一 AppId 原地覆盖安装目录。卸载：只删安装目录和快捷方式。
+; 升级：先用旧版自带的卸载程序卸掉旧版（见 UninstallOld），再装新版。卸载：只删安装目录和快捷方式。
 ; 用户数据不在安装目录，升级和卸载都不碰：%APPDATA%\CadMCP（授权、设置、node.yaml、policy.yaml、日志）
 ; 和 %USERPROFILE%\cadmcp（inputs、workspaces、releases、design）。不要加指向它们的 [UninstallDelete]。
 [InstallDelete]
@@ -198,10 +198,62 @@ begin
   end;
 end;
 
+// 装新版前先卸掉旧版：旧版卸载程序只删它自己装的文件，用户放进安装目录的文件和安装目录外的数据都不动。
+// “所有用户”和“仅自己”两种装法各有一份登记，都要查，否则会同时留着两份程序。
+// 卸不掉（用户拒绝授权、文件被占用）不中断：同一目录的继续覆盖安装，别处的那份提示用户自己卸载。
+procedure UninstallOld(const AllUsers: Boolean);
+var
+  Key, Exe, Data: String;
+  Code, I: Integer;
+  Found: Boolean;
+begin
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{0552C534-30CA-4110-BF8A-466C03869D3A}_is1';
+  if AllUsers then
+    Found := RegQueryStringValue(HKLM, Key, 'UninstallString', Exe)
+  else
+    Found := RegQueryStringValue(HKCU, Key, 'UninstallString', Exe);
+  if not Found then
+    exit;
+  Exe := RemoveQuotes(Exe);
+  if not FileExists(Exe) then
+  begin
+    Log('UninstallOld: missing ' + Exe);
+    exit;
+  end;
+  WizardForm.StatusLabel.Caption := '正在卸载旧版本…';
+  if Exec(Exe, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) then
+    for I := 1 to 120 do  // 卸载程序最后才删自己，删掉才算卸完
+    begin
+      if not FileExists(Exe) then
+        break;
+      Sleep(500);
+    end;
+  if not FileExists(Exe) then
+  begin
+    Log('UninstallOld: done ' + Exe);
+    exit;
+  end;
+  Log('UninstallOld: failed ' + Exe + ', code ' + IntToStr(Code));
+  Data := RemoveBackslashUnlessRoot(ExtractFilePath(Exe));
+  if CompareText(Data, RemoveBackslashUnlessRoot(ExpandConstant('{app}'))) <> 0 then
+    SuppressibleMsgBox('电脑里还有一份旧版 CadMCP 没能自动卸载：' + #13#10 + Data + #13#10#13#10 +
+      '新版会继续安装。装好后请到“设置 → 应用”里卸载旧的那份。', mbInformation, MB_OK, IDOK);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
+var
+  RunKey, Command: String;
+  AutoStart: Boolean;
 begin
   if CurStep = ssInstall then
   begin
+    // 卸载旧版会删掉开机自启，用户原来开着的要还原
+    RunKey := 'Software\Microsoft\Windows\CurrentVersion\Run';
+    AutoStart := RegQueryStringValue(HKCU, RunKey, 'CadMCP', Command);
+    UninstallOld(True);
+    UninstallOld(False);
+    if AutoStart then
+      RegWriteStringValue(HKCU, RunKey, 'CadMCP', '"' + ExpandConstant('{app}') + '\CadMCP.exe" --minimized');
     RemoveOldFiles(ExpandConstant('{app}'));
     Installing := True;
   end;

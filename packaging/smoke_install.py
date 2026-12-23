@@ -1,4 +1,4 @@
-"""安装包验收（只在 Windows 打包机上跑）：干净安装 → 文件被别的程序占用时覆盖安装 → 自检 → 卸载。
+"""安装包验收（只在 Windows 打包机上跑）：干净安装 → 自动卸掉别处的旧版 → 文件被别的程序占用时覆盖安装 → 自检 → 卸载。
 
   python packaging/smoke_install.py dist/CadMCP-<版本>-windows-x64-setup.exe"""
 from __future__ import annotations
@@ -33,8 +33,8 @@ sys.stdin.read()
 """
 
 
-def install(setup: Path, app: Path, log: Path, tasks: str = "") -> None:
-    code = subprocess.run([str(setup), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", f"/TASKS={tasks}",
+def install(setup: Path, app: Path, log: Path, tasks: str = "", scope: str = "/CURRENTUSER") -> None:
+    code = subprocess.run([str(setup), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", scope, f"/TASKS={tasks}",
                            f"/DIR={app}", f"/LOG={log}"], timeout=600).returncode
     if code:
         print(log.read_text(encoding="utf-8-sig", errors="replace")[-6000:])
@@ -48,7 +48,17 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="cadmcp-install-", ignore_cleanup_errors=True) as folder:
         root = Path(folder).resolve()
         app = root / "app"
+        # 旧版装给所有用户、在别的目录：装新版时要自动卸掉，用户自己放进去的文件要留下
+        old = root / "old"
+        install(setup, old, root / "old.log", "autostart", "/ALLUSERS")
+        (old / "用户的文件.txt").write_text("keep", encoding="utf-8")
         install(setup, app, root / "first.log")
+        if [p.name for p in old.iterdir()] != ["用户的文件.txt"]:
+            print((root / "first.log").read_text(encoding="utf-8-sig", errors="replace")[-6000:])
+            raise SystemExit(f"旧版没有清干净，或误删了用户的文件：{sorted(p.name for p in old.iterdir())[:20]}")
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run") as key:
+            if str(app).lower() not in winreg.QueryValueEx(key, "CadMCP")[0].lower():
+                raise SystemExit("升级后开机自启没有保留到新版")
         targets = [p for name in LOCKED if (p := app / name).is_file()]
         fresh = {p: p.read_bytes() for p in targets}
         for p in targets:  # 装成“旧版本”：内容和安装包里的不同，必须换掉
@@ -100,7 +110,7 @@ def main() -> None:
             raise SystemExit(f"没人占用后旧文件没有清掉：{left}")
         subprocess.run([str(app / "cadmcp-cli.exe"), "selftest"], check=True, stdout=subprocess.DEVNULL, timeout=600)
         subprocess.run([str(app / "unins000.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], check=True, timeout=300)
-    print("安装、文件被占用时覆盖安装、安装后自检、卸载：通过")
+    print("安装、自动卸载旧版、文件被占用时覆盖安装、安装后自检、卸载：通过")
 
 
 if __name__ == "__main__":

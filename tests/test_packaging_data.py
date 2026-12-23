@@ -163,6 +163,8 @@ def test_installer_keeps_user_data_and_cleans_autostart():
     assert "[UninstallDelete]" not in code and "{userappdata}" not in code and "{%USERPROFILE}" not in code
     assert "AppId={{0552C534-30CA-4110-BF8A-466C03869D3A}" in code
     assert "ValueType: none" in code and "cadmcp-cli.exe" in code
+    # 装新版前先卸掉旧版，两种装法都查；开机自启要还原
+    assert "UninstallOld(True);\n    UninstallOld(False);\n    if AutoStart then" in code
 
 
 def test_selftest_passes_from_source():
