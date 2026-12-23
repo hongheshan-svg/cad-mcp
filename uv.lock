@@ -52,7 +52,7 @@ wheels = [
 
 [[package]]
 name = "cadmcp"
-version = "0.1.4"
+version = "0.0.1"
 source = { editable = "." }
 dependencies = [
     { name = "cryptography" },

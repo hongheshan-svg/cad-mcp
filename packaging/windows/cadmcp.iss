@@ -1,5 +1,5 @@
 ; CadMCP Windows 安装程序（Inno Setup 6）。由 packaging/build.py 调用：
-;   ISCC /DAppVersion=0.1.0 /DSourceDir=<nuitka 输出目录> /DOutputDir=dist /DCompany=... /DIconFile=... /DLicenseFile=... cadmcp.iss
+;   ISCC /DAppVersion=0.0.1 /DSourceDir=<nuitka 输出目录> /DOutputDir=dist /DCompany=... /DIconFile=... /DLicenseFile=... cadmcp.iss
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
@@ -45,7 +45,7 @@ Name: "autostart"; Description: "开机自动运行（最小化到托盘）"; Gr
 ; 用户数据不在安装目录，升级和卸载都不碰：%APPDATA%\CadMCP（授权、设置、node.yaml、policy.yaml、日志）
 ; 和 %USERPROFILE%\cadmcp（inputs、workspaces、releases、design）。不要加指向它们的 [UninstallDelete]。
 [InstallDelete]
-; 0.1.2 及以前带的 MFC 文件，程序不用
+; 早期测试版（0.1.x，已撤下）带的 MFC 文件，程序不用
 Type: files; Name: "{app}\mfc140u.dll"
 Type: files; Name: "{app}\win32ui.pyd"
 

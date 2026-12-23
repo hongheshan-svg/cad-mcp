@@ -306,6 +306,7 @@ class _ApplicationDispatch:
     def __init__(self, app, library, constants):
         self._app = app
         self._library = library
+        self.own_files = set()  # 本程序打开、激活或保存过的文件；其余可见窗口是用户自己打开的
         self._document_types = {constants.swDocPART: "IPartDoc", constants.swDocASSEMBLY: "IAssemblyDoc",
                                 constants.swDocDRAWING: "IDrawingDoc"}
 
@@ -344,13 +345,22 @@ class _ApplicationDispatch:
 
         @wraps(member)
         def document_result(*args, **kwargs):
+            if name == "OpenDoc6":
+                self.own_file(args[0])
             result = member(*args, **kwargs)
+            if name == "ActivateDoc3":  # 激活会让随装配载入的零件变成可见窗口
+                active = result[0] if isinstance(result, tuple) else result
+                if active is not None and (path := self._bind_document(active).GetPathName()):
+                    self.own_file(path)
             if isinstance(result, tuple):  # Keep out parameters from OpenDoc6 and ActivateDoc3.
                 document, *status = result
                 return (self._bind_document(document), *status)
             return self._bind_document(result)
 
         return document_result
+
+    def own_file(self, path):
+        self.own_files.add(str(Path(path).resolve()).casefold())
 
     def _bind_document(self, document):
         if document is None:
@@ -1950,7 +1960,7 @@ class SolidWorksAdapter(CadAdapter):
             yield
         finally:
             try:
-                self._unload_release_documents(self._open_documents().keys() - before)
+                self._unload_release_documents(self._opened_since(before))
                 if watch:
                     tracker.unloaded(256)
                     self._record_standalone_unload(tracker)
@@ -2371,7 +2381,7 @@ class SolidWorksAdapter(CadAdapter):
                 # block. Drop both references before CloseDoc, even on error.
                 active = None
                 release_document_references(ex)
-                self._unload_release_documents(set(self._open_documents()) - before)
+                self._unload_release_documents(self._opened_since(before))
             finally:
                 self.sw.SetCurrentWorkingDirectory(previous_dir)
 
@@ -3243,6 +3253,25 @@ class SolidWorksAdapter(CadAdapter):
                     resolved_paths[filename] = Path(filename).resolve()
                 documents[resolved_paths[filename]] = doc
         return documents
+
+    def _opened_since(self, before) -> set[Path]:
+        """这一步新出现、可以关掉的文件。用户同时在这个 SolidWorks 里打开的留着：关掉会丢没保存的修改。
+
+        随装配或图纸载入的零件没有自己的窗口（Visible 为 False），照常关闭。"""
+        own = getattr(self.sw, "own_files", None)
+        opened = {path: doc for path, doc in self._open_documents().items() if path not in before}
+        if not isinstance(own, set):
+            return set(opened)
+
+        def users(path, doc):
+            if str(path).casefold() in own:
+                return False
+            try:
+                return doc.Visible is True
+            except Exception:  # noqa: BLE001  读不到就按原来的规则关闭
+                return False
+
+        return {path for path, doc in opened.items() if not users(path, doc)}
 
     def unload_generated(self, paths: list[Path]) -> None:
         # The session can close referenced files along with their owner. Refresh

@@ -5760,6 +5760,8 @@ class SwExecutor:
         err = self.model.SaveAs3(str(path), 0, self.c.swSaveAsOptions_Silent)
         if err != 0 or not path.exists():
             raise OpFailed(f"SaveAs3 error {err} for {path}")
+        if isinstance(getattr(self.sw, "own_files", None), set):
+            self.sw.own_file(path)
         self.saved_path = path
         if ext.upper() == ".SLDDRW" and self.readback.get("balloon_items"):
             self._generated_balloon_sheet = path

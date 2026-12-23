@@ -1203,3 +1203,21 @@ def test_own_desktop_is_used_after_startup_completes(monkeypatch):
     monkeypatch.setattr(time, "sleep", lambda _: None)
     adapter._wait_started(App())
     assert not states
+
+
+def test_files_the_user_opened_meanwhile_stay_open(tmp_path):
+    """建模期间用户自己打开的窗口不关；本程序打开的和随装配载入的照常关。"""
+    from types import SimpleNamespace
+    from cadmcp.adapters.solidworks.adapter import SolidWorksAdapter, _ApplicationDispatch
+
+    api = SimpleNamespace(swDocPART=1, swDocASSEMBLY=2, swDocDRAWING=3)
+    app = SimpleNamespace(OpenDoc6=lambda *a: None)
+    sw = _ApplicationDispatch(app, None, api)
+    old, ours, loaded, users = (tmp_path.resolve() / f"{n}.SLDPRT" for n in ("old", "ours", "loaded", "users"))
+    sw.OpenDoc6(str(ours), 1, 1, "", 0, 0)
+    documents = {old: SimpleNamespace(Visible=True), ours: SimpleNamespace(Visible=True),
+                 loaded: SimpleNamespace(Visible=False), users: SimpleNamespace(Visible=True)}
+    adapter = SolidWorksAdapter.__new__(SolidWorksAdapter)
+    adapter.sw = sw
+    adapter._open_documents = lambda: documents
+    assert adapter._opened_since({old}) == {ours, loaded}
