@@ -169,7 +169,7 @@ def test_shaft_end_threads_are_on_drawing(tmp_path, name, inputs, code):
     drawing = next(d for d in result["drawings"] if d["model"] == part["name"])
     built = service.build(DrawingSpec.model_validate(drawing))
     assert built["rules"]["passed"], built["rules"]
-    text = "".join(f.read_text() for f in tmp_path.rglob(f"{part['name']}*.svg"))
+    text = "".join(f.read_text(encoding="utf-8") for f in tmp_path.rglob(f"{part['name']}*.svg"))
     model = service._get(part["name"]).resolved
     assert len(model.end_holes) == len(holes)
     for hole in model.end_holes:
