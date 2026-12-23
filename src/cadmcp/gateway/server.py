@@ -7,6 +7,7 @@ import gc
 import inspect
 import logging
 import sys
+import time
 import traceback
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor, wait
@@ -242,6 +243,9 @@ def serve_on_worker(make_service: Callable[[], CadService]) -> Iterator[MCPServe
 
 def _unless_stopping(worker, fn):
     return lambda: _stopped() if getattr(worker, "stopping", False) else fn()
+
+
+JOB_STATUS_WAIT_S = 20.0
 
 
 def _run_on_service_thread(fn):
@@ -2296,8 +2300,13 @@ def cad_get_structure(name: str, path: str = "", depth: int = 1, offset: int = 0
 @safe
 def cad_job_status(job_id: str | None = None) -> dict[str, Any]:
     """查询后台任务（background=true 提交的调用）：status = queued/running/done/failed/cancelled，
-    不传 job_id 列出最近任务。cancel_requested 表示已请求，cancel_effective 表示已确认取消。
+    还没做完时最多等 20 秒再返回，不用自己隔几秒查一次。不传 job_id 列出最近任务。cancel_requested 表示已请求，cancel_effective 表示已确认取消。
     cad_draw_parallel 在安全边界停止后保留已完成工作，先核对 result.error.details，再按原参数设 resume=true 续画。"""
+    worker = _service_thread
+    if job_id is not None and worker is not None:  # 等一会儿再回，免得 AI 每几秒问一次，白白占用对话额度
+        end = time.monotonic() + JOB_STATUS_WAIT_S
+        while _jobs.active(job_id) and time.monotonic() < end and not getattr(worker, "stopping", False):
+            time.sleep(.2)
     return _jobs.status(job_id)
 
 

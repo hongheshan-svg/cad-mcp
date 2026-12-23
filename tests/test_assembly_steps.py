@@ -96,3 +96,37 @@ def test_slanted_slot_and_shaped_pocket_are_fully_dimensioned(stand):
 def stand_part(svc, spec):  # noqa: F811
     svc.build(PartSpec.model_validate(spec))
     return svc._models()["Face"].resolved
+
+
+def test_review_package_cannot_be_signed_before_all_part_drawings(stand, tmp_path):
+    from cadmcp.design import approval
+    from cadmcp.gateway.release_gates import package_name, project_dir
+
+    def problems():
+        stand.prepare_review()
+        s = stand._session()
+        folder = project_dir(approval.service_root(stand), package_name(s))
+        return approval.Project(folder).get(approval.PACKAGE)["value"]["problems"]
+
+    server.cad_build_drawing(drawing(assembly_steps=STEPS))
+    assert any("没有零件图：Base、Post" in p for p in problems())
+    server.cad_build_drawing(DrawingSpec(model="Base"))
+    server.cad_build_drawing(DrawingSpec(model="Post"))
+    assert not any("零件图" in p for p in problems())
+
+
+def test_job_status_waits_for_a_running_job(monkeypatch):
+    import threading
+    import time
+    from types import SimpleNamespace
+
+    release = threading.Event()
+    monkeypatch.setattr(server, "_service_thread", SimpleNamespace(stopping=False))
+    monkeypatch.setattr(server, "JOB_STATUS_WAIT_S", .5)
+    key = server._jobs.submit("x", {}, lambda: release.wait(20) and {"ok": True})["job_id"]
+    began = time.monotonic()
+    assert server.cad_job_status(key)["status"] == "running" and time.monotonic() - began >= .5
+    monkeypatch.setattr(server, "JOB_STATUS_WAIT_S", 15)
+    threading.Timer(.3, release.set).start()
+    began = time.monotonic()
+    assert server.cad_job_status(key)["status"] == "done" and time.monotonic() - began < 5

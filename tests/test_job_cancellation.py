@@ -39,6 +39,7 @@ def test_background_stop_finishes_active_document_and_resumes_once(queue, svc, m
         return build(spec)
 
     monkeypatch.setattr(svc, "build", write)
+    monkeypatch.setattr(server, "JOB_STATUS_WAIT_S", 0)  # 任务做到一半时查状态，不等
     key = server.cad_draw_parallel(batch)["job_id"]
     try:
         assert started.wait(5)

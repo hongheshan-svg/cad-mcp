@@ -97080,7 +97080,7 @@
     "x-stability": "stable"
    },
    "post": {
-    "description": "查询后台任务（background=true 提交的调用）：status = queued/running/done/failed/cancelled，\n    不传 job_id 列出最近任务。cancel_requested 表示已请求，cancel_effective 表示已确认取消。\n    cad_draw_parallel 在安全边界停止后保留已完成工作，先核对 result.error.details，再按原参数设 resume=true 续画。",
+    "description": "查询后台任务（background=true 提交的调用）：status = queued/running/done/failed/cancelled，\n    还没做完时最多等 20 秒再返回，不用自己隔几秒查一次。不传 job_id 列出最近任务。cancel_requested 表示已请求，cancel_effective 表示已确认取消。\n    cad_draw_parallel 在安全边界停止后保留已完成工作，先核对 result.error.details，再按原参数设 resume=true 续画。",
     "operationId": "cad_job_status",
     "requestBody": {
      "content": {

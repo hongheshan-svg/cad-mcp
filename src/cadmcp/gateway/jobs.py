@@ -174,6 +174,11 @@ class JobManager:
             raise CadError("DOC_NOT_FOUND", f"job {job_id!r} not found", hint=f"jobs: {sorted(self._jobs)}")
         return job
 
+    def active(self, job_id: str) -> bool:
+        with self._lock:
+            job = self._jobs.get(job_id)
+            return job is not None and job.status in ("queued", "running")
+
     def status(self, job_id: str | None = None) -> dict[str, Any]:
         with self._lock:
             if job_id is None:

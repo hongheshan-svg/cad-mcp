@@ -483,6 +483,9 @@ def prepare(svc, s, adapter, views: dict[Path, list[Path]], change_note: str | N
                     built = {d["model"].casefold() for d in drawings}
                     if missing := [n for n in expected_drawings(project) if n not in built]:
                         problems.append(f"方案展开出的图纸还没建：{'、'.join(missing)}")
+                # 发布时也查这一条：先签后补图的话，签署会作废，工程师得再签一次
+                if svc.require_breakdown and (undrawn := svc._undrawn_parts()[0]):
+                    problems.append(f"还有自制零件没有零件图：{'、'.join(undrawn)}")
                 if GATE in s.policy.commit_requires:
                     problems += [f"装配 {r['name']}：{r['reason']}" for r in state.values() if not r["passed"]]
                 record = project.save(approval.PACKAGE, dict(
