@@ -24,30 +24,32 @@
 顶层 547 个模块 109475 行，其中 full-only 64461 行；learn/ 316 个 51767 行，其中 full-only 31224 行。
 full-only 按文件名前缀最多的是 row、jaw、drill、socket、pickup、traverse、indexed、slot、pin、port。
 
-## 现状（旧工具下线后）
+## 现状（下线工具和遗留模块清理后）
 
-227 个专用工具已下线。full 目录 149 个工具（脚本输出的“全部 139”只数 `server.py`，另有 10 个通用和设计工具），core 40 个。
+227 个专用工具已下线，下线后没有入口走到的模块、函数和对应测试也已删除。full 目录 149 个工具（脚本输出的“全部 139”只数 `server.py`，另有 10 个通用和设计工具），core 40 个。
 
 | 项 | 模块 | 行 |
 |---|---:|---:|
-| 合计 | 855 | 209570 |
-| core 路径用到 | 485 | 145509 |
-| 只有 full 目录用到 | 177 | 30327 |
-| 只有 import、没有入口函数走到 | 193 | 33734 |
+| 合计 | 669 | 167964 |
+| core 路径用到 | 485 | 141634 |
+| 只有 full 目录用到 | 158 | 23191 |
+| 只有 import、没有入口函数走到 | 26 | 3139 |
 | 只有测试用到 | 3 | 386 |
 | 谁都没用到 | 6 | 843 |
 
 “只有测试用到”的是 `learn/dwg.py`、`gateway/project_retention.py`、`virtual_sharp.py`（原因见下表）。“谁都没用到”的 6 个是 FreeCAD 进程内脚本，按裸名互相 import，实际在用。
 
-## 下线后只剩 import、没有入口走到（只列出，未删）
+## 只有 import、没有入口函数走到（26 个，保留）
 
-下面 156 个模块原来由 full 目录工具走到，现在只因被别的模块 import 而保留。静态分析按方法名过近似，删前要逐个确认有没有经 `adapter.x()` 之类的间接调用。
+`adapters.freecad.assembly`、`adapters.freecad.document`、`adapters.freecad.export_gui`、`adapters.freecad.step_shapes`、`adapters.freecad.techdraw`、`adapters.freecad.techdraw_assembly`、`adapters.solidworks.bend_arc`、`adapters.solidworks.bend_review`、`desktop.__main__`、`gateway.project_retention`、`learn.counterbore_plate`、`learn.dwg`、`learn.recessed_plate`、`learn.recessed_slots`、`learn.return_panel`、`learn.slot_bridge`、`learn.trial_flange_pin`、`learn.trial_pin`、`learn.trial_plate`、`port_order`、`project_brief`、`return_panel`、`seated_insert`、`slot_joint`、`support`、`virtual_sharp`。
 
-- adapters.solidworks（5）：`cylinder_poses`、`gauge_measurement`、`jaw_poses`、`rail_crop`、`socket_measurement`
-- catalogs（2）：`rail`、`socket`
-- gateway（3）：`drive_summary`、`link_gauge`、`sw_trial_pair`
-- learn（45）：`channel_guide_fit`、`counterbore_plate`、`drive_overlap`、`drive_project`、`face_drive`、`face_drive_slot`、`fitting_index`、`guide_correction`、`guide_fit`、`guide_motion`、`guide_pose`、`guide_retainer`、`guide_support`、`jaw_readback`、`key_export`、`link_anchor`、`orientation_ports`、`paired_span`、`pitch_design`、`pitch_link`、`placed_pair`、`port_tap`、`product_guides`、`rail_overlap`、`recessed_plate`、`register_drive`、`register_tip`、`rest_clamp`、`rest_direction`、`rest_slide`、`rest_travel`、`return_panel`、`scene_extension`、`seat_rework`、`seated_rotation`、`service_delta`、`service_routes`、`slide_fixings`、`slide_register`、`tool_neighbors`、`trial_flange_pin`、`trial_pin`、`trial_plate`、`trunnion`、`trunnion_slots`
-- 顶层（101）：`adjustable_plate`、`arm_flexure`、`axial_neighbors`、`axis_trial`、`bank_trace`、`blind_fastening`、`bridge_fastening`、`bridge_loads`、`bridge_stock`、`carrier_translation`、`channel_network`、`contact_passages`、`cylinder_poses`、`drive_project`、`face_drive`、`feed_buffer`、`gauge_readback`、`grip_loss`、`grip_stop`、`guide_substitution`、`handling_case`、`handoff_sweep`、`hex_key`、`jaw_bridge`、`jaw_land`、`jaw_load`、`jaw_motion`、`jaw_route`、`landing_stand`、`line_plan`、`link_gauge`、`locator_discovery`、`locator_envelope`、`locator_paths`、`opposed_pilots`、`pad_pressure`、`pad_ring`、`paired_span`、`pitch_design`、`pitch_link`、`pivot_sweep`、`port_depth`、`port_flat`、`port_installation`、`port_seat`、`post_preload`、`post_screws`、`post_trial`、`probe_seating`、`product_row`、`project_brief`、`radial_guide`、`rail_loads`、`rail_mount`、`rail_overlap`、`rail_parking`、`rail_translation`、`receiver_bank`、`receiver_bridge`、`receiver_cycle`、`receiver_moments`、`register_drive`、`return_panel`、`riser_stack`、`rod_setting`、`row_contact_panel`、`row_drive`、`row_footprint`、`row_handoff`、`row_holding`、`row_lift`、`row_moment`、`row_pad`、`row_payload`、`row_probe`、`row_registration`、`row_rest`、`row_transfer`、`row_traverse`、`screw_supply`、`shared_stage`、`slide_register`、`slide_support`、`slot_bridge`、`slot_joint`、`socket_cap_fit`、`socket_measurement`、`socket_sweep`、`socket_trial`、`station_allocation`、`station_support`、`support`、`support_measurement`、`timed_cylinder`、`transfer`、`traverse_bridge`、`traverse_guide`、`traverse_layout`、`traverse_options`、`tray_mount`、`trunnion`
+原因：FreeCAD 进程内脚本（适配器冻结）、`scripts/win` 的实机脚本用到、下线之前就只由测试或人直接调用的函数、被保留代码引用数据模型。
+
+清理时保留、以后可再看的：
+
+- 下线之前就没有入口走到的约 40 个函数（如 `learn/sw_saved_index`、`learn/production_titles` 的回读函数，`parallel.private_worker`），不属于本次下线范围。
+- `process_diagram.py` 的流程框图解析：原入口工具已下线，只剩 `station_input.read_slides(..., diagram)`，是读工艺流程可复用的能力，保留并改为直接测试它。
+- `learn/trial_pin.pin_use`、`learn/trial_flange_pin.flange_pin_use`：生成试件任务，对应的导出和 SW 出图仍在用。
 
 ## 拿不准、没有删
 

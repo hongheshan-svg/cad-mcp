@@ -164,6 +164,7 @@ core 外 336 个工具分四类。机器可读版：scratchpad 的 `slim_plan.js
 | 5 | C：法兰套筒、转台、钻削、封板 | 48 | 46 |
 | 6 | C：检修俯仰、成形型管、采购图核对、快照 | 33 | 37 |
 | 7 | 专题文档改写、接口版本与快照、D 按审定结果处理、全量测试 | D | 全量 |
+| 8 | 清理下线后没有入口走到的模块、函数和测试 | 0 | SW、Creo 全部＋引用到改动模块的 |
 
 第 0、1 批已做（未删任何旧工具）：公共内核几何函数在 `geom/brep.py`；21 个新方法在能力库
 （`registry/general.py`，新计算在 `mech/`），gripper-retention 并入 `method/gripper-grip`。
@@ -172,3 +173,4 @@ core 外 336 个工具分四类。机器可读版：scratchpad 的 `slim_plan.js
 
 每批里不再被任何保留代码引用的模块当批删（用 `scripts/module_usage.py` 复核），测试随模块删。
 
+**状态：第 0～8 批已完成。**现状数字见 `docs/MODULE_AUDIT.md`。
