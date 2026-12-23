@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import functools
 import gc
+import inspect
 import logging
 import sys
 import traceback
@@ -18,6 +19,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field, StrictFloat
 
 from .. import __version__
+from . import calllog
 from .checked_build import CheckedBuild, build_checked
 from ..step_change import StepChange
 from ..native_resize import SpanFamily
@@ -246,7 +248,10 @@ def _run_on_service_thread(fn):
     return worker.submit(_unless_stopping(worker, fn)).result() if worker is not None else fn()
 
 
-def _submit_job(tool, args, fn):
+def _submit_job(tool, args, work):
+    def fn():  # 提交时那次调用很快就返回，真正的用时和结果记在这里
+        return calllog.record(tool, args, work, note="（后台任务）")
+
     worker = _service_thread
     if worker is None:
         return _jobs.submit(tool, args, fn)
@@ -283,11 +288,15 @@ def safe(fn):
                 return CadError(NATIVE_ERROR, f"{type(e).__name__}: {e}",
                                 hint="内部错误，已记录；可重试或回滚").to_dict() | {"trace": traceback.format_exc(limit=3)}
 
-        if fn.__name__ in _JOB_FREE:
-            return execute()
-        if (job := _jobs.running()) is not None:
-            return busy(job)
-        return _run_on_service_thread(execute)
+        def dispatch():
+            if fn.__name__ in _JOB_FREE:
+                return execute()
+            if (job := _jobs.running()) is not None:
+                return busy(job)
+            return _run_on_service_thread(execute)
+        return calllog.record(fn.__name__, {**dict(zip(names, a)), **kw}, dispatch)
+
+    names = tuple(inspect.signature(fn).parameters)
     return wrapper
 
 

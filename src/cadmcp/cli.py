@@ -240,6 +240,9 @@ def main(argv: list[str] | None = None) -> int:
             uvicorn.run(app, host=host, port=int(port),
                         access_log=False)  # 访问日志会记下 /mcp/<令牌> 地址：关掉，令牌不落盘
         else:
+            from .gateway.calllog import watch_rejected
+
+            watch_rejected(focused or server)
             (focused or server).run("stdio")
     return 0
 

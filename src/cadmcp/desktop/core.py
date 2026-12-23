@@ -310,12 +310,14 @@ class ServiceThread:
                     cfg = uvicorn.Config(app, host="127.0.0.1", port=port, log_config=None,
                                          access_log=False)  # 访问日志会记下 /mcp/<令牌> 地址：关掉，令牌不落盘
                     self._server = Server(cfg)
+                    logging.getLogger("cadmcp").info("服务已启动，端口 %s，工具目录 %s", port, profile)
                     if not self._stopping:
                         self._server.run()
             except BaseException as e:  # noqa: BLE001  端口占用等：记下给界面显示
                 self.error = str(e) or type(e).__name__
                 logging.getLogger("cadmcp").exception("服务异常退出")
             finally:
+                logging.getLogger("cadmcp").info("服务已停止")
                 self.cad = None
                 # 走到这里 serve_on_worker 已退出：专用线程上的 CAD 调用都返回、COM 引用也已在该线程释放；
                 # 停止、启动失败、异常退出都交还占用。

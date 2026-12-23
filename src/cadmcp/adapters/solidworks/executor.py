@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import math
 import re
 import shutil
@@ -291,6 +292,17 @@ def release_document_references(ex):
     ex.model = None
 
 
+_LOG = logging.getLogger("cadmcp.sw")
+
+
+def _log_step(name, rec):
+    title = f"{name} 第 {rec['i'] + 1} 步 {rec['op']}" + (f" {rec['ref']}" if rec.get("ref") else "")
+    if rec["ok"]:
+        _LOG.debug("%s 完成，%d 毫秒", title, rec["ms"])
+    else:
+        _LOG.warning("%s 失败，%d 毫秒：%s\n入参 %s\n%s", title, rec["ms"], rec["error"], rec["args"], rec.get("trace", ""))
+
+
 def close_document(sw, ex):
     title = ex.model.GetTitle()
     if not title:
@@ -369,6 +381,7 @@ class SwExecutor:
                     status = "errors"
                     rec["ms"] = round((time.perf_counter() - t0) * 1000)
                     self.log.append(rec)
+                    _log_step(name, rec)
                     break
                 status = "warnings" if status == "ok" else status
                 if checked_holes and op.op in {"ordinate_dimensions", "through_hole_diameter", "record_plate_drawing"}:
@@ -376,6 +389,7 @@ class SwExecutor:
                     rec["error"] += "；孔尺寸未通过，禁止导出 PDF"
             rec["ms"] = round((time.perf_counter() - t0) * 1000)
             self.log.append(rec)
+            _log_step(name, rec)
         (out_dir / f"{name}.oplog.json").write_text(json.dumps(self.log, ensure_ascii=False, indent=1, default=str),
                                                      encoding="utf-8")
         platform_files.record(out_dir / f"{name}.oplog.json")
@@ -5764,6 +5778,7 @@ class SwExecutor:
         err = self.model.SaveAs3(str(path), 0, self.c.swSaveAsOptions_Silent)
         if err != 0 or not path.exists():
             raise OpFailed(f"SaveAs3 error {err} for {path}")
+        _LOG.info("SolidWorks 已保存 %s", path)
         if isinstance(getattr(self.sw, "own_files", None), set):
             self.sw.own_file(path)
         self.saved_path = path
