@@ -10,6 +10,7 @@ from ..dovetail import DovetailFit, screen_dovetail
 from ..ir.common import Strict
 from ..joint_preload import JointPreload, screen_joint_preload
 from ..linear_chain import LinearChain, plan_linear_chain
+from ..mech.grip import Retention
 from ..mount_play import MountPlay, screen_play
 from ..pneumatic_screen import Active, Duty, screen_duties
 from ..slot_layout import SlotLayout, plan_slot_layout
@@ -158,6 +159,32 @@ class GripperGripInput(Strict):
     jaw_force_N: Pos = Field(description="样本单指力（本气压、本夹持点长度）")
     finger_thickness_mm: Pos
     finger_width_mm: Pos
+    jaw_force_max_N: Pos | None = Field(None, description="最高气压下单指力，给出则手指强度和爪根力矩按它算")
+    retention: Retention | None = Field(None, description="失压/断电后的保持校核")
+
+
+def _gripper(r: GripperGripInput) -> dict[str, Any]:
+    base = r.model_dump(exclude={"jaw_force_max_N", "retention"})
+    out: dict[str, Any] = fixture_calc.gripper_grip(**base)
+    if r.jaw_force_max_N is None and r.retention is None:
+        return out
+    if r.jaw_force_max_N is not None:
+        if r.jaw_force_max_N < r.jaw_force_N:
+            raise ValueError("jaw_force_max_N 不得小于 jaw_force_N")
+        strong = fixture_calc.gripper_grip(**dict(base, jaw_force_N=r.jaw_force_max_N))
+        for key in ("jaw_moment_Nm", "finger_stress_MPa", "finger_deflection_mm"):
+            out[key] = strong[key]
+    if (held := r.retention) is not None:
+        use = None
+        if held.residual_jaw_force_N:
+            use = fixture_calc.gripper_grip(**dict(base, jaw_force_N=held.residual_jaw_force_N,
+                                                   accel_m_s2=held.stop_accel_m_s2))["combined_utilization"]
+        time_ok = held.guaranteed_hold_s >= held.required_hold_s
+        out["retention"] = dict(combined_utilization=use, time_ok=time_ok,
+                                holds=use is not None and use <= 1 and time_ok)
+    out["assumptions"] = ["残余力和保持时间取调用方给的下界"] if r.retention else ["手指按最大单指力"]
+    out["not_covered"] = ["泄漏随时间衰减的曲线", "沿夹持方向的惯性力"]
+    return out
 
 
 def _calc(kind: str):
@@ -338,11 +365,11 @@ METHODS: list[Method] = [
             stages=("concept", "detail")),
     _method("gripper-grip", "气爪夹持力与手指校核",
             "需要单指力 S·m(g+a)/(2μ)，偏载扭矩由两接触面扭转摩擦 (2/3)μNR 承受；两者按利用率线性叠加 ≤1（偏保守）；手指按悬臂梁 σ=6FL/(bt²)、"
-            "δ=FL³/(3EI)，爪根力矩 F·L。",
-            GripperGripInput, _ok(lambda r: fixture_calc.gripper_grip(**r.model_dump())),
+            "δ=FL³/(3EI)，爪根力矩 F·L。可另核失压保持。",
+            GripperGripInput, _ok(_gripper),
             dict(part_mass_kg=0.2, accel_m_s2=5, friction=0.2, safety_factor=4, cg_offset_mm=5, grip_length_mm=35,
                  pad_height_mm=10, pad_width_mm=24, jaw_force_N=40, finger_thickness_mm=4, finger_width_mm=24),
-            source="fixture_calc.py", functions=("grip",), tags=("气爪", "夹持力", "手指", "抓取"),
+            source="fixture_calc.py", functions=("grip",), tags=("气爪", "夹持力", "手指", "抓取", "断气保持", "掉件"),
             stages=("concept", "detail")),
 ]
 

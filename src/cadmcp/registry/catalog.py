@@ -16,7 +16,7 @@ from .model import Entry, Method
 
 ENTRY_POINT_GROUP = "cadmcp.registry"
 # 尚未提供的内置来源跳过；存在但导入出错照常抛出。
-BUILTIN = ("methods", "specs", "modules", "cards")
+BUILTIN = ("methods", "general", "specs", "modules", "cards")
 
 
 def default_sources() -> list[Any]:

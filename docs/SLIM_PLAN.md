@@ -156,14 +156,19 @@ core 外 336 个工具分四类。机器可读版：scratchpad 的 `slim_plan.js
 
 | 批 | 内容 | 工具 | 相关测试文件（约） |
 |---|---|---:|---:|
-| 0 | 把个案模块里的公共函数（如 `traverse_trial._walls`、`jaw_contact._difference`/`_patch`）迁到 `geom/`；去掉 `turned-review` 命令 | 0 | 设计流程、checked_build、step_change |
+| 0 | 把个案模块里的公共函数（如 `traverse_trial._walls`、`jaw_contact._difference`/`_patch`）迁到 `geom/` | 0 | 设计流程、checked_build、step_change |
 | 1 | B 的 22 个方法登记并补测试（旧工具暂留，结果对照） | 0 | 各方法测试 |
-| 2 | 删 B 旧工具；C“被现有方法/主流程/模板覆盖”三组 | 45+17 | 25＋B |
+| 2 | 去掉 `turned-review` 命令；删 B 旧工具；C“被现有方法/主流程/模板覆盖”三组 | 45+17 | 25＋B |
 | 3 | C：夹爪、供料交接、横移缸单元 | 45 | 85 |
 | 4 | C：试验板、长槽、背装螺钉试件 | 39 | 45 |
 | 5 | C：法兰套筒、转台、钻削、封板 | 48 | 46 |
 | 6 | C：检修俯仰、成形型管、采购图核对、快照 | 33 | 37 |
 | 7 | 专题文档改写、接口版本与快照、D 按审定结果处理、全量测试 | D | 全量 |
+
+第 0、1 批已做（未删任何旧工具）：公共内核几何函数在 `geom/brep.py`；21 个新方法在能力库
+（`registry/general.py`，新计算在 `mech/`），gripper-retention 并入 `method/gripper-grip`。
+删 C 类前仍须处理：D 类保留模块还整段引用着若干 C 类模块的业务函数（如 `post_trial`、`traverse_bridge`、
+`handoff_sweep`、`line_plan`），这些不是公共函数，随所在批次按 `module_usage.py` 复核。
 
 每批里不再被任何保留代码引用的模块当批删（用 `scripts/module_usage.py` 复核），测试随模块删。
 

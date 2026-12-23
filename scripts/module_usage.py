@@ -23,7 +23,7 @@ SRC = ROOT / "src"
 PKG = SRC / "cadmcp"
 SERVER = "cadmcp.gateway.server"
 # registry/catalog.py 用 f"{__package__}.{name}" 导入内置来源，静态看不出来
-DYNAMIC = {"cadmcp.registry.catalog": [f"cadmcp.registry.{n}" for n in ("methods", "specs", "modules", "cards")]}
+DYNAMIC = {"cadmcp.registry.catalog": [f"cadmcp.registry.{n}" for n in ("methods", "general", "specs", "modules", "cards")]}
 MODNAME = re.compile(r"^cadmcp(\.\w+)+$")
 
 
