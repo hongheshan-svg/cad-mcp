@@ -40,6 +40,8 @@ class Item(Strict):
     role: Text = Field(description="作用")
     size: Text = Field(description="关键尺寸或型号")
     material: str = ""
+    load: str = Field("", description="自制零件必填：最不利时受什么力、多大、怎么来的；不受力写明原因")
+    selection: str = Field("", description="外购件必填选型依据：工况要求、算出或查到的需要值、这款的能力和余量、比较过什么；没核厂家样本的写明未核")
     qty: int = Field(1, ge=1)
 
 
@@ -72,6 +74,8 @@ class Breakdown(Strict):
         out = []
         own = [i for i in self.items if i.kind != "purchased"]
         out += [f"{i.name} 没填 model" for i in own if not i.model]
+        out += [f"{i.name} 没写受力（load）" for i in own if i.kind == "part" and not i.load.strip()]
+        out += [f"{i.name} 没写选型依据（selection）" for i in self.items if i.kind == "purchased" and not i.selection.strip()]
         models = [i.model for i in own if i.model]
         if not own:
             out.append("items 里没有要建模的零件")
@@ -88,7 +92,7 @@ class Breakdown(Strict):
 def missing() -> CadError:
     return CadError(SPEC_INVALID, "还没有拆解，不能开始画：cad_change_begin 必须传 breakdown",
                     hint="单个零件也要拆解。先想清楚需求、零件和步骤，再带 breakdown 重新调用："
-                         "request 用户要什么；needs 每条需求怎么实现；items 零件表；steps 分步计划；priorities 安全、成本、制造、安装四项逐条怎么做到；assumptions 你假定的值")
+                         "request 用户要什么；needs 每条需求怎么实现；items 零件表（自制零件写 load 受力，外购件写 selection 选型依据）；steps 分步计划；priorities 安全、成本、制造、安装四项逐条怎么做到；assumptions 你假定的值")
 
 
 def check(breakdown: Breakdown) -> None:
@@ -103,9 +107,12 @@ def _cell(text: Any) -> str:
 def markdown(b: Breakdown, project: str) -> str:
     lines = [f"## {project} 拆解表", "", f"**要做什么**：{b.request}", "", "**需求怎么实现**", ""]
     lines += [f"- {n.need} → {n.how}" for n in b.needs]
-    lines += ["", "**零件表**", "", "| 名称 | 类型 | 作用 | 关键尺寸 | 材料 | 数量 | 装在 |", "|---|---|---|---|---|---|---|"]
-    lines += ["| " + " | ".join(map(_cell, (i.name, KINDS[i.kind], i.role, i.size, i.material, i.qty, i.parent))) + " |"
+    lines += ["", "**零件表**", "", "| 名称 | 类型 | 作用 | 关键尺寸 | 材料 | 数量 | 装在 | 受力 |", "|---|---|---|---|---|---|---|---|"]
+    lines += ["| " + " | ".join(map(_cell, (i.name, KINDS[i.kind], i.role, i.size, i.material, i.qty, i.parent, i.load))) + " |"
               for i in b.items]
+    if bought := [i for i in b.items if i.selection]:
+        lines += ["", "**外购件选型**（AI 写的依据，下单前按厂家样本核对）", ""]
+        lines += [f"- {i.name} {i.size}：{i.selection}" for i in bought]
     lines += ["", "**四项原则**（AI 写的依据，请核对）", ""]
     lines += [f"{n}. {title}：{getattr(b.priorities, key)}" for n, (key, title) in enumerate(PRIORITY.items(), 1)]
     lines += ["", "**分步计划**", ""]
@@ -160,5 +167,5 @@ def report(b: Breakdown, built: Collection[str], name: str, kind: str = "part") 
     if following := next((r for r in rows if not r["done"]), None):
         lines.append(f"接下来：第 {following['step']} 步“{following['do']}”，要建 {'、'.join(following['missing'])}")
     else:
-        lines.append("拆解表里的模型都建好了，接下来检查和出图")
+        lines.append("拆解表里的模型都建好了，接下来核算强度、检查和出图")
     return "\n\n".join(lines)

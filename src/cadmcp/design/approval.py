@@ -147,6 +147,18 @@ def _review_drawings(project: Project) -> tuple[dict, list, list]:
     if package.get("external"):
         listed = "；".join(f"{path}（{value[:16]}）" for path, value in sorted(package["external"].items()))
         rows.append(row("confirm", f"引用了工作区以外的文件（不随发布复制）：{listed}", "external", package["external"]))
+    if bought := package.get("purchased"):
+        rows.append(row("confirm", f"外购件选型（AI 写的依据，请按厂家样本核对型号和余量）：{'；'.join(bought)}", "purchased", bought))
+    strength = package.get("strength") or []
+    for r in strength:  # 会伤人的和公式算不了的逐条确认，其余合成一条
+        if r["injury"] or r["status"] == "engineer":
+            detail = "公式不适用，须由工程师另行核算" if r["status"] == "engineer" else "；".join([*r["results"], *r["notes"]])
+            rows.append(row("confirm", f"强度 {r['model']}{'（断了会伤人）' if r['injury'] else ''}：受力 {r['load']}。{detail}",
+                            f"strength:{r['model']}", [package.get("models"), r]))
+    if rest := [r for r in strength if not r["injury"] and r["status"] != "engineer"]:
+        rows.append(row("confirm", "强度（手算公式，不是有限元；请核对载荷和许用值）：" + "；".join(
+            f"{r['model']} {'不受力' if r['status'] == 'unloaded' else '已计算'}：{r['load']}" for r in rest),
+            "strength", [package.get("models"), rest]))
     for assembly in package["interference"]:
         name = assembly["name"]
         geometry = [package.get("models"), package.get("external")]

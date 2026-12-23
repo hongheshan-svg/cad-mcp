@@ -58,6 +58,8 @@ cad_build_checked → 校验和 cad_check_interference → cad_prepare_review �
 单独建模出图：先按上面列出拆解 → cad_get_conventions、cad_list_targets、cad_get_capabilities → cad_change_begin(output_dir=…, breakdown=…) →
 cad_build_part / cad_build_assembly / cad_build_drawing（spec 字段先用 cad_describe('data/part-spec') 等读取）→
 cad_validate、cad_check_interference、cad_verify_drawing → cad_change_commit。
+每个自制零件建完要用 cad_calc(kind="part_strength") 核算强度（写清最不利受力，拿不准就按会伤人算）；没算或没通过不能发布，没通过就改设计，不要改小载荷来凑。
+外购件要写 selection：气缸、丝杠、同步带、螺栓先用 cad_calc 算再选，其他方法用 cad_find 查；型号参数以厂家样本为准，没查到就写未核，不要编型号。
 装配图必须填 assembly_steps（按先后写每步装哪几件、怎么定位和固定），明细表和序号不要关；每个自制零件都要出零件图，缺一张就不能发布。
 图上的安装位置、凹槽坐标和槽尺寸是按规格写的文字，不随模型变：用户要改尺寸时改规格或参数后重建并重新出图；用户说在 CAD 里手动改过，先问清改了什么，写进规格再重出。
 任何结果里有 show_user（拆解表、进度、成品图）就原样贴进回复，每一步都要贴，不要攒到最后：用户靠它看过程。耗时调用传 background=true，用 cad_job_status 取结果。不要覆盖原始文件，出错先读 error.hint。

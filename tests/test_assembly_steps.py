@@ -78,6 +78,8 @@ def test_release_needs_a_drawing_for_every_made_part(stand):
         stand.commit("A01")
     assert "还要出零件图：Post" in server.cad_build_drawing(DrawingSpec(model="Base"))["show_user"]
     assert "自制零件都有零件图了" in server.cad_build_drawing(DrawingSpec(model="Post"))["show_user"]
+    for name in ("Base", "Post"):
+        server.cad_calc("part_strength", dict(model=name, status="unloaded", injury=False, load="样件，不受力"))
     assert server.cad_check_interference("Stand")["ok"]
     assert stand.commit("A01")["ok"]
 

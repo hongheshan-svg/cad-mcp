@@ -1,5 +1,11 @@
 # 接口 v1 变更记录
 
+## 1.695.0
+
+- `cad_calc` 增加 `kind="part_strength"`（实验性）：登记并计算自制零件的强度，几何取自当前规格；返回 `passed`、`missing`、`show_user`。
+- `breakdown.items` 增加 `load`（受力）；安装版新建会话时自制零件必填。增加 `selection`（选型依据）；外购件必填，签审时由工程师确认。
+- 行为变化：安装版里自制零件没核算强度或没通过时，签审包记为有问题，`cad_change_commit` 返回 `CHECKS_NOT_PASSED`，`details.strength` 列出原因。
+
 ## 1.694.0
 
 - `cad_job_status` 查未完成的任务时最多等 20 秒再返回，减少反复查询。

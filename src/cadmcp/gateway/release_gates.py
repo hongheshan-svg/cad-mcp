@@ -19,6 +19,7 @@ from ..design import approval
 from ..design.expand import expand_instance, mark_of
 from ..design.store import Project, project_dir
 from .. import platform_files
+from . import breakdown, strength
 from ..errors import CHECKS_NOT_PASSED, SPEC_INVALID, CadError
 from ..program import cli_name
 from ..registry.model import digest
@@ -359,11 +360,19 @@ def content(svc, s, adapter, state=None) -> str:
     state = interference_state(svc, s, adapter) if state is None else state
     files = shipped(svc, s, adapter)
     models = svc.models[s.id]
-    return digest(dict(files=files, specs={name: _spec_digest(m.spec) for name, m in models.items()
+    rows = strength.load(s.root)
+    return digest(dict(**({"strength": {n: r.model_dump(mode="json") for n, r in rows.items()}} if rows else {}),
+                       files=files, specs={name: _spec_digest(m.spec) for name, m in models.items()
                                            if m.spec is not None},
                        external=external_files(s, adapter),
                        interference={f: {k: r.get(k) for k in ("status", "hits", "placeholders", "ignored", "error")}
                                      for f, r in state.items()}))
+
+
+def purchased(s) -> list[str]:
+    """拆解表里外购件的选型依据，签审时确认。"""
+    plan = breakdown.load(s.root)
+    return [f"{i.name} {i.size}：{i.selection or '没写依据'}" for i in plan.items if i.kind == "purchased"] if plan else []
 
 
 def design_names(svc, s) -> list[str]:
@@ -486,11 +495,15 @@ def prepare(svc, s, adapter, views: dict[Path, list[Path]], change_note: str | N
                 # 发布时也查这一条：先签后补图的话，签署会作废，工程师得再签一次
                 if svc.require_breakdown and (undrawn := svc._undrawn_parts()[0]):
                     problems.append(f"还有自制零件没有零件图：{'、'.join(undrawn)}")
+                if svc.require_breakdown:
+                    problems += svc._strength_problems()
                 if GATE in s.policy.commit_requires:
                     problems += [f"装配 {r['name']}：{r['reason']}" for r in state.values() if not r["passed"]]
                 record = project.save(approval.PACKAGE, dict(
                     design=design, content=current, drawings=rows, problems=problems, change_note=note,
                     session=s.id, digests=shipped(svc, s, adapter),
+                    **({"purchased": bought} if (bought := purchased(s)) else {}),
+                    **({"strength": svc._strength()[0]} if strength.load(s.root) else {}),
                     models=_documents(s, adapter, ("part", "assembly")),
                     files=sorted(shipped(svc, s, adapter)), imported=imported(svc, s, adapter),
                     external=external_files(s, adapter),

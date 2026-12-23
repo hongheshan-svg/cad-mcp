@@ -13825,7 +13825,8 @@
        "seat_fit",
        "insert_fit",
        "groove_fit",
-       "blind_screw"
+       "blind_screw",
+       "part_strength"
       ],
       "title": "Kind",
       "type": "string"
@@ -14068,6 +14069,12 @@
       "title": "Kind",
       "type": "string"
      },
+     "load": {
+      "default": "",
+      "description": "自制零件必填：最不利时受什么力、多大、怎么来的；不受力写明原因",
+      "title": "Load",
+      "type": "string"
+     },
      "material": {
       "default": "",
       "title": "Material",
@@ -14116,6 +14123,12 @@
       "description": "作用",
       "minLength": 1,
       "title": "Role",
+      "type": "string"
+     },
+     "selection": {
+      "default": "",
+      "description": "外购件必填选型依据：工况要求、算出或查到的需要值、这款的能力和余量、比较过什么；没核厂家样本的写明未核",
+      "title": "Selection",
       "type": "string"
      },
      "size": {
@@ -89330,7 +89343,7 @@
  "info": {
   "description": "与 MCP 工具一一对应；单位 mm/deg/kg；返回信封 ok/error。错误码见 /v1/interface。",
   "title": "CAD-MCP REST API",
-  "version": "1.694.0"
+  "version": "1.695.0"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -90081,7 +90094,7 @@
   },
   "/v1/tools/cad_calc": {
    "post": {
-    "description": "工程初算，返回公式和计算书（有变更会话时计算书存入工作区并随版本发布）。\n    cylinder: load_kg 或 force_N, orientation horizontal|vertical, stroke_mm, pressure_MPa=0.5, direction push|pull\n    screw_drive: load_kg, stroke_mm, speed_mm_s, accel_time_s=0.2, orientation, lead_mm(可选), screw_diameter_mm=16\n    belt_drive: load_kg, stroke_mm, speed_mm_s, accel_time_s=0.2, pulley_pd_mm=30\n    bolt: size(M6), count, grade 8.8|10.9|12.9, tension_N, shear_N。均载初筛，不给出扭矩。\n    预紧离散、组合工况与防松依据另用 cad_run('method/joint-preload') 核对。\n    blind_screw: 盲螺孔头下长度 length、头下支承面至攻牙件入口距离 grip、螺纹深 thread_depth、\n    底钻直段深 pilot_depth 各填 *_mm。核极限时四项均加 *_lower_mm、*_upper_mm 带符号偏差。\n    可填 min_projection_mm、min_thread_margin_mm。仅核轴向几何，冲突阻止计算书发布。\n    给出最小伸入后，length_window 和 grip_window 分别反算单独改变头下长或夹持厚度的名义区间，\n    保持偏差不变，min_inclusive、max_inclusive 标明端点能否取到。实际规格须复算。\n    slot_travel: slots 数组，每项填 width_mm、center_distance_mm（两端圆心距）、rod_diameter_mm、\n    axial_offset_mm、transverse_offset_mm。偏移为杆心减槽中点，求平行槽中杆相对槽的共同位移区间，仅限几何。\n    可选 plate_probe_margin_mm 生成固定杆、移动槽板的五个虚拟干涉试验姿态，包含两处故意越界。\n    可选 plate_sweep 提供槽板位移 lower_mm、upper_mm、等截面贯穿厚度 engagement_mm、径向预留 reserve_mm，\n    返回预留后的槽板区间、两端名义穿入体积及各槽正负端最小加长量。仅适用于互不连通的平行直通槽和定径杆。\n    directed_slot_travel: axis 取 x 或 y，moving 取 plate 或 rods。slots 每项填槽向 axis、\n    width_mm、center_distance_mm、rod_diameter_mm、dx_mm 和 dy_mm（杆心减槽中点）。求正交槽共同位移。\n    seat_fit: 气缸座开口槽 channel_width_mm、root_radius_mm、孔心至端壁 end_distance_mm、\n    shoulder_diameter_mm、across_flats_mm、bore_diameter_mm、pilot_diameter_mm，可选平移量上界 offset_bound_mm、绕导向轴对称转角上界 rotation_bound_deg（0～90°）。\n    可成对填写成品孔径下限 bore_min_mm 和导向外径上限 pilot_max_mm，均为表面处理后的绝对直径。\n    可另传完整成品轮廓极限组 channel_width_min_mm、end_distance_min_mm、root_radius_max_mm、\n    shoulder_diameter_max_mm、across_flats_max_mm。以上均为绝对尺寸，未给的组按名义值处理。\n    可给正数 required_gap_mm，按安装后间隙反算成品槽宽下限和当前槽宽下的总转角上限 max_total_angle_deg（含姿态偏角，零度不满足时为 null）。导向或端壁不足时返回阻碍项，不能仅靠加宽解决。\n    可选 pose 含 seat_transform_mm、bore_mouth_mm、bore_axis、wall_normal 和 part_transform_mm、pilot_shoulder_mm、pilot_axis、flat_normal。\n    两个 4×4 矩阵从各自局部系到同一装配系，点和单位方向用局部坐标。给出姿态时两个上界均为附加偏差。\n    可选轴向检查须同传槽深 channel_depth_mm、从肩部起的削平段长 flat_length_mm、孔段厚度 bore_length_mm、导向长 pilot_length_mm。\n    孔轴从槽底指向槽口。可加肩至锁母承压面跨度 nut_span_mm 和轴向附加偏移上界 axial_offset_bound_mm。\n    groove_fit: 平行直壁槽和立柱 groove、post 各填 *_mm、*_lower_mm、*_upper_mm（带符号偏差），\n    另填 offset_bound_mm、min_side_gap_mm、max_total_gap_mm，反推同一验收工序的槽宽范围。\n    insert_fit: 圆柱嵌件自由态极限配合。孔径 bore、外径 insert、孔深 depth、长度 length 各填\n    *_mm、*_lower_mm、*_upper_mm（后两项为带符号偏差），可选轴线平移上界 offset_bound_mm。\n    明确要求极限下仍凸出或留正间隙时，分别启用 require_positive_projection、require_positive_clearance。\n    同心 U 口封板可追加 mouth_width_mm、mouth_inset_mm、lip_radius_mm、cover_thickness_mm、back_round_mm、\n    end_round_mm 六项，计算自由态重叠体积和名义形心。仅适用直壁范围、零偏心、封板贴座，不能推断压紧力或密封。\n    parameter_bindings 可按数值输入名指定登记模型和参数名，例如 stroke_mm 对应 {\"model\":\"Lift\", \"parameter\":\"Stroke\"}。\n    groove_fit 可绑定两张工程图的尺寸计划。model 为图名，parameter 为 @dim:PressSeat.width:nominal\n    或 @dim:overall_y:nominal，槽与柱各需同时绑定 nominal、lower、upper。另查原生复开证据。\n    绑定可在建模前指定。cad_prepare_review 复算工作区计算书，并显示关联参数的本版值及差异。\n    默认工况仅用于初算。selection 仅供查询候选件，双作用气缸需用 cad_run('method/pneumatic-duties') 逐实例核对，选型由工程师确认。",
+    "description": "工程初算，返回公式和计算书（有变更会话时计算书存入工作区并随版本发布）。\n    cylinder: load_kg 或 force_N, orientation horizontal|vertical, stroke_mm, pressure_MPa=0.5, direction push|pull\n    screw_drive: load_kg, stroke_mm, speed_mm_s, accel_time_s=0.2, orientation, lead_mm(可选), screw_diameter_mm=16\n    belt_drive: load_kg, stroke_mm, speed_mm_s, accel_time_s=0.2, pulley_pd_mm=30\n    bolt: size(M6), count, grade 8.8|10.9|12.9, tension_N, shear_N。均载初筛，不给出扭矩。\n    预紧离散、组合工况与防松依据另用 cad_run('method/joint-preload') 核对。\n    blind_screw: 盲螺孔头下长度 length、头下支承面至攻牙件入口距离 grip、螺纹深 thread_depth、\n    底钻直段深 pilot_depth 各填 *_mm。核极限时四项均加 *_lower_mm、*_upper_mm 带符号偏差。\n    可填 min_projection_mm、min_thread_margin_mm。仅核轴向几何，冲突阻止计算书发布。\n    给出最小伸入后，length_window 和 grip_window 分别反算单独改变头下长或夹持厚度的名义区间，\n    保持偏差不变，min_inclusive、max_inclusive 标明端点能否取到。实际规格须复算。\n    slot_travel: slots 数组，每项填 width_mm、center_distance_mm（两端圆心距）、rod_diameter_mm、\n    axial_offset_mm、transverse_offset_mm。偏移为杆心减槽中点，求平行槽中杆相对槽的共同位移区间，仅限几何。\n    可选 plate_probe_margin_mm 生成固定杆、移动槽板的五个虚拟干涉试验姿态，包含两处故意越界。\n    可选 plate_sweep 提供槽板位移 lower_mm、upper_mm、等截面贯穿厚度 engagement_mm、径向预留 reserve_mm，\n    返回预留后的槽板区间、两端名义穿入体积及各槽正负端最小加长量。仅适用于互不连通的平行直通槽和定径杆。\n    directed_slot_travel: axis 取 x 或 y，moving 取 plate 或 rods。slots 每项填槽向 axis、\n    width_mm、center_distance_mm、rod_diameter_mm、dx_mm 和 dy_mm（杆心减槽中点）。求正交槽共同位移。\n    seat_fit: 气缸座开口槽 channel_width_mm、root_radius_mm、孔心至端壁 end_distance_mm、\n    shoulder_diameter_mm、across_flats_mm、bore_diameter_mm、pilot_diameter_mm，可选平移量上界 offset_bound_mm、绕导向轴对称转角上界 rotation_bound_deg（0～90°）。\n    可成对填写成品孔径下限 bore_min_mm 和导向外径上限 pilot_max_mm，均为表面处理后的绝对直径。\n    可另传完整成品轮廓极限组 channel_width_min_mm、end_distance_min_mm、root_radius_max_mm、\n    shoulder_diameter_max_mm、across_flats_max_mm。以上均为绝对尺寸，未给的组按名义值处理。\n    可给正数 required_gap_mm，按安装后间隙反算成品槽宽下限和当前槽宽下的总转角上限 max_total_angle_deg（含姿态偏角，零度不满足时为 null）。导向或端壁不足时返回阻碍项，不能仅靠加宽解决。\n    可选 pose 含 seat_transform_mm、bore_mouth_mm、bore_axis、wall_normal 和 part_transform_mm、pilot_shoulder_mm、pilot_axis、flat_normal。\n    两个 4×4 矩阵从各自局部系到同一装配系，点和单位方向用局部坐标。给出姿态时两个上界均为附加偏差。\n    可选轴向检查须同传槽深 channel_depth_mm、从肩部起的削平段长 flat_length_mm、孔段厚度 bore_length_mm、导向长 pilot_length_mm。\n    孔轴从槽底指向槽口。可加肩至锁母承压面跨度 nut_span_mm 和轴向附加偏移上界 axial_offset_bound_mm。\n    groove_fit: 平行直壁槽和立柱 groove、post 各填 *_mm、*_lower_mm、*_upper_mm（带符号偏差），\n    另填 offset_bound_mm、min_side_gap_mm、max_total_gap_mm，反推同一验收工序的槽宽范围。\n    insert_fit: 圆柱嵌件自由态极限配合。孔径 bore、外径 insert、孔深 depth、长度 length 各填\n    *_mm、*_lower_mm、*_upper_mm（后两项为带符号偏差），可选轴线平移上界 offset_bound_mm。\n    明确要求极限下仍凸出或留正间隙时，分别启用 require_positive_projection、require_positive_clearance。\n    同心 U 口封板可追加 mouth_width_mm、mouth_inset_mm、lip_radius_mm、cover_thickness_mm、back_round_mm、\n    end_round_mm 六项，计算自由态重叠体积和名义形心。仅适用直壁范围、零偏心、封板贴座，不能推断压紧力或密封。\n    part_strength: 零件强度核算，每个自制零件建完都要做，没做或没通过不能发布。params 填 model、status、load、injury、calcs。\n    status: calculated 用公式算；unloaded 不受力；engineer 公式不适用，交工程师核。injury 写断了会不会伤人，拿不准填 true。\n    calcs 每项 {name, kind, inputs, criteria}。kind: beam_cantilever、beam_simple（load_N、length_mm，截面 width_mm+thickness_mm 或 diameter_mm）、\n    shaft_combined（diameter_mm、bending_Nm、torque_Nm）、pin_joint（force_N、diameter_mm、bearing_length_mm、shear_planes）、\n    column_buckling（force_N、length_mm、end_factor、截面）、plate_circular_clamped、plate_circular_simple（pressure_MPa、diameter_mm、thickness_mm）。\n    几何量绑定模型 {\"part\": model, \"path\": \"bbox.x\"}（或 base.*、features.<名>.*、parameters.<名>、thickness），其余填\n    {\"value\", \"unit\", \"origin\": \"assumed|calculated\", \"basis\"}。库内没有的 E_MPa、poisson、yield_MPa 也这样给。\n    criteria 如 {\"result\": \"stress_MPa\", \"op\": \"<=\", \"safety_factor\": {\"value\": 2.0, \"origin\": \"assumed\", \"basis\": \"…\"}}，材料没有库内屈服强度时改给 limit。\n    对屈服的安全系数不低于 2，会伤人的不低于 4。形状复杂时按最弱截面偏保守简化，简化不了用 engineer，不要硬套。\n    parameter_bindings 可按数值输入名指定登记模型和参数名，例如 stroke_mm 对应 {\"model\":\"Lift\", \"parameter\":\"Stroke\"}。\n    groove_fit 可绑定两张工程图的尺寸计划。model 为图名，parameter 为 @dim:PressSeat.width:nominal\n    或 @dim:overall_y:nominal，槽与柱各需同时绑定 nominal、lower、upper。另查原生复开证据。\n    绑定可在建模前指定。cad_prepare_review 复算工作区计算书，并显示关联参数的本版值及差异。\n    默认工况仅用于初算。selection 仅供查询候选件，双作用气缸需用 cad_run('method/pneumatic-duties') 逐实例核对，选型由工程师确认。",
     "operationId": "cad_calc",
     "requestBody": {
      "content": {

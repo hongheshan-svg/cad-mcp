@@ -51,7 +51,7 @@ from ..native_bom import part_bom_kind, property_key
 from ..view_dimensions import ViewDimensionCheck, verify_view_dimensions
 from ..interference import measured_interferences, verify_interferences
 from . import breakdown as breakdowns
-from . import release_gates, resume
+from . import release_gates, resume, strength
 from ..ir import AssemblySpec, DrawingSpec, PartSpec, ViewSpec
 from ..design_workflow import advice
 from ..ir.assembly_resolve import (fit_gaps, gear_pairs, part_fits, part_revolve, Mat, ResolvedAssembly, SourceInfo, aabb_interference, interface_check, revolve_interference,
@@ -943,6 +943,46 @@ class CadService:
         own = {m.name for m in self._models().values()
                if m.kind == "part" and m.spec.category not in {"purchased", "standard"}}
         return [row["name"] for row in self._missing_part_drawings() if row["name"] in own], len(own)
+
+    def part_strength(self, params: dict[str, Any]) -> dict[str, Any]:
+        """登记一个零件的强度核算并立即计算。没通过也存下，改尺寸或改核算后重算。"""
+        s = self._session()
+        row = strength.parse(params)
+        with self._target(s.target_id).lock:
+            model = self._models().get(row.model)
+            if model is None or model.kind != "part" or model.spec is None:
+                raise CadError(DOC_NOT_FOUND, f"没有零件 {row.model}", hint="先建零件再核算")
+            strength.save(s.root, row)
+            results, missing = self._strength()
+            text = strength.markdown(results, missing)
+            (s.work.parent / strength.TABLE if s.output_dir else s.out / strength.TABLE).write_text(text, encoding="utf-8")
+            s.log("part_strength", {"model": row.model})
+        done = next((r for r in results if r["model"] == row.model), None) or strength.evaluate(row, model.spec)
+        return {"ok": True, "kind": "part_strength", "passed": not done["problems"], "result": done, "missing": missing,
+                "show_user": strength.markdown([done], missing),
+                **({"next": "没通过：加大危险截面、换材料或减载，改完重新核算；不要改小载荷或许用值来凑"} if done["problems"] else {})}
+
+    def _strength(self) -> tuple[list[dict[str, Any]], list[str]]:
+        """自制零件按当前规格算出的强度结果，以及还没核算的零件。"""
+        s = self._session()
+        rows, results, missing = strength.load(s.root), [], []
+        tracked = self._target(s.target_id).adapter.tracks_native_specs
+        for m in self._models().values():
+            if m.kind != "part" or m.spec is None or m.spec.category in {"purchased", "standard"}:
+                continue
+            if m.name not in rows:
+                missing.append(m.name)
+                continue
+            done = strength.evaluate(rows[m.name], m.spec)
+            if tracked and (m.edited_outside_spec or m.spec_basis_sha256 and _sha256(m.file) != m.spec_basis_sha256):
+                done["problems"].append("模型在规格之外改过，核算用的尺寸可能不对；写进规格重建后再算")
+            results.append(done)
+        return results, missing
+
+    def _strength_problems(self) -> list[str]:
+        results, missing = self._strength()
+        return ([f"还没核算强度：{'、'.join(missing)}"] if missing else []) + [
+            f"{r['model']} 强度没通过：{'；'.join(r['problems'][:3])}" for r in results if r["problems"]]
 
     def _drawing_progress(self, s: ChangeSession, name: str) -> str:
         if breakdowns.load(s.root) is None:
@@ -3923,6 +3963,9 @@ class CadService:
                 report["source_review"] = validation["source_review"]
             if plan := breakdowns.load(session.root):
                 report["stated_priorities"] = plan.priorities.model_dump()
+            if self.require_breakdown:
+                results, missing = self._strength()
+                report["part_strength"] = {"results": results, "missing": missing}
             report["design_review"] = design_review(report)
             previews = render_sheet_previews(stage, entries)
             if previews:
@@ -5309,6 +5352,9 @@ class CadService:
             if self.require_breakdown and (undrawn := self._undrawn_parts()[0]):
                 raise CadError(CHECKS_NOT_PASSED, f"还有 {len(undrawn)} 个自制零件没有零件图，不能发布：{'、'.join(undrawn[:20])}",
                                hint="用 cad_build_drawing 给每个零件各出一张图，再提交", details={"missing_part_drawings": undrawn})
+            if self.require_breakdown and (weak := self._strength_problems()):
+                raise CadError(CHECKS_NOT_PASSED, "安全第一：强度没有核算完，不能发布。" + "；".join(weak[:8]),
+                               hint="每个自制零件用 cad_calc(kind=\"part_strength\") 核算；没通过的改设计", details={"strength": weak})
             # 试算件和签署已失效的设计项目件不能提交、发布
             design_approval.verify_specs(design_approval.service_root(self),
                                          [m.spec for m in self._models().values() if m.spec is not None],

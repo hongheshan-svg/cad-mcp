@@ -95,6 +95,9 @@ cad_change_begin 必须传 output_dir，图纸保存到那里：填 AI 软件当
 先拆解再建模：把拆解表填进 cad_change_begin 的 breakdown（需求怎么实现、零件表、分步计划、四项原则、假定值；单个零件也要），返回的 show_user 原样发给用户看，然后才开始画。四项原则按先后：安全第一、成本第二、易于制造、易于安装，写清本设计怎么做到，后项不抵前项。分步计划写编号、每步做什么、完成标准，一般一个子装配一步，最后总装。拆解完成后分步实现，不必等确认（用户要求先看方案的除外）。任何结果里有 show_user 就原样贴进回复，每一步都要贴。
 分步实现一次只做一步：建本步零件 → 本步装配 → cad_validate 和 cad_check_interference → cad_checkpoint → 向用户报告（完成了什么、检查结果、遗留问题、下一步），接着做下一步（用户要求逐步确认时才停）。本步有 error 先修好。新对话或中断后先用 cad_change_status 看未完成的会话，用 cad_change_begin(existing="continue") 接着原来的画，不要另起重画。单个零件不用分步。细则见 cad_get_workflow(topics=["main-flow#分步实现"])。
 
+每个自制零件建完要用 cad_calc(kind="part_strength") 核算强度（写清最不利受力，拿不准就按会伤人算）；没算或没通过不能发布，没通过就改设计，不要改小载荷来凑。
+外购件要写 selection：气缸、丝杠、同步带、螺栓先用 cad_calc 算再选，其他方法用 cad_find 查；型号参数以厂家样本为准，没查到就写未核，不要编型号。
+
 通用机械设计技能随 MCP 提供，无需客户端另装。只有产品与流程时用 cad_plan_workflow(specs=[], activities=["new-design"])；从历史样本提炼方法用 learn-method。将 topics 交给 cad_get_workflow。有规格后按实际特征重新规划。逐项复核 pending，专题选择不改变工程校验。
 
 公司习惯：设计前调用一次 cad_get_conventions，按已确认的公司习惯选材料、热处理、编号格式、技术要求原文和配合；
@@ -1741,7 +1744,7 @@ def cad_plan_translation_cycle(request: TranslationCycle) -> dict[str, Any]:
 @mcp.tool(annotations=WR)
 @safe
 def cad_calc(kind: Literal["cylinder", "screw_drive", "belt_drive", "bolt", "slot_travel", "directed_slot_travel",
-                           "seat_fit", "insert_fit", "groove_fit", "blind_screw"], params: dict[str, Any],
+                           "seat_fit", "insert_fit", "groove_fit", "blind_screw", "part_strength"], params: dict[str, Any],
              parameter_bindings: dict[str, CalculationParameterBinding] | None = None) -> dict[str, Any]:
     """工程初算，返回公式和计算书（有变更会话时计算书存入工作区并随版本发布）。
     cylinder: load_kg 或 force_N, orientation horizontal|vertical, stroke_mm, pressure_MPa=0.5, direction push|pull
@@ -1778,11 +1781,24 @@ def cad_calc(kind: Literal["cylinder", "screw_drive", "belt_drive", "bolt", "slo
     明确要求极限下仍凸出或留正间隙时，分别启用 require_positive_projection、require_positive_clearance。
     同心 U 口封板可追加 mouth_width_mm、mouth_inset_mm、lip_radius_mm、cover_thickness_mm、back_round_mm、
     end_round_mm 六项，计算自由态重叠体积和名义形心。仅适用直壁范围、零偏心、封板贴座，不能推断压紧力或密封。
+    part_strength: 零件强度核算，每个自制零件建完都要做，没做或没通过不能发布。params 填 model、status、load、injury、calcs。
+    status: calculated 用公式算；unloaded 不受力；engineer 公式不适用，交工程师核。injury 写断了会不会伤人，拿不准填 true。
+    calcs 每项 {name, kind, inputs, criteria}。kind: beam_cantilever、beam_simple（load_N、length_mm，截面 width_mm+thickness_mm 或 diameter_mm）、
+    shaft_combined（diameter_mm、bending_Nm、torque_Nm）、pin_joint（force_N、diameter_mm、bearing_length_mm、shear_planes）、
+    column_buckling（force_N、length_mm、end_factor、截面）、plate_circular_clamped、plate_circular_simple（pressure_MPa、diameter_mm、thickness_mm）。
+    几何量绑定模型 {"part": model, "path": "bbox.x"}（或 base.*、features.<名>.*、parameters.<名>、thickness），其余填
+    {"value", "unit", "origin": "assumed|calculated", "basis"}。库内没有的 E_MPa、poisson、yield_MPa 也这样给。
+    criteria 如 {"result": "stress_MPa", "op": "<=", "safety_factor": {"value": 2.0, "origin": "assumed", "basis": "…"}}，材料没有库内屈服强度时改给 limit。
+    对屈服的安全系数不低于 2，会伤人的不低于 4。形状复杂时按最弱截面偏保守简化，简化不了用 engineer，不要硬套。
     parameter_bindings 可按数值输入名指定登记模型和参数名，例如 stroke_mm 对应 {"model":"Lift", "parameter":"Stroke"}。
     groove_fit 可绑定两张工程图的尺寸计划。model 为图名，parameter 为 @dim:PressSeat.width:nominal
     或 @dim:overall_y:nominal，槽与柱各需同时绑定 nominal、lower、upper。另查原生复开证据。
     绑定可在建模前指定。cad_prepare_review 复算工作区计算书，并显示关联参数的本版值及差异。
     默认工况仅用于初算。selection 仅供查询候选件，双作用气缸需用 cad_run('method/pneumatic-duties') 逐实例核对，选型由工程师确认。"""
+    if kind == "part_strength":
+        if parameter_bindings:
+            raise CadError(SPEC_INVALID, "part_strength 的尺寸在 calcs.inputs 里用 part 和 path 绑定，不用 parameter_bindings")
+        return svc().part_strength(params)
     return svc().calc(kind, params, parameter_bindings=parameter_bindings)
 
 

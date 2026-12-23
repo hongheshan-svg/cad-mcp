@@ -32,6 +32,12 @@ def design_review(report: dict) -> list[dict]:
     for rows, key in ((safety, "safety"), (cost, "cost"), (manufacture, "manufacture"), (installation, "installation")):
         if text := stated.get(key):
             rows.append(f"AI 拆解时写的依据，待核对 · {text}")
+    for r in report.get("part_strength", {}).get("results", ()):
+        safety.append(f"强度 {r['model']}：" + ("没通过，" + "；".join(r["problems"]) if r["problems"] else
+                      "公式不适用，待工程师核算" if r["status"] == "engineer" else
+                      "按不受力处理，待核对" if r["status"] == "unloaded" else "手算公式通过，核对载荷和许用值") + f" · {r['load']}")
+    if missing := report.get("part_strength", {}).get("missing"):
+        safety.append(f"还没核算强度：{'、'.join(missing)}")
     if source := report.get("source_review"):
         safety.append(f"有 {len(source['parts'])} 种待复核零件，禁止投产。各级装配用量分别统计。")
     for assembly in report.get("assemblies", ()):
