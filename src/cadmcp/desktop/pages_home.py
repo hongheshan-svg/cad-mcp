@@ -135,6 +135,11 @@ class HomePage(QWidget):
         self.license_card.add_button(button("查看授权", "quiet", lambda: self.action.emit("license")))
         self.client_card = StatusCard("AI 客户端")
         self.client_card.add_button(button("接入方法", "quiet", lambda: self.action.emit("clients")))
+        self.command_hint = label("还没装 /cad 命令。", "muted")
+        self.b_command = button("去安装", "quiet", lambda: self.action.emit("clients"))
+        hint = row(self.command_hint, self.b_command, None)
+        self.client_card.body.insertLayout(3, hint)
+        self.set_command_missing(False)
         for i, item in enumerate((self.service_card, self.cad_card, self.license_card, self.client_card)):
             grid.addWidget(item, i // 2, i % 2)
         grid.setColumnStretch(0, 1)
@@ -219,6 +224,10 @@ class HomePage(QWidget):
             self.client_card.set("ok", "已经在用", f"最近一次调用：{time.strftime('%H:%M', time.localtime(self.last_call))}")
         else:
             self.client_card.set("off", "还没收到调用", "打开 CadMCP 以来，还没有 AI 调用过")
+
+    def set_command_missing(self, missing: bool) -> None:
+        self.command_hint.setVisible(missing)
+        self.b_command.setVisible(missing)
 
     def set_pending(self, count: int) -> None:
         self.pending.setVisible(count > 0)

@@ -318,6 +318,8 @@ def run_gui(argv: list[str]) -> int:
             shell.go(key)
 
     home.action.connect(on_action)
+    clients_page.command_missing.connect(home.set_command_missing)
+    clients_page.upgrade_commands()  # 后台更新已经装过的 /cad 命令；没装过的不擅自装
     settings_page.on_saved = saved
     settings_page.dirty_changed.connect(lambda dirty: shell.set_badge("settings", "•" if dirty else ""))
     license_page.on_activated = activated

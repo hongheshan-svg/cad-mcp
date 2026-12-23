@@ -194,7 +194,7 @@ def test_client_page_masks_token_but_copies_it(qapp, cfg, tmp_path):
 
     from cadmcp.desktop.pages_access import ClientsPage
 
-    page = ClientsPage(cfg, codex_dir=tmp_path / ".codex")
+    page = ClientsPage(cfg, home=tmp_path)
     for name, view in page.views.items():
         assert cfg.token not in view.toPlainText(), name
     assert "••••" in page.views["Codex"].toPlainText() and page.others.isHidden()
@@ -205,6 +205,29 @@ def test_client_page_masks_token_but_copies_it(qapp, cfg, tmp_path):
     cfg.client_mode = "stdio"
     page.refresh()
     assert "各自启动" in page.hint.text()
+
+
+def test_slash_command_is_installed_only_on_request(qapp, cfg, tmp_path):
+    from cadmcp.desktop.pages_access import ClientsPage
+    from cadmcp.desktop.pages_home import HomePage
+
+    home = tmp_path / "home"
+    (home / ".claude").mkdir(parents=True)
+    foreign = home / ".claude" / "skills" / "cad"
+    foreign.mkdir(parents=True)
+    (foreign / "SKILL.md").write_text("我自己的命令", encoding="utf-8")
+    page = ClientsPage(cfg, home=home)
+    start = HomePage(cfg, probe=lambda: ([], None), calls=lambda: ([], []))
+    page.command_missing.connect(start.set_command_missing)
+    page.upgrade_commands()
+    pump(qapp, page.work)
+    skill = home / ".agents" / "skills" / "cad" / "SKILL.md"
+    assert not skill.exists() and page.missing and not start.b_command.isHidden()  # 启动时不擅自安装
+    assert "没有安装" in page.command_state.text() and "有同名的自定义命令" in page.command_state.text()
+    page.b_command.click()
+    assert skill.is_file() and not page.b_command.isEnabled() and start.b_command.isHidden()
+    assert "已安装" in page.command_state.text()
+    assert (foreign / "SKILL.md").read_text(encoding="utf-8") == "我自己的命令"
 
 
 def test_license_page_collapses_input_once_activated(qapp):

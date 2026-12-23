@@ -5,22 +5,31 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from PySide6.QtCore import Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QCheckBox, QPlainTextEdit, QVBoxLayout, QWidget
 
-from . import theme
+from . import slash_command, theme
 from .core import Settings, client_configs
-from .widgets import AutoText, button, card, label, open_path, page_layout, row, soft
+from .widgets import AutoText, Background, button, card, label, open_path, page_layout, row, soft
 
 MASK = "••••••••"
 WEB = "【网页版】"
+EXAMPLE = "/cad 画一个带底板和立柱的支架"
+_STATES = {"installed": "已安装", "missing": "没有安装", "outdated": "装的是旧版本，点按钮更新",
+           "foreign": "有同名的自定义命令，没有改动它"}
 
 
 class ClientsPage(QWidget):
-    def __init__(self, settings: Settings, codex_dir: Path | None = None):
+    command_missing = Signal(bool)  # /cad 命令还有没装的软件
+
+    def __init__(self, settings: Settings, home: Path | None = None):
         super().__init__()
         self.settings = settings
-        self.codex_dir = codex_dir or Path.home() / ".codex"
+        self.home = home or Path.home()
+        self.codex_dir = self.home / ".codex"
+        self.missing = False
+        self.work = Background(self, "更新 /cad 命令")
         self.configs: dict[str, str] = {}
         self.views: dict[str, AutoText] = {}
         self.copy_buttons: dict[str, Any] = {}
@@ -40,6 +49,17 @@ class ClientsPage(QWidget):
         self.b_folder = button("打开这个文件夹", on_click=lambda: open_path(self.codex_dir))
         box.addLayout(row(self.b_folder, None))
         box.addWidget(label("第 3 步：重启 ChatGPT 桌面版，在输入框打 /mcp，能看到 cad 就接好了。"))
+        box.addWidget(label("第 4 步（建议）：安装 /cad 命令，以后不用每次说明用哪个工具画图。"))
+        self.b_command = button("安装 /cad 命令", on_click=self.install_command)
+        box.addLayout(row(self.b_command, None))
+        self.command_state = label("")
+        box.addWidget(self.command_state)
+        self.command_error = label("")
+        self.command_error.setStyleSheet(f"color: {theme.BAD};")
+        self.command_error.setVisible(False)
+        box.addWidget(self.command_error)
+        box.addWidget(label(f"装好后在 ChatGPT 桌面版或 Claude Code 里输入：{EXAMPLE}。输入后没出现这个命令，就重启该软件。",
+                            "muted", select=True))
         lay.addWidget(frame)
 
         self.b_others = button("▸ 其他客户端（Claude Code、Antigravity、ChatGPT 网页版）", "quiet", self.toggle_others)
@@ -55,6 +75,36 @@ class ClientsPage(QWidget):
         lay.addWidget(self.others)
         lay.addStretch(1)
         self.refresh()
+        self.show_commands()
+
+    def show_commands(self) -> None:
+        """每个客户端的 /cad 命令装没装。只读。"""
+        places = slash_command.status(self.home)
+        self.command_state.setText("\n".join(f"{p.client}：{_STATES.get(p.state, p.state)}" for p in places))
+        states = {p.state for p in places}
+        self.b_command.setEnabled(bool(states & {"missing", "outdated"}))
+        self.b_command.setText("更新 /cad 命令" if "outdated" in states and "missing" not in states else
+                               "安装 /cad 命令")
+        self.missing = "missing" in states
+        self.command_missing.emit(self.missing)
+
+    def install_command(self) -> None:
+        try:
+            slash_command.install(self.home)
+        except OSError as exc:
+            self.command_error.setText(soft(f"没有装成功：{exc}"))
+            self.command_error.setVisible(True)
+        else:
+            self.command_error.setVisible(False)
+        self.show_commands()
+
+    def upgrade_commands(self) -> None:
+        """启动时在后台更新已经装过的命令。"""
+        self.work.run(lambda: slash_command.refresh(self.home), lambda *_: self.show_commands())
+
+    def showEvent(self, event) -> None:  # noqa: N802
+        super().showEvent(event)
+        self.show_commands()
 
     def _config(self, box: QVBoxLayout, name: str, text: str, kind: str = "") -> None:
         view = AutoText()
