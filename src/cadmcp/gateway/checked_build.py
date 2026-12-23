@@ -11,6 +11,7 @@ from ..adapters.base import BuildResult
 from ..changeset import _sha256
 from ..drawing_delivery import Label
 from ..errors import CadError, CHECKS_NOT_PASSED, NATIVE_ERROR, SPEC_INVALID
+from .resume import records_state
 from ..ir import AssemblySpec, DrawingSpec, PartSpec
 from ..ir.common import Strict
 from ..step_change import NativeStepChange
@@ -255,6 +256,7 @@ def _plan(svc, session, target, request, sockets, workspace):
     return plan
 
 
+@records_state
 def build_checked(svc, request, *, expected_pid=None, verify_step=None, verify_sources=None):
     session = svc._session()
     target = svc._target(session.target_id)

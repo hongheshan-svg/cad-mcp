@@ -50,7 +50,7 @@ from ..materials import cad_mass_comparison, density_review, mass_balance
 from ..native_bom import part_bom_kind, property_key
 from ..view_dimensions import ViewDimensionCheck, verify_view_dimensions
 from ..interference import measured_interferences, verify_interferences
-from . import release_gates
+from . import release_gates, resume
 from ..ir import AssemblySpec, DrawingSpec, PartSpec, ViewSpec
 from ..design_workflow import advice
 from ..ir.assembly_resolve import (fit_gaps, gear_pairs, part_fits, part_revolve, Mat, ResolvedAssembly, SourceInfo, aabb_interference, interface_check, revolve_interference,
@@ -295,6 +295,7 @@ class CadService:
         self.current: str | None = None
         self.models: dict[str, dict[str, Model]] = {}  # change_id → name → Model
         self.model_checkpoints: dict[str, list[dict[str, Model]]] = {}
+        self.resume_tracker = resume.Tracker()
         self.learned = None  # 学习现有项目的结果（cadmcp.learn.store.Learned），from_config 设置
         self.design_root = None  # 设计项目目录，from_config 设置；None 时用工作区旁的 design/
         # 安装版要求 cad_change_begin 传 output_dir，图纸不落在本程序的工作区里
@@ -450,10 +451,17 @@ class CadService:
     def _models(self) -> dict[str, Model]:
         return self.models[self._session().id]
 
+    @resume.records_state
     def change_begin(self, project: str, sources: list[str] | None = None, target: str | None = None,
                      base_revision: str | None = None, *, base_delivery: str | None = None,
                      reference_map: dict[str, str] | None = None, include_references: bool = False,
-                     output_dir: str | None = None) -> dict[str, Any]:
+                     output_dir: str | None = None, existing: str = "ask") -> dict[str, Any]:
+        picked = existing if existing.startswith("c-") else None
+        if picked is None and existing not in ("ask", "continue", "new"):
+            raise CadError(SPEC_INVALID, f"bad existing {existing!r}", hint='用 "ask"、"continue"、"new" 或某个 change_id')
+        if (picked or existing == "continue") and (sources or base_revision is not None or base_delivery is not None
+                                                  or reference_map or include_references):
+            raise CadError(SPEC_INVALID, "接着画不能同时传 sources、base_revision、base_delivery 或引用参数")
         if base_revision is not None and base_delivery is not None:
             raise CadError(SPEC_INVALID, "choose either base_revision or base_delivery")
         chosen = None
@@ -469,6 +477,32 @@ class CadService:
             raise CadError(SPEC_INVALID, "cad_change_begin 必须传 output_dir（图纸保存到那里）",
                            hint="填 AI 软件当前项目文件夹的绝对路径；没有就问用户存哪里")
         t = self._target(target or (revision.target if revision else None))
+        plain = not (sources or base_revision is not None or base_delivery is not None or reference_map
+                     or include_references)
+        every = resume.unfinished(self)
+        rows = resume.same_project(every, project, chosen.parent if chosen else
+                                   Path(output_dir).resolve() if output_dir else None, t.id)
+        if picked or existing == "continue":
+            wanted = [r for r in rows if picked in (None, r["change_id"])]
+            if not wanted:
+                raise CadError(SPEC_INVALID, f"项目 {project} 在这里没有可接着画的会话" + (f" {picked}" if picked else ""),
+                               hint="去掉 existing 新建；project 和 output_dir 要和原来一致")
+            row = next((r for r in wanted if r["resumable"] and not r["empty"]),
+                       next((r for r in wanted if r["resumable"]), None))
+            if row is None:
+                raise resume.blocked(project, wanted)
+            return self._continue_session(row["change_id"])
+        if existing == "ask":
+            acknowledged = resume.superseded(self)
+            live = [r for r in rows if r["change_id"] not in acknowledged]
+            if busy := [r for r in live if not r["empty"]]:
+                raise resume.blocked(project, busy)
+            # 空会话直接用回去，不再多出一个空的 项目名-2
+            if plain and (spare := next((r for r in live if r["resumable"] and r["target"] == t.id), None)):
+                try:
+                    return {**self._continue_session(spare["change_id"]), "reused_empty_session": True}
+                except CadError:
+                    logging.getLogger("cadmcp").warning("空会话 %s 用不回去，另建", spare["change_id"], exc_info=True)
         if include_references and (not sources or base_revision is not None or base_delivery is not None):
             raise CadError(SPEC_INVALID, "include_references requires a new session with sources")
         if include_references and not t.adapter.supports_source_reference_map:
@@ -533,13 +567,7 @@ class CadService:
                     raise CadError(CAPABILITY_UNSUPPORTED, f"{t.adapter.cad} cannot continue a delivery package")
                 revision, base_revision, delivery = read_delivery_revision(
                     t.adapter, self.policy, Path(base_delivery).resolve(), project, t.id)
-            if t.generated_session is not None:
-                previous = self.sessions[t.generated_session]
-                ordered = self._model_build_order(self.models[previous.id].copy())
-                native = self._continued_native_models(previous, t.adapter)
-                t.adapter.unload_generated([*(previous.work / row["file"] for kind in ("drawing", "assembly", "part")
-                                              for row in native.values() if row["kind"] == kind),
-                                            *(m.file for m in reversed(ordered)), *previous.placeholders.values()])
+            self._release_generated(t)
             s = ChangeSession.begin(self.policy, project, t.id, sources, prepare, base_revision=base_revision,
                                     output_dir=output_dir, history_root=history_root)
             if delivery is not None:
@@ -548,6 +576,8 @@ class CadService:
                 foreign = {release_gates.logical_name(t.adapter, rel) for rel in revision.foreign_files}
                 s.delivered = sorted(rel for p in s.work.rglob("*") if p.is_file()
                                      and release_gates.logical_name(t.adapter, rel := p.relative_to(s.work).as_posix()) in foreign)
+            if existing == "new":
+                s.supersedes = sorted({r["change_id"] for r in rows} | {c for r in rows for c in r["supersedes"]})
             self.sessions[s.id] = s
             self.models[s.id] = restored
             self.model_checkpoints[s.id] = [deepcopy(restored)]
@@ -577,6 +607,48 @@ class CadService:
                    if revision and revision.drawing_pdfs else {}),
                 **({"restored_calculation_files": {name: str(s.work / name) for name in revision.calculation_files}}
                    if revision and revision.calculation_files else {})}
+
+    def _release_generated(self, t: Target) -> None:
+        """换会话前卸掉目标上当前会话生成的文档。"""
+        if t.generated_session is None:
+            return
+        previous = self.sessions[t.generated_session]
+        ordered = self._model_build_order(self.models[previous.id].copy())
+        native = self._continued_native_models(previous, t.adapter)
+        t.adapter.unload_generated([*(previous.work / row["file"] for kind in ("drawing", "assembly", "part")
+                                      for row in native.values() if row["kind"] == kind),
+                                    *(m.file for m in reversed(ordered)), *previous.placeholders.values()])
+
+    def _continue_session(self, cid: str) -> dict[str, Any]:
+        """切回内存里的会话，或从磁盘恢复，作为当前会话。"""
+        changed: list[dict] = []
+        outside: list[str] = []
+        if s := self.sessions.get(cid):
+            t = self._target(s.target_id)
+            with t.lock:
+                if self.current != cid:  # 离开期间改过的文件不能在下一次记录时当成平台产物
+                    outside = self.resume_tracker.before(self, s)
+                if t.generated_session != cid:
+                    self._release_generated(t)
+        else:
+            s, changed = resume.restore(self, cid)
+            t = self._target(s.target_id)
+            self.sessions[s.id] = s
+            self.model_checkpoints[s.id] = [deepcopy(self.models[s.id])]
+            s.log("resume", {"change_id": s.id}, {"models": list(self.models[s.id]),
+                                                  "changed_files": [{k: r[k] for k in ("model", "status", "files")}
+                                                                    for r in changed]})
+        self.current = t.generated_session = s.id
+        return {"ok": True, "change_id": s.id, "resumed": True, "target": t.describe(), "workspace": str(s.root),
+                "model_dir": str(s.work), "export_dir": str(s.out),
+                **({"output_dir": str(s.output_dir)} if s.output_dir else {}),
+                "models": [m.brief() for m in self.models[s.id].values()],
+                **({"changed_files": changed,
+                    "changed_files_note": "这些模型没有登记为可信，原文件没有动过；按每项 action 处理，处理完之前不能提交"}
+                   if changed else {}),
+                **({"externally_modified": outside,
+                    "externally_modified_note": "这些文件在切走期间被改过或删掉，继续前向用户确认"} if outside else {}),
+                "next": "接着上次的进度画：先 cad_validate 核对；检查、审图和签署状态不沿用，提交前重新做"}
 
     def _continued_native_models(self, s: ChangeSession, adapter: CadAdapter) -> dict[str, dict[str, str]]:
         native = {}
@@ -828,6 +900,10 @@ class CadService:
         return prints, boms, tolerances, dimensions
 
     def change_status(self) -> dict[str, Any]:
+        if not self.current and (rows := [r for r in resume.unfinished(self) if not r["empty"]]):
+            return {"ok": True, "change_id": None, "unfinished": [resume.public(r) for r in rows[:10]],
+                    "next": "当前没有打开的会话。接着画：cad_change_begin(project, output_dir=原来的, existing=\"continue\")"
+                            "（指定某个就传它的 change_id）；resumable=false 的接不上，原因见 reason"}
         s = self._session()
         native = self._continued_native_models(s, self._target(s.target_id).adapter)
         return {"ok": True, "change_id": s.id, "project": s.project, "target": s.target_id,
@@ -836,9 +912,15 @@ class CadService:
                 **({"output_dir": str(s.output_dir)} if s.output_dir else {}),
                 "gates": self._gates(), "committed": s.committed,
                 **({"restored_native_models": native} if native else {}),
+                **({"unresolved_models": pending} if (pending := self._unresolved(s)) else {}),
                 **({"base_delivery": s.base_delivery} if s.base_delivery is not None else {}),
                 **({"base_revision": s.base_revision} if s.base_revision is not None else {})}
 
+    def _unresolved(self, s: ChangeSession) -> list[str]:
+        """恢复时没登记、之后也还没重建的模型。"""
+        return sorted(name for name in s.unresolved if name not in self.models[s.id])
+
+    @resume.records_state
     def checkpoint(self, label: str = "") -> dict[str, Any]:
         s = self._session()
         with self._target(s.target_id).lock:
@@ -852,12 +934,14 @@ class CadService:
         self.model_checkpoints[s.id].append(models)
         return n
 
+    @resume.records_state
     def rollback(self, to: int = 0) -> dict[str, Any]:
         s = self._session()
         t = self._target(s.target_id)
         with t.lock:
             return self._restore_checkpoint(s, t, to)
 
+    @resume.records_state
     def _restore_checkpoint(self, s: ChangeSession, t: Target, to: int,
                             paths: list[Path] | None = None) -> dict[str, Any]:
         checkpoints = self.model_checkpoints[s.id]
@@ -897,6 +981,7 @@ class CadService:
             applied["drawing_info"] = chosen
         return (spec.model_copy(update=update) if update else spec), applied
 
+    @resume.records_state
     def build(self, spec: PartSpec | AssemblySpec | DrawingSpec, *, include_casting_blank: bool = True) -> dict[str, Any]:
         s = self._session()
         applied = {}
@@ -962,6 +1047,7 @@ class CadService:
                                             include_subassemblies=include_subassemblies, dry_run=dry_run,
                                             ai_authored=ai_authored, quantity_per_assembly=quantity_per_assembly)
 
+    @resume.records_state
     def _build_missing_drawings(self, names: list[str] | None, overrides: list[DrawingSpec] | None, *,
                                 include_assemblies: bool, include_subassemblies: bool, dry_run: bool,
                                 ai_authored: bool, quantity_per_assembly: bool = False) -> dict[str, Any]:
@@ -1180,6 +1266,7 @@ class CadService:
             return updates, []
         return expand_updates({name: spec.parameters for name, spec in specs.items()}, updates, links)
 
+    @resume.records_state
     def _build(self, spec, cascade: bool, *, session: ChangeSession | None = None) -> dict[str, Any]:
         """构建；失败时把这次的操作记录移出工作区，不让它随发布带出。"""
         s = session or self._session()
@@ -1481,6 +1568,8 @@ class CadService:
             raise ValueError("queue recovery requires a saved build")
         name = self._name_of(spec)
         deps = self._spec_dependencies(spec)
+        if restored is None and (s.unresolved or s.guarded_placeholders):
+            resume.refuse_overwrite(self, s, name, spec.kind)
         if deps:
             self._check_planned_references(s, models, deps)
         if restored is None:
@@ -2048,6 +2137,7 @@ class CadService:
             raise CadError(DOC_NOT_FOUND, f"model {name!r} not found", hint=f"models: {sorted(models)}")
         return models[name]
 
+    @resume.records_state
     def set_parameters(self, name: str, updates: dict[str, float | str], *, preserve_native: bool = False,
                        dry_run: bool = False, atomic: bool = False) -> dict[str, Any]:
         session = self._session()
@@ -2091,6 +2181,7 @@ class CadService:
                              **({"part_datum_verifications": res["part_datum_verifications"]} if "part_datum_verifications" in res else {})})
             return res
 
+    @resume.records_state
     def set_project_parameters(self, updates: dict[str, dict[str, float | str]], *, dry_run: bool = False, preserve_native: bool = False,
                                require_clear_assemblies: bool = False, verify_drawing_pdfs: bool = False,
                                verify_drawing_dimensions: bool = False, verify_sheet_metal_dxfs: bool = False,
@@ -3169,6 +3260,7 @@ class CadService:
         verify_interferences(original.name, original_interferences, revised_interferences)
         return {"before": before, "after": after}
 
+    @resume.records_state
     def move_plate_holes(self, name: str, moves: list[HoleMove], dry_run: bool = False) -> dict[str, Any]:
         from ..edit import SetVariable, check_edits
 
@@ -3460,6 +3552,7 @@ class CadService:
             **({"drawing_delivery": delivery["passed"]} if delivery else {}),
             release_gates.GATE: release_gates.passed(
                 release_gates.interference_state(self, s, self._target(s.target_id).adapter)),
+            **({"resumed_files_resolved": not self._unresolved(s)} if s.unresolved else {}),
         }
 
     def validate(self, name: str | None = None) -> dict[str, Any]:
@@ -5112,6 +5205,7 @@ class CadService:
                 raise CadError(CHECKS_NOT_PASSED, f"{label} failed title-block value print validation", hint=str(exc)) from exc
         return evidence
 
+    @resume.records_state
     def commit(self, revision: str, description: str = "", by: str = "", *, verify_assembly_bom: bool = False,
                step_models: list[str] | None = None, verify_drawing_views: bool = False,
                verify_drawing_freshness: bool = False, verify_drawing_tolerances: bool = False,
@@ -5125,6 +5219,9 @@ class CadService:
             adapter = t.adapter
             from ..design import approval as design_approval
 
+            if pending := self._unresolved(s):
+                raise CadError(CHECKS_NOT_PASSED, f"接着画时这些模型的文件有问题、还没重建：{'、'.join(pending[:8])}",
+                               hint="按恢复时返回的 changed_files 处理并重建，再提交", details={"unresolved": pending})
             # 试算件和签署已失效的设计项目件不能提交、发布
             design_approval.verify_specs(design_approval.service_root(self),
                                          [m.spec for m in self._models().values() if m.spec is not None],
@@ -7174,6 +7271,7 @@ class CadService:
             path = t.adapter.export(p, fmt, out)
         return {"ok": True, "file": str(path)}
 
+    @resume.records_state
     def edit_existing(self, file: str, edits: list[dict[str, Any]], dry_run: bool = False,
                       save_as: str | None = None, *, _drawing_weights: dict[Path, str] | None = None,
                       _additional_part_edits: dict[Path, list[dict[str, Any]]] | None = None,
@@ -7721,6 +7819,7 @@ class CadService:
         fs = interface_check(e.instance, self.library.items.get(old_code), new_item, before.get("mates", []), new_refs)
         return e.model_copy(update={"file": str(path) if path is not None else None, "code": code, "mass_kg": mass}), fs
 
+    @resume.records_state
     def writeback(self, confirm: bool = False) -> dict[str, Any]:
         """把已发布版本中改过的源文件回写到原位置（先备份原文件；原文件在此期间被别人改过则不覆盖）。"""
         import os

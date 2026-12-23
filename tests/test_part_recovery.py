@@ -38,7 +38,7 @@ def transfer(svc, monkeypatch):
     ticket = result["part_recovery"]
     old = Path(result["file"])
     new = CadService.from_config(None, None, str(svc.policy.workspace_root))
-    new.change_begin("T")
+    new.change_begin("T", existing="new")
     fresh = new._target().adapter
     monkeypatch.setattr(fresh, "tracks_native_specs", True)
     monkeypatch.setattr(fresh, "build_part", lambda *_: pytest.fail("part was regenerated"))
@@ -136,5 +136,5 @@ def test_failed_native_read_leaves_no_registered_or_partial_model(transfer, faul
 
 
 def test_estimates_not_resumable(svc):
-    svc.change_begin("T")
+    svc.change_begin("T", existing="new")
     assert "part_recovery" not in svc.build(sample())

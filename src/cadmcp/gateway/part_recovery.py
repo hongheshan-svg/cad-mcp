@@ -13,6 +13,7 @@ from .. import platform_files
 from ..adapters.base import BuildResult
 from ..changeset import _sha256
 from ..errors import CadError, CHECKS_NOT_PASSED
+from .resume import records_state
 from ..ir import PartSpec
 from ..ir.resolve import resolve_part
 from .project_progress import _atomic_write, _verified_model
@@ -85,6 +86,7 @@ def _read(session, target, change_id, digest):
     return row, native, sidecar
 
 
+@records_state
 def restore_part(service, change_id, sha256):
     session = service._session()
     target = service._target(session.target_id)

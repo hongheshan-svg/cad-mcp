@@ -47,7 +47,7 @@ def creo_svc(svc, creo, tk):
 
 
 def _build_station(svc):
-    svc.change_begin("CS")
+    svc.change_begin("CS", existing="new")
     for d in (BASE_PLATE, MOUNT_PLATE):
         svc.build(PartSpec.model_validate(d))
     return svc.build(AssemblySpec.model_validate(ASSEMBLY))

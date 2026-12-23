@@ -109,6 +109,10 @@ class ChangeSession:
     out_dir: Path | None = None
     output_dir: Path | None = None
     history_root: Path | None = None  # 续版时上一版所在的发布根，版本记录从那里接续
+    # 接着画（gateway/resume.py）：恢复时没能登记的模型记录、被改过的占位件、用户明确另起时顶替掉的旧会话
+    unresolved: dict[str, dict] = field(default_factory=dict)
+    guarded_placeholders: dict[str, dict] = field(default_factory=dict)
+    supersedes: list[str] = field(default_factory=list)
 
     @property
     def src(self) -> Path:

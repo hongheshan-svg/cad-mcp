@@ -217,7 +217,7 @@ def native_trial(req, source, desktop, *, apply, on_start=None):
     del data
     desktop.require_idle_readback()
     svc = CadService(policy, [Target("sw2024", desktop)])
-    req.change_id = svc.change_begin("ResizeTrial", [str(source)])["change_id"]
+    req.change_id = svc.change_begin("ResizeTrial", [str(source)], existing="new")["change_id"]
     session = svc._session()
     desktop.output = session.work / req.save_as if apply else None
     desktop.work_source = session.work / req.source.file

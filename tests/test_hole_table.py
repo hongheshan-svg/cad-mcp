@@ -18,7 +18,7 @@ GRID = {"name": "GP-001_GridPlate", "part_no": "GP-001", "title": "孔板", "mat
 
 
 def _grid(svc, **kw):
-    svc.change_begin("G")
+    svc.change_begin("G", existing="new")
     svc.build(PartSpec.model_validate(GRID))
     d = svc.build(DrawingSpec.model_validate({"model": GRID["name"], "title_block": {"designer": "AI"}, **kw}))
     return d, svc._get(GRID["name"] + "_DRW").resolved

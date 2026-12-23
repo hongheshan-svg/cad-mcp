@@ -89,7 +89,7 @@ CAD-MCP 根据设计规格 (spec) 驱动目标 CAD 生成原生文件。可配�
 
 cad_change_begin 必须传 output_dir，图纸保存到那里：填 AI 软件当前项目文件夹的绝对路径，没有就问用户。
 先拆解再建模：不止一个零件时，动手前先给用户看拆解表（总装→子装配→零件，各件作用、关键尺寸、材料、数量、外购或重复使用、定位装配、假定尺寸）和分步计划（编号、每步做什么、完成标准；一般一个子装配一步，最后总装）。拆解完成后分步实现，列完接着做，不必等确认（用户要求先看方案的除外）。
-分步实现一次只做一步：建本步零件 → 本步装配 → cad_validate 和 cad_check_interference → cad_checkpoint → 向用户报告（完成了什么、检查结果、遗留问题、下一步），接着做下一步（用户要求逐步确认时才停）。本步有 error 先修好；中断后先用 cad_change_status 查已完成的模型。单个零件不用分步。细则见 cad_get_workflow(topics=["main-flow#分步实现"])。
+分步实现一次只做一步：建本步零件 → 本步装配 → cad_validate 和 cad_check_interference → cad_checkpoint → 向用户报告（完成了什么、检查结果、遗留问题、下一步），接着做下一步（用户要求逐步确认时才停）。本步有 error 先修好。新对话或中断后先用 cad_change_status 看未完成的会话，用 cad_change_begin(existing="continue") 接着原来的画，不要另起重画。单个零件不用分步。细则见 cad_get_workflow(topics=["main-flow#分步实现"])。
 
 通用机械设计技能随 MCP 提供，无需客户端另装。只有产品与流程时用 cad_plan_workflow(specs=[], activities=["new-design"])；从历史样本提炼方法用 learn-method。将 topics 交给 cad_get_workflow。有规格后按实际特征重新规划。逐项复核 pending，专题选择不改变工程校验。
 
@@ -598,10 +598,14 @@ def cad_get_capabilities(target: str | None = None) -> dict[str, Any]:
 def cad_change_begin(project: str, sources: list[str] | None = None, target: str | None = None,
                      base_revision: str | None = None, base_delivery: str | None = None,
                      reference_map: dict[str, str] | None = None, include_references: bool = False,
-                     output_dir: str | None = None) -> dict[str, Any]:
+                     output_dir: str | None = None, existing: str = "ask") -> dict[str, Any]:
     """开启隔离变更会话。必须传 output_dir，图纸保存到那里：填 AI 软件当前项目文件夹的绝对路径，没有就问用户存哪里。
     返回的 model_dir（原生模型、工程图、规格）和 export_dir（PDF、STEP、BOM）是实际目录，发布版本在 output_dir/发布/ 下；
     已有的同名项目文件夹不会被覆盖，会改用 项目名-2 等。续版不传时沿用上一版的 output_dir。
+    existing 决定同一项目（项目名 + output_dir；没传 output_dir 时按 target）有没提交的会话时怎么办：
+    "ask"（默认）不新建，返回错误并说明已有哪个会话、文件夹在哪、有几个模型；"continue" 接着画最近的那个（CadMCP 重启过也能从磁盘恢复，
+    也可直接传 change_id 指定）；"new" 确实另起一份（新文件夹 项目名-2），先确认用户要这样。接着画时不要传 sources、base_revision 等。
+    返回 changed_files 表示这些文件被手改、丢失或占用，没有登记为可信，按每项 action 处理；审图、签署和检查状态不沿用。
     base_revision 从该项目的已发布版本恢复规格、原生文件和已归档的图纸 PDF。
     restored_pdfs 返回经 SHA-256 校验后复制到工作区的 PDF 路径。sources 可导入其他已有文件。
     restored_calculation_files 返回从归档或交付包校验后恢复的选型计算文件。
@@ -615,13 +619,14 @@ def cad_change_begin(project: str, sources: list[str] | None = None, target: str
     SolidWorks 和 Creo 按归档记录校验共享库件。external_native_references_verified 表示归档包含外部引用校验记录。"""
     return svc().change_begin(project, sources, target, base_revision, base_delivery=base_delivery,
                               reference_map=reference_map, include_references=include_references,
-                              output_dir=output_dir)
+                              output_dir=output_dir, existing=existing)
 
 
 @mcp.tool(annotations=RO)
 @safe
 def cad_change_status() -> dict[str, Any]:
-    """当前会话：模型列表、检查点、提交门禁状态。"""
+    """当前会话：模型列表、检查点、提交门禁状态。新对话或中断后先调它：没有打开的会话时返回 unfinished
+    （没提交、可接着画的会话：项目、文件夹、模型数、最后时间），用 cad_change_begin(existing="continue") 接着画。"""
     return svc().change_status()
 
 
@@ -810,7 +815,7 @@ def cad_build_part(spec: PartSpec) -> dict[str, Any]:
 @safe
 def cad_restore_part(change_id: str, sha256: str) -> dict[str, Any]:
     """在本机同一项目、同一 SolidWorks 目标及版本的新变更中恢复独立零件，参数取自原 cad_build_part 返回的 part_recovery。
-    原工作区须保留。不要先通过 sources 导入同名文件。核对原生文件、规格和副本摘要，冷读质量、体积、外形并重跑规则。
+    原工作区须保留。开新变更时原会话还没提交，cad_change_begin 要传 existing="new"（整套接着画用 existing="continue"，不必本工具）。不要先通过 sources 导入同名文件。核对原生文件、规格和副本摘要，冷读质量、体积、外形并重跑规则。
     不覆盖已有模型，不重建零件，不恢复装配、工程图或旧审核结论。恢复后可直接 cad_build_drawing 并重新审图。"""
     from .part_recovery import restore_part
 

@@ -13,6 +13,7 @@ from ..changeset import _sha256
 from ..drawing_review import pending_native_drawings
 from ..drawing_set import check_design_signature, reviewed_sheet
 from ..errors import CadError, CHECKS_NOT_PASSED
+from .resume import records_state
 from ..ir import DrawingSpec, PartSpec
 from ..pdf_delivery import compare_drawing_pdf
 from .part_recovery import _file
@@ -81,6 +82,7 @@ def _source(session, record, spec, part, name):
     return drawing, original, pdf, sidecar, info
 
 
+@records_state
 def restore_part_drawing(service, record, spec):
     session = service._session()
     target = service._target(session.target_id)

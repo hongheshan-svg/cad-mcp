@@ -328,7 +328,8 @@ class Run:
 
         expanded = await self.step("展开正式规格", client, "cad_project_expand", project=project)
         steps = [s for request in expanded["requests"] for s in request["steps"]]
-        arguments = {"project": project} | ({"target": self.args.target} if self.args.target else {})
+        # 续做时脚本从头重建，不接上次没提交的会话
+        arguments = {"project": project, "existing": "new"} | ({"target": self.args.target} if self.args.target else {})
         change = await self.step("开变更会话", client, "cad_change_begin", **arguments)
         target = {k: change["target"].get(k) for k in TARGET_FIELDS}
         ev.data["cad"] = target

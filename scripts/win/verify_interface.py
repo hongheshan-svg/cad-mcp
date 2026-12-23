@@ -108,7 +108,7 @@ def _primitives(step, server, svc, work: Path, adapter, out: Path) -> None:
             return body
 
         def begin():
-            r = tool("cad_change_begin", project="IFACE_VERIFY", sources=[str(work)])
+            r = tool("cad_change_begin", project="IFACE_VERIFY", sources=[str(work)], existing="new")
             return {"detail": f"复制 {len(r.get('copied_sources', []))} 个文件", "copied": r.get("copied_sources")}
         rec = step("REST：cad_change_begin（复制契约生成的文件）", begin)
         if rec["status"] == "fail":

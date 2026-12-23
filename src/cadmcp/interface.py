@@ -15,7 +15,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-INTERFACE_VERSION = "1.689.0"
+INTERFACE_VERSION = "1.690.0"
 
 ERRORS = {
     "TARGET_UNAVAILABLE": "目标 CAD 未配置、未安装/未授权或版本不符",
