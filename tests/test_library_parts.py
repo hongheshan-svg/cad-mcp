@@ -10,7 +10,7 @@ from cadmcp.library import Library
 
 LIB = Library.default()
 PREFIXES = ("HG", "SFU", "BK1", "BF1", "FK", "CYL-C21287", "CYL-MGPM", "GRP-", "SHK-", "SRV-ECMA", "PRF-3030",
-            "PRF-4080")
+            "PRF-4080", "BF10", "FF1", "CPL-", "CYL-MKB", "ROT-", "GBX-", "SEN-")
 CODES = [c for c in LIB.items if c.startswith(PREFIXES) or (c.startswith("BRG-") and "status" in LIB.items[c])]
 
 
@@ -113,3 +113,15 @@ def test_cad_find_lists_library_parts():
     assert [r["code"] for r in server.cad_find("紧凑气缸 缸径40")["library_items"]] == ["CYL-C21287-40"]
     assert "library_items" not in server.cad_find("丝杠螺母", kind="method")
     assert "library_items" not in server.cad_find()
+
+
+def test_second_batch_interfaces():
+    def pts(code):
+        return expand_mount(Mount(feature="mount", name="M", item=code), float)[0][0].positions
+
+    assert sorted(pts("GRP-MHZ2-16D")) == [(-7.5, -11), (7.5, 11)]
+    assert LIB.get("CYL-MGPM20-50").references["CS_Base"].origin == (0, -18, -55)
+    assert LIB.get("CPL-554-33?B1=8&B2=14").properties["规格"] == "孔Φ8/Φ14"
+    with pytest.raises(CadError):
+        LIB.get("CPL-554-20?B1=14")
+    assert {LIB.items[c]["status"] for c in ("BK10", "BF10", "FK10", "FF10", "FF12", "FF15")} == {"verified"}

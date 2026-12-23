@@ -2490,8 +2490,7 @@ items:
       holes: {positions: [[28.25, 28.25], [-28.25, 28.25], [-28.25, -28.25], [28.25, -28.25]]}
       pilot: 22
   # ---- 带导杆薄型气缸 SMC MGPM（滑动轴承），单一制造商样本（CAT.ES20-219 p.11、p.26），按 draft。
-  # 坐标：动板外端面中心为原点（缩回），本体沿 -z；x 为宽度方向（导杆排列方向）。mount 是动板上接工装的 4 个螺孔。
-  # 缸体底面/侧面安装孔位随行程变化，未录入。----
+  # 坐标：动板外端面中心为原点（缩回），本体沿 -z；x 为宽度方向（导杆排列方向）。mount 是缸体底面 4×M6（行程50 的孔距，按样本图读取）；动板螺孔见属性。
   - code: CYL-MGPM20-50
     design_role: guided_cylinder
     title: 导杆气缸 MGPM 缸径20 行程50
@@ -2503,11 +2502,12 @@ items:
     bbox: [-41.5, 41.5, -18, 18, -103, 0]
     references:
       CS_Plate: {origin: [0, 0, 0]}
+      CS_Base: {origin: [0, -18, -55], rotate: [-90, 0, 0]}
     properties: {规格: "Φ20×50", 动板螺孔: "4×M5，孔距 70×18", 理论推力: "按缸径与气压另算", 来源: "SMC MGP 样本 CAT.ES20-219（单一来源）"}
-    mount:
-      frame: CS_Plate
-      screw: M5
-      holes: {positions: [[35, 9], [-35, 9], [-35, -9], [35, -9]]}
+    mount:  # 缸体底面 4×M6 深12（行程50）
+      frame: CS_Base
+      screw: M6
+      holes: {positions: [[14, 22], [-14, 22], [-14, -22], [14, -22]]}
   - code: CYL-MGPM25-50
     design_role: guided_cylinder
     title: 导杆气缸 MGPM 缸径25 行程50
@@ -2519,11 +2519,12 @@ items:
     bbox: [-46.5, 46.5, -21, 21, -103.5, 0]
     references:
       CS_Plate: {origin: [0, 0, 0]}
+      CS_Base: {origin: [0, -21, -55], rotate: [-90, 0, 0]}
     properties: {规格: "Φ25×50", 动板螺孔: "4×M6，孔距 78×26", 理论推力: "按缸径与气压另算", 来源: "SMC MGP 样本 CAT.ES20-219（单一来源）"}
-    mount:
-      frame: CS_Plate
+    mount:  # 缸体底面 4×M6 深12（行程50）
+      frame: CS_Base
       screw: M6
-      holes: {positions: [[39, 13], [-39, 13], [-39, -13], [39, -13]]}
+      holes: {positions: [[17, 22], [-17, 22], [-17, -22], [17, -22]]}
   # ---- 平行气爪 SMC MHZ2-16D（MHZ 样本 p.499、p.506），单一来源 draft；包围盒按样本外形最大值，安装孔位未建模。----
   - code: GRP-MHZ2-16D
     design_role: gripper
@@ -2536,7 +2537,11 @@ items:
     bbox: [-11.8, 11.8, -19, 19, 0, 67.3]
     references:
       CS_Rear: {origin: [0, 0, 0]}
-    properties: {夹持力(0.5MPa,单指): "外夹 34 N / 内撑 45 N（夹持点 L=20）", 开闭行程: "两指合计 6", 使用压力: "0.1–0.7 MPa", 安装螺纹: "本体 M4（位置见样本，未建模）", 来源: "SMC MHZ 样本（单一来源）"}
+    properties: {夹持力(0.5MPa,单指): "外夹 34 N / 内撑 45 N（夹持点 L=20）", 开闭行程: "两指合计 6", 使用压力: "0.1–0.7 MPa", 安装螺纹: "后端面 2×M4 深8（对角 15×22），另有 φ17H9 深2 止口、φ3H9 销孔；侧面螺孔未建模", 来源: "SMC MHZ 样本（单一来源）"}
+    mount:  # 后端面
+      frame: CS_Rear
+      screw: M4
+      holes: {positions: [[7.5, 11], [-7.5, -11]]}
   # ---- 液压缓冲器 SMC RB（基本型，RB 样本 5.1-2、5.1-5），单一来源 draft。螺纹安装，z=0 为尾端，撞击端 +z。----
   - code: SHK-RB0806
     design_role: shock_absorber
@@ -2712,3 +2717,436 @@ items:
       frame: CS_End0
       screw: M8
       holes: {positions: [[20, 0], [-20, 0]]}
+  # ======== 第二批外购件来源网址 ========
+  # HIWIN 支撑座 B03TE02、TBI 支撑座（同上，FF 为 L011179）
+  # SMC MK https://static.smc.eu/pdf/MK-A_EU.pdf ；SMC MSQ https://static.smc.eu/pdf/MSQ_EU.pdf
+  # Neugart PLE https://www.orientalmotor.com/products/pdfs/2015-2016/A/Neugart-Product-Catalog-EN.pdf
+  # Huco Flex-K https://docs.rs-online.com/2d2e/0900766b815d0a70.pdf
+  # Omron E2E https://docs.rs-online.com/0287/0900766b81531970.pdf
+  # SMC D-A93：MSQ 样本内 p.27
+  # ---- 支撑座 BK10/BF10/FK10/FF10/FF12/FF15：HIWIN、TBI 两来源安装尺寸一致。坐标同上节；FF 与 FK 相同。----
+  - code: BK10
+    title: 丝杠支撑座 BK10（固定侧，轴径10）
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "BK10"
+    mass_kg: 0.4
+    bbox: [-22, 12.5, -30, 30, 0, 39]
+    references:
+      CS_Base: {origin: [0, 0, 0]}
+      AX_Shaft: {origin: [0, 0, 22], direction: [1, 0, 0]}
+    properties: {规格: "轴径10 中心高22", 底座孔: "4×Φ6.6 沉孔Φ10.8", 尺寸核对: "HIWIN、TBI 两来源一致", 未双源核对: "质量：单一来源(HIWIN)；额定值/内装轴承未录；包围盒长度：自定(保守取总长)"}
+    mount:
+      frame: CS_Base
+      screw: M6
+      holes: {positions: [[6.5, 23], [6.5, -23], [-6.5, 23], [-6.5, -23]]}
+  - code: BF10
+    title: 丝杠支撑座 BF10（支撑侧，轴径8）
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "BF10"
+    mass_kg: 0.3
+    bbox: [-10, 10, -30, 30, 0, 39]
+    references:
+      CS_Base: {origin: [0, 0, 0]}
+      AX_Shaft: {origin: [0, 0, 22], direction: [1, 0, 0]}
+    properties: {规格: "轴径8 中心高22", 底座孔: "2×Φ6.6 沉孔Φ10.8", 尺寸核对: "HIWIN、TBI 两来源一致", 未双源核对: "质量：单一来源(HIWIN)；额定值/内装轴承未录"}
+    mount:
+      frame: CS_Base
+      screw: M6
+      holes: {positions: [[0, 23], [0, -23]]}
+  - code: FK10
+    title: 丝杠支撑座 FK10（固定侧法兰型，轴径10）
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "FK10"
+    mass_kg: 0.25
+    bbox: [-26, 26, -26, 26, -17, 17.5]
+    references:
+      CS_Flange: {origin: [0, 0, 0]}
+      AX_Shaft: {origin: [0, 0, 0], direction: [0, 0, 1]}
+    properties: {规格: "轴径10 法兰分布圆42", 法兰孔: "4×Φ4.5 沉孔", 法兰方边: "42", 尺寸核对: "HIWIN、TBI 两来源一致", 未双源核对: "质量：单一来源(HIWIN)；凸台座孔H7：自定"}
+    fits:
+      - {role: shaft, d: 34, tol: g6, p0: [0, 0, -17], p1: [0, 0, 0], name: 凸台}
+    mount:
+      frame: CS_Flange
+      screw: M4
+      holes: {kind: circular, radius: 21, count: 4, start_angle: 0}
+      pilot: 34
+      pilot_tolerance: H7
+  - code: FF10
+    title: 丝杠支撑座 FF10（支撑侧法兰型，轴径8）
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "FF10"
+    mass_kg: 0.1
+    bbox: [-21.5, 21.5, -21.5, 21.5, -5, 7]
+    references:
+      CS_Flange: {origin: [0, 0, 0]}
+      AX_Shaft: {origin: [0, 0, 0], direction: [0, 0, 1]}
+    properties: {规格: "轴径8 法兰分布圆35", 法兰孔: "4×Φ3.4 沉孔", 法兰方边: "35", 尺寸核对: "HIWIN、TBI 两来源一致", 未双源核对: "质量：单一来源(HIWIN)；凸台座孔H7：自定"}
+    fits:
+      - {role: shaft, d: 28, tol: g6, p0: [0, 0, -5], p1: [0, 0, 0], name: 凸台}
+    mount:
+      frame: CS_Flange
+      screw: M3
+      holes: {kind: circular, radius: 17.5, count: 4, start_angle: 0}
+      pilot: 28
+      pilot_tolerance: H7
+  - code: FF12
+    title: 丝杠支撑座 FF12（支撑侧法兰型，轴径10）
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "FF12"
+    mass_kg: 0.15
+    bbox: [-26, 26, -26, 26, -8, 7]
+    references:
+      CS_Flange: {origin: [0, 0, 0]}
+      AX_Shaft: {origin: [0, 0, 0], direction: [0, 0, 1]}
+    properties: {规格: "轴径10 法兰分布圆42", 法兰孔: "4×Φ4.5 沉孔", 法兰方边: "42", 尺寸核对: "HIWIN、TBI 两来源一致", 未双源核对: "质量：单一来源(HIWIN)；凸台座孔H7：自定"}
+    fits:
+      - {role: shaft, d: 34, tol: g6, p0: [0, 0, -8], p1: [0, 0, 0], name: 凸台}
+    mount:
+      frame: CS_Flange
+      screw: M4
+      holes: {kind: circular, radius: 21, count: 4, start_angle: 0}
+      pilot: 34
+      pilot_tolerance: H7
+  - code: FF15
+    title: 丝杠支撑座 FF15（支撑侧法兰型，轴径15）
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "FF15"
+    mass_kg: 0.22
+    bbox: [-31.5, 31.5, -31.5, 31.5, -8, 9]
+    references:
+      CS_Flange: {origin: [0, 0, 0]}
+      AX_Shaft: {origin: [0, 0, 0], direction: [0, 0, 1]}
+    properties: {规格: "轴径15 法兰分布圆50", 法兰孔: "4×Φ5.5 沉孔", 法兰方边: "52", 尺寸核对: "HIWIN、TBI 两来源一致", 未双源核对: "质量：单一来源(HIWIN)；凸台座孔H7：自定"}
+    fits:
+      - {role: shaft, d: 40, tol: g6, p0: [0, 0, -8], p1: [0, 0, 0], name: 凸台}
+    mount:
+      frame: CS_Flange
+      screw: M5
+      holes: {kind: circular, radius: 25, count: 4, start_angle: 0}
+      pilot: 40
+      pilot_tolerance: H7
+  # ---- 波纹管联轴器 Huco Flex-K 夹紧型 554（单一来源，draft）。参数 B1/B2 为两端孔径（按样本标准孔选）。
+  # 膜片联轴器未录。----
+  - code: CPL-554-20
+    design_role: coupling
+    title: 弹性联轴器（波纹管）Flex-K 554.20
+    category: purchased
+    status: draft
+    vendor: Huco
+    model: "554.20-{B1}x{B2}"
+    parameters: {B1: 8, B2: 8}
+    limits: {B1: [6, 10], B2: [6, 10]}
+    mass_kg: 0.0095
+    bbox: [-10, 10, -10, 10, 0, 26]
+    references:
+      CS_End0: {origin: [0, 0, 0]}
+      CS_End1: {origin: [0, 0, 26]}
+      AX_Shaft: {origin: [0, 0, 0], direction: [0, 0, 1]}
+    properties: {规格: "孔Φ{B1}/Φ{B2}", 峰值扭矩: "1.5 N·m", 最大孔径: "10", 夹紧长度: "9", 来源: "Huco 联轴器样本 p.13（单一来源）"}
+  - code: CPL-554-25
+    design_role: coupling
+    title: 弹性联轴器（波纹管）Flex-K 554.25
+    category: purchased
+    status: draft
+    vendor: Huco
+    model: "554.25-{B1}x{B2}"
+    parameters: {B1: 8, B2: 8}
+    limits: {B1: [6, 12.7], B2: [6, 12.7]}
+    mass_kg: 0.017
+    bbox: [-12.5, 12.5, -12.5, 12.5, 0, 32]
+    references:
+      CS_End0: {origin: [0, 0, 0]}
+      CS_End1: {origin: [0, 0, 32]}
+      AX_Shaft: {origin: [0, 0, 0], direction: [0, 0, 1]}
+    properties: {规格: "孔Φ{B1}/Φ{B2}", 峰值扭矩: "2 N·m", 最大孔径: "12.7", 夹紧长度: "11", 来源: "Huco 联轴器样本 p.13（单一来源）"}
+  - code: CPL-554-33
+    design_role: coupling
+    title: 弹性联轴器（波纹管）Flex-K 554.33
+    category: purchased
+    status: draft
+    vendor: Huco
+    model: "554.33-{B1}x{B2}"
+    parameters: {B1: 12, B2: 12}
+    limits: {B1: [6, 16], B2: [6, 16]}
+    mass_kg: 0.048
+    bbox: [-16.25, 16.25, -16.25, 16.25, 0, 41]
+    references:
+      CS_End0: {origin: [0, 0, 0]}
+      CS_End1: {origin: [0, 0, 41]}
+      AX_Shaft: {origin: [0, 0, 0], direction: [0, 0, 1]}
+    properties: {规格: "孔Φ{B1}/Φ{B2}", 峰值扭矩: "4.5 N·m", 最大孔径: "16", 夹紧长度: "14", 来源: "Huco 联轴器样本 p.13（单一来源）"}
+  - code: CPL-554-41
+    design_role: coupling
+    title: 弹性联轴器（波纹管）Flex-K 554.41
+    category: purchased
+    status: draft
+    vendor: Huco
+    model: "554.41-{B1}x{B2}"
+    parameters: {B1: 12, B2: 12}
+    limits: {B1: [6, 20], B2: [6, 20]}
+    mass_kg: 0.059
+    bbox: [-20.25, 20.25, -20.25, 20.25, 0, 48]
+    references:
+      CS_End0: {origin: [0, 0, 0]}
+      CS_End1: {origin: [0, 0, 48]}
+      AX_Shaft: {origin: [0, 0, 0], direction: [0, 0, 1]}
+    properties: {规格: "孔Φ{B1}/Φ{B2}", 峰值扭矩: "10 N·m", 最大孔径: "22", 夹紧长度: "14", 来源: "Huco 联轴器样本 p.13（单一来源）"}
+  # ---- 旋转夹紧缸 SMC MK（MKB 基本型，MK-A_EU p.8/9/11，单一来源 draft）。坐标：杆侧端面 z=0，缸体 +z，
+  # 导向凸台与活塞杆 -z（缩回状态）。夹紧臂另购未建模。----
+  - code: CYL-MKB16-10
+    design_role: rotary_clamp
+    title: 旋转夹紧缸 MKB 缸径16 夹紧行程10
+    category: purchased
+    status: draft
+    vendor: SMC
+    model: "MKB16-10Z"
+    mass_kg: 0.094
+    bbox: [-14.5, 14.5, -14.5, 14.5, -22.5, 45.5]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -22.5]}
+    properties: {规格: "Φ16 夹紧行程10", 理论夹紧力(0.5MPa): "75 N", 回转角: "90°±10°", 来源: "SMC MK 样本（单一来源）"}
+    mount:
+      frame: CS_Mount
+      screw: M4
+      holes: {positions: [[10, 10], [-10, 10], [-10, -10], [10, -10]]}
+      pilot: 14
+      pilot_tolerance: H9
+  - code: CYL-MKB16-20
+    design_role: rotary_clamp
+    title: 旋转夹紧缸 MKB 缸径16 夹紧行程20
+    category: purchased
+    status: draft
+    vendor: SMC
+    model: "MKB16-20Z"
+    mass_kg: 0.113
+    bbox: [-14.5, 14.5, -14.5, 14.5, -32.5, 55.5]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -32.5]}
+    properties: {规格: "Φ16 夹紧行程20", 理论夹紧力(0.5MPa): "75 N", 回转角: "90°±10°", 来源: "SMC MK 样本（单一来源）"}
+    mount:
+      frame: CS_Mount
+      screw: M4
+      holes: {positions: [[10, 10], [-10, 10], [-10, -10], [10, -10]]}
+      pilot: 14
+      pilot_tolerance: H9
+  - code: CYL-MKB32-10
+    design_role: rotary_clamp
+    title: 旋转夹紧缸 MKB 缸径32 夹紧行程10
+    category: purchased
+    status: draft
+    vendor: SMC
+    model: "MKB32-10Z"
+    mass_kg: 0.445
+    bbox: [-22.5, 22.5, -22.5, 22.5, -32, 81.5]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -32]}
+    properties: {规格: "Φ32 夹紧行程10", 理论夹紧力(0.5MPa): "300 N", 回转角: "90°±10°", 来源: "SMC MK 样本（单一来源）"}
+    mount:
+      frame: CS_Mount
+      screw: M6
+      holes: {positions: [[17, 17], [-17, 17], [-17, -17], [17, -17]]}
+      pilot: 30
+      pilot_tolerance: H9
+  - code: CYL-MKB32-20
+    design_role: rotary_clamp
+    title: 旋转夹紧缸 MKB 缸径32 夹紧行程20
+    category: purchased
+    status: draft
+    vendor: SMC
+    model: "MKB32-20Z"
+    mass_kg: 0.494
+    bbox: [-22.5, 22.5, -22.5, 22.5, -42, 91.5]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -42]}
+    properties: {规格: "Φ32 夹紧行程20", 理论夹紧力(0.5MPa): "300 N", 回转角: "90°±10°", 来源: "SMC MK 样本（单一来源）"}
+    mount:
+      frame: CS_Mount
+      screw: M6
+      holes: {positions: [[17, 17], [-17, 17], [-17, -17], [17, -17]]}
+      pilot: 30
+      pilot_tolerance: H9
+  # ---- 摆动气缸（齿轮齿条回转台）SMC MSQB..A（MSQ 样本 p.2/13/17，单一来源 draft）。坐标：底面 z=0，回转轴沿 z，
+  # 台面 z=UU。本体固定用 2 个通孔沉孔（位置按样本图读取：中心线上、间距 BD）。----
+  - code: ROT-MSQB10A
+    design_role: rotary_actuator
+    title: 摆动气缸 回转台 MSQB10A
+    category: purchased
+    status: draft
+    vendor: SMC
+    model: "MSQB10A"
+    mass_kg: 0.53
+    bbox: [-54.6, 46, -27.7, 27.7, 0, 47]
+    references:
+      CS_Base: {origin: [0, 0, 0]}
+      CS_Table: {origin: [0, 0, 47]}
+      AX_Turn: {origin: [0, 0, 0], direction: [0, 0, 1]}
+    properties: {有效扭矩(0.5MPa): "0.89 N·m", 回转角: "0–190° 可调", 台面螺孔: "8×M5，分布圆Φ32", 台面直径: "45", 来源: "SMC MSQ 样本（单一来源）"}
+    mount:
+      frame: CS_Base
+      screw: M6
+      holes: {positions: [[30, 0], [-30, 0]]}
+  - code: ROT-MSQB20A
+    design_role: rotary_actuator
+    title: 摆动气缸 回转台 MSQB20A
+    category: purchased
+    status: draft
+    vendor: SMC
+    model: "MSQB20A"
+    mass_kg: 0.99
+    bbox: [-69.1, 58.5, -35.4, 35.4, 0, 54]
+    references:
+      CS_Base: {origin: [0, 0, 0]}
+      CS_Table: {origin: [0, 0, 54]}
+      AX_Turn: {origin: [0, 0, 0], direction: [0, 0, 1]}
+    properties: {有效扭矩(0.5MPa): "1.84 N·m", 回转角: "0–190° 可调", 台面螺孔: "8×M6，分布圆Φ43", 台面直径: "60", 来源: "SMC MSQ 样本（单一来源）"}
+    mount:
+      frame: CS_Base
+      screw: M8
+      holes: {positions: [[38, 0], [-38, 0]]}
+  - code: ROT-MSQB30A
+    design_role: rotary_actuator
+    title: 摆动气缸 回转台 MSQB30A
+    category: purchased
+    status: draft
+    vendor: SMC
+    model: "MSQB30A"
+    mass_kg: 1.29
+    bbox: [-74.1, 63.5, -37.7, 37.7, 0, 57]
+    references:
+      CS_Base: {origin: [0, 0, 0]}
+      CS_Table: {origin: [0, 0, 57]}
+      AX_Turn: {origin: [0, 0, 0], direction: [0, 0, 1]}
+    properties: {有效扭矩(0.5MPa): "2.73 N·m", 回转角: "0–190° 可调", 台面螺孔: "8×M6，分布圆Φ48", 台面直径: "65", 来源: "SMC MSQ 样本（单一来源）"}
+    mount:
+      frame: CS_Base
+      screw: M8
+      holes: {positions: [[42, 0], [-42, 0]]}
+  - code: ROT-MSQB50A
+    design_role: rotary_actuator
+    title: 摆动气缸 回转台 MSQB50A
+    category: purchased
+    status: draft
+    vendor: SMC
+    model: "MSQB50A"
+    mass_kg: 2.08
+    bbox: [-90, 76, -42.7, 42.7, 0, 66]
+    references:
+      CS_Base: {origin: [0, 0, 0]}
+      CS_Table: {origin: [0, 0, 66]}
+      AX_Turn: {origin: [0, 0, 0], direction: [0, 0, 1]}
+    properties: {有效扭矩(0.5MPa): "4.64 N·m", 回转角: "0–190° 可调", 台面螺孔: "8×M8，分布圆Φ55", 台面直径: "75", 来源: "SMC MSQ 样本（单一来源）"}
+    mount:
+      frame: CS_Base
+      screw: M10
+      holes: {positions: [[50, 0], [-50, 0]]}
+  # ---- 行星减速机 Neugart PLE 单级（样本 p.16/17/19，单一来源 draft；90 法兰未录）。坐标：输出端面 z=0，机身 +z，
+  # 输出轴与定心凸台 -z。机身长按样本最小总长减轴伸，随电机转接法兰变化。----
+  - code: GBX-PLE060
+    design_role: gearbox
+    title: 行星减速机 PLE060 单级（60法兰）
+    category: purchased
+    status: draft
+    vendor: Neugart
+    model: "PLE060"
+    mass_kg: 0.9
+    bbox: [-30, 30, -30, 30, -35, 71]
+    references:
+      CS_Flange: {origin: [0, 0, 0]}
+      AX_Shaft: {origin: [0, 0, 0], direction: [0, 0, -1]}
+    properties: {额定输出扭矩(i=5): "40 N·m", 输出轴: "Φ14h7 伸出35", 端面螺孔: "4×M5，分布圆Φ52", 来源: "Neugart PLE 样本（单一来源）"}
+    fits:
+      - {role: shaft, d: 40, tol: h7, p0: [0, 0, -3], p1: [0, 0, 0], name: 定心凸台}
+    mount:
+      frame: CS_Flange
+      screw: M5
+      holes: {kind: circular, radius: 26, count: 4, start_angle: 45}
+      pilot: 40
+      pilot_tolerance: H7
+  - code: GBX-PLE080
+    design_role: gearbox
+    title: 行星减速机 PLE080 单级（80法兰）
+    category: purchased
+    status: draft
+    vendor: Neugart
+    model: "PLE080"
+    mass_kg: 2.1
+    bbox: [-40, 40, -40, 40, -40, 93.5]
+    references:
+      CS_Flange: {origin: [0, 0, 0]}
+      AX_Shaft: {origin: [0, 0, 0], direction: [0, 0, -1]}
+    properties: {额定输出扭矩(i=5): "110 N·m", 输出轴: "Φ20h7 伸出40", 端面螺孔: "4×M6，分布圆Φ70", 来源: "Neugart PLE 样本（单一来源）"}
+    fits:
+      - {role: shaft, d: 60, tol: h7, p0: [0, 0, -3], p1: [0, 0, 0], name: 定心凸台}
+    mount:
+      frame: CS_Flange
+      screw: M6
+      holes: {kind: circular, radius: 35, count: 4, start_angle: 45}
+      pilot: 60
+      pilot_tolerance: H7
+  # ---- 接近开关 Omron E2E 屏蔽型预出线（样本 p.28/29，单一来源 draft）。IEC 60947-5-2 原文未取得。
+  # 螺纹安装（开孔见属性）。坐标：检测面 z=0。----
+  - code: SEN-E2E-X2D1
+    design_role: proximity_sensor
+    title: 接近开关 M8 E2E-X2D1
+    category: purchased
+    status: draft
+    vendor: Omron
+    model: "E2E-X2D1"
+    mass_kg: 0.06
+    bbox: [-7.5, 7.5, -7.5, 7.5, 0, 37]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+    properties: {检测距离: "2 mm", 安装螺纹: "M8×1", 螺纹长度: "26", 安装开孔: "Φ8.5", 来源: "Omron E2E 样本（单一来源）；质量为含线包装约值"}
+  - code: SEN-E2E-X3D1
+    design_role: proximity_sensor
+    title: 接近开关 M12 E2E-X3D1
+    category: purchased
+    status: draft
+    vendor: Omron
+    model: "E2E-X3D1"
+    mass_kg: 0.07
+    bbox: [-10.5, 10.5, -10.5, 10.5, 0, 47]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+    properties: {检测距离: "3 mm", 安装螺纹: "M12×1", 螺纹长度: "33", 安装开孔: "Φ12.5", 来源: "Omron E2E 样本（单一来源）；质量为含线包装约值"}
+  - code: SEN-E2E-X7D1
+    design_role: proximity_sensor
+    title: 接近开关 M18 E2E-X7D1
+    category: purchased
+    status: draft
+    vendor: Omron
+    model: "E2E-X7D1"
+    mass_kg: 0.13
+    bbox: [-14.5, 14.5, -14.5, 14.5, 0, 55]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+    properties: {检测距离: "7 mm", 安装螺纹: "M18×1", 螺纹长度: "38", 安装开孔: "Φ18.5", 来源: "Omron E2E 样本（单一来源）；质量为含线包装约值"}
+  # ---- 气缸磁性开关 SMC D-A93（有触点，直接安装型），单一来源 draft。----
+  - code: SEN-D-A93
+    design_role: cylinder_switch
+    title: 气缸磁性开关 D-A93
+    category: purchased
+    status: draft
+    vendor: SMC
+    model: "D-A93"
+    mass_kg: 0.006
+    bbox: [-2, 2, -2.25, 2.25, 0, 24.5]
+    references:
+      CS_Origin: {origin: [0, 0, 0]}
+    properties: {类型: "舌簧，带指示灯", 负载电压: "24VDC / 100VAC", 来源: "SMC 样本（单一来源）"}
