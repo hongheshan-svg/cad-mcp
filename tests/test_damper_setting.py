@@ -65,8 +65,9 @@ def test_boolean_zero_never_clears_shared_interior(monkeypatch):
 
     a, b = box(0, 0, 0, 4, 4, 4), box(2, 0, 0, 4, 4, 4)
     assert damper_contact._intersection(a, b)["volume_mm3"] == pytest.approx(32.)
+    from cadmcp.geom import brep
     from cadmcp.learn import step_pair
-    monkeypatch.setattr(step_pair, "_boolean_overlap", lambda *_: (0., None))
+    monkeypatch.setattr(brep, "boolean_overlap", lambda *_: (0., None))
     with pytest.raises(step_pair.ConflictingZero) as exc:
         step_pair._common(a, b)
     assert exc.value.witness["point_mm"] == pytest.approx([3., 2., 2.])

@@ -16,6 +16,9 @@ from .learn.guide_travel import GuideReadback
 from .learn.step_pair import _bounds, _common, _mounted
 from .rules import check_part, summarize
 from .selection_order import screening_only
+from .geom.brep import (
+    each as _each,
+)
 
 Size = Annotated[float, Field(strict=True, ge=.001, le=10000, allow_inf_nan=False)]
 EPS = 1e-6
@@ -70,15 +73,6 @@ class JawFit(Strict):
         elif self.opening_mm is None or self.reach_mm is None:
             raise ValueError("provide both opening and reach, or a pickup study")
         return self
-
-
-def _each(shape, kind):
-    from OCP.TopExp import TopExp_Explorer
-
-    it = TopExp_Explorer(shape, kind)
-    while it.More():
-        yield it.Current()
-        it.Next()
 
 
 def _mouths(face, diameter):

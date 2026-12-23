@@ -1,69 +1,14 @@
 """Nominal planar support of a single row. Never grants load capacity."""
 import hashlib
-import math
 
 from ..ir.assembly_resolve import invert_rigid, matmul
 from ..joint_loads import _cross
 from ..stepped_joint import _dot
-from .step_pair import _bounds, _mounted, _overlap, _read
-
-
-def _faces(solid, sign):
-    from OCP.BRepAdaptor import BRepAdaptor_Surface
-    from OCP.GeomAbs import GeomAbs_Plane
-    from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED
-    from OCP.TopExp import TopExp_Explorer
-    from OCP.TopoDS import TopoDS
-
-    explorer = TopExp_Explorer(solid, TopAbs_FACE)
-    count = 0
-    while explorer.More():
-        count += 1
-        if count > 2000:
-            raise ValueError("part exceeds planar contact face budget")
-        face = (getattr(TopoDS, "Face_s", None) or TopoDS.Face)(explorer.Current())
-        explorer.Next()
-        surface = BRepAdaptor_Surface(face)
-        if surface.GetType() != GeomAbs_Plane:
-            continue
-        normal = surface.Plane().Axis().Direction().Coord()
-        direction = -sign if face.Orientation() == TopAbs_REVERSED else sign
-        if math.dist(normal, (0, 0, direction)) <= 1e-9 and max(abs(pt[2]) for pt in _bounds(face)) <= 1e-7:
-            yield face
-
-
-def _patch(tap, plate, *, pieces=None, allow_empty=False):
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
-    from OCP.BRepCheck import BRepCheck_Analyzer
-    from OCP.BRepGProp import BRepGProp
-    from OCP.GProp import GProp_GProps
-
-    top, bottom = list(_faces(tap, 1)), list(_faces(plate, -1))
-    if len(top)*len(bottom) > 128:
-        raise ValueError("too many contact face pairs")
-    if _overlap(tap, plate)[0] > 0:
-        raise ValueError("mounted solids intersect")
-    areas, limits = [], []
-    for a in top:
-        for b in bottom:
-            op = BRepAlgoAPI_Common(a, b)
-            if not op.IsDone() or op.Shape().IsNull() or not BRepCheck_Analyzer(op.Shape()).IsValid():
-                raise ValueError("invalid planar intersection")
-            props = GProp_GProps()
-            BRepGProp.SurfaceProperties_s(op.Shape(), props)
-            area = props.Mass()
-            if not math.isfinite(area) or area < 0:
-                raise ValueError("invalid contact area")
-            if area > 0:
-                if pieces is not None:
-                    pieces.append(op.Shape())
-                areas.append(area)
-                limits.extend(pt[0] for pt in _bounds(op.Shape()))
-    if not areas or math.fsum(areas) <= 1e-8:
-        if allow_empty:
-            return 0., None
-        raise ValueError("no measurable opposing patches at row plane")
-    return math.fsum(areas), (min(limits), max(limits))
+from .step_pair import _mounted, _read
+from ..geom.brep import (  # noqa: F401  (旧位置继续导出)
+    row_faces as _faces,
+    row_patch as _patch,
+)
 
 
 def _bound(case, row, limits):

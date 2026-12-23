@@ -16,6 +16,9 @@ from .learn.guide_travel import GuideReadback, match_guide_trial
 from .learn.step_pair import _bounds, _common, _mounted, _volume
 from .stepped_joint import _rigid_matrix
 from .traverse_options import Code
+from .geom.brep import (
+    full_walls as _walls,
+)
 
 EPS = 1e-5
 
@@ -36,34 +39,6 @@ class TraverseMount(Strict):
     iso_scale: float | None = Field(default=None, gt=0, le=10, description="可指定轴测图的实际比例，默认随图纸布局")
     revision: Label = "T1"
     readback: GuideReadback | None = None
-
-
-def _walls(shape, axis, *, inner=True):
-    """Full circular walls only. Group the two half faces often exported by SW."""
-    from OCP.BRepAdaptor import BRepAdaptor_Surface
-    from OCP.GeomAbs import GeomAbs_Cylinder
-    from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED
-    from OCP.TopoDS import TopoDS
-
-    from .jaw_fit import _each
-    from .jaw_pickup import _face_area
-
-    groups = {}
-    for obj in _each(shape, TopAbs_FACE):
-        face = TopoDS.Face(obj)
-        surface = BRepAdaptor_Surface(face)
-        if surface.GetType() != GeomAbs_Cylinder:
-            continue
-        cyl = surface.Cylinder()
-        if (face.Orientation() == TopAbs_REVERSED) != (inner == cyl.Direct()):
-            continue
-        if abs(cyl.Axis().Direction().Coord()[axis]) < 1-1e-12:
-            continue
-        center = [v for i, v in enumerate(cyl.Location().Coord()) if i != axis]
-        key = tuple(round(v, 6) for v in (*center, 2*cyl.Radius(), *(p[axis] for p in _bounds(face))))
-        groups[key] = groups.get(key, 0.) + _face_area(face)
-    return [k for k, area in groups.items() if k[4] > k[3]+EPS and
-            math.isclose(area, math.pi*k[2]*(k[4]-k[3]), rel_tol=1e-6, abs_tol=1e-6)]
 
 
 def _contacts(left, right, x):

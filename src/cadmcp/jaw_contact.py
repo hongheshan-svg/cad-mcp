@@ -14,6 +14,10 @@ from .jaw_route import JawRoute, review_route
 from .learn.guide_travel import GuideReadback
 from .learn.step_pair import _bounds, _mounted
 from .stepped_joint import _rigid_matrix
+from .geom.brep import (
+    contact_patch as _patch,
+    difference as _difference,
+)
 
 
 class ContactReadback(GuideReadback):
@@ -79,16 +83,6 @@ def plan_contact(req, report, solids, seats):
         assembly=asm.model_dump(mode="json"), drawing=sheet.model_dump(mode="json"))
 
 
-def _difference(a, b):
-    from .learn.step_pair import _common, _volume
-
-    common = _common(a, b)
-    va, vb = _volume(a), _volume(b)
-    if min(va, vb) <= 0:
-        raise ValueError("empty contact witness")
-    return max(abs(va-common), abs(vb-common))
-
-
 def drive_differences(source, moved, plan):
     """Body names and STEP traversal order can change on export."""
     remaining = list(moved)
@@ -104,36 +98,6 @@ def drive_differences(source, moved, plan):
     if remaining:
         raise ValueError("unexpected extra bodies in contact drive")
     return errors
-
-
-def _patch(faces, pads):
-    """Sum areas and first moments over all coplanar islands on one side."""
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
-    from OCP.BRepGProp import BRepGProp
-    from OCP.GProp import GProp_GProps
-
-    pieces = []
-    for face in faces:
-        for pad in pads:
-            op = BRepAlgoAPI_Common(face, pad)
-            if not op.IsDone() or op.Shape().IsNull():
-                raise ValueError("cannot measure contact patch")
-            props = GProp_GProps()
-            BRepGProp.SurfaceProperties_s(op.Shape(), props)
-            area = props.Mass()
-            if not math.isfinite(area) or area < 0:
-                raise ValueError("invalid contact patch")
-            if area:
-                pieces.append((area, props.CentreOfMass().Coord(), _bounds(op.Shape())))
-    area = sum(a for a, _, _ in pieces)
-    if not area:
-        return dict(area_mm2=0.)
-    center = [sum(a*c[i] for a, c, _ in pieces)/area for i in range(3)]
-    radius = max(math.hypot(max(abs(p[0]-center[0]) for p in bounds),
-                            max(abs(p[2]-center[2]) for p in bounds)) for _, _, bounds in pieces)
-    return dict(area_mm2=area, center_mm=center, outer_radius_mm=radius,
-                x_range_mm=[min(lo[0] for _, _, (lo, hi) in pieces),
-                            max(hi[0] for _, _, (lo, hi) in pieces)])
 
 
 def verify_contact(req, report, source, moved, finger, product, original, records, *, obstacles=None, members=None):

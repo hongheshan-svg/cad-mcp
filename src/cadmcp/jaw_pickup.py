@@ -12,6 +12,9 @@ from .ir.common import Strict
 from .jaw_land import EndLand, plan_land
 from .learn.step_pair import _bounds, _mounted
 from .stepped_joint import _rigid_matrix
+from .geom.brep import (
+    face_area as _face_area,
+)
 
 Length = Annotated[float, Field(strict=True, ge=.001, le=10000, allow_inf_nan=False)]
 Coordinate = Annotated[float, Field(strict=True, allow_inf_nan=False, ge=-1e6, le=1e6)]
@@ -157,18 +160,6 @@ def _planes(shape, sign, y):
         if (math.dist(plane.Axis().Direction().Coord(), (0, direction, 0)) <= 1e-9
                 and abs(plane.Location().Y()-y) <= EPS):
             yield face
-
-
-def _face_area(face):
-    from OCP.BRepGProp import BRepGProp
-    from OCP.GProp import GProp_GProps
-
-    props = GProp_GProps()
-    BRepGProp.SurfaceProperties_s(face, props)
-    area = props.Mass()
-    if not math.isfinite(area) or area <= 0:
-        raise ValueError("invalid product support face area")
-    return area
 
 
 def check_pickup(req, report, solids, pair, fingers, products):
