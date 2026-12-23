@@ -29,6 +29,8 @@ SolidCompression=yes
 WizardStyle=modern
 PrivilegesRequiredOverridesAllowed=dialog
 CloseApplications=force
+; 只关闭占用本程序 exe 的进程。默认还按 dll 找，会把加载了这里运行库的 SolidWorks 也强行关掉，丢掉没保存的图
+CloseApplicationsFilter=*.exe
 RestartApplications=no
 
 [Languages]
@@ -46,9 +48,11 @@ Name: "autostart"; Description: "开机自动运行（最小化到托盘）"; Gr
 ; 0.1.2 及以前带的 MFC 文件，程序不用
 Type: files; Name: "{app}\mfc140u.dll"
 Type: files; Name: "{app}\win32ui.pyd"
+; 上次升级时让位的旧文件（见 [Code]），没人占用了就删掉
+Type: files; Name: "{app}\*.cadmcp-old*"
 
 [Files]
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; BeforeInstall: MoveLockedFile
 
 [Icons]
 Name: "{group}\CadMCP"; Filename: "{app}\CadMCP.exe"
@@ -68,3 +72,33 @@ Filename: "{app}\CadMCP.exe"; Description: "{cm:LaunchProgram,CadMCP}"; Flags: n
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM CadMCP.exe"; Flags: runhidden; RunOnceId: "KillCadMCP"
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM cadmcp-cli.exe"; Flags: runhidden; RunOnceId: "KillCadMCPCli"
+
+[Code]
+// 旧文件被别的程序加载着时删不掉，但 Windows 允许改名：改名让位，新文件照常写入，旧文件重启后删除。
+procedure MoveLockedFile();
+var
+  Target, Old: String;
+  I: Integer;
+begin
+  Target := ExpandConstant(CurrentFileName);
+  if not FileExists(Target) then
+    exit;
+  if DeleteFile(Target) then
+    exit;
+  for I := 1 to 50 do
+  begin
+    Old := Target + '.cadmcp-old' + IntToStr(I);
+    if not FileExists(Old) then
+    begin
+      if RenameFile(Target, Old) then
+      begin
+        Log('MoveLockedFile: ' + Target + ' -> ' + Old);
+        if IsAdmin then
+          RestartReplace(Old, '');
+      end
+      else
+        Log('MoveLockedFile failed: ' + Target);
+      exit;
+    end;
+  end;
+end;

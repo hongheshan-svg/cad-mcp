@@ -61,6 +61,26 @@ def test_mfc_is_left_out_of_the_windows_package(tmp_path):
         build["reject_mfc"](tmp_path)
 
 
+def test_installer_moves_locked_files_and_only_closes_our_programs():
+    script = (ROOT / "packaging" / "windows" / "cadmcp.iss").read_text(encoding="utf-8-sig")
+    assert "BeforeInstall: MoveLockedFile" in script and "procedure MoveLockedFile();" in script
+    assert "\nCloseApplicationsFilter=*.exe\n" in script
+
+
+def test_other_programs_do_not_inherit_our_folder_on_path(monkeypatch, tmp_path):
+    from cadmcp import program
+
+    own, other = tmp_path / "CadMCP", tmp_path / "CadMCP-tools"
+    path = os.pathsep.join(map(str, (own, own / "PySide6", other)))
+    monkeypatch.setenv("PATH", path)
+    monkeypatch.setattr(program, "program_path", lambda: own / "CadMCP.exe")
+    monkeypatch.setattr(program, "is_packaged", lambda: False)
+    assert program.external_env()["PATH"] == path
+    monkeypatch.setattr(program, "is_packaged", lambda: True)
+    assert program.external_env()["PATH"] == str(other)
+    assert os.environ["PATH"] == path
+
+
 def test_license_texts_and_notices_ship_with_ocp():
     args = build_module()["license_args"]()
     for name in ("LGPL-2.1.txt", "OCCT_LGPL_EXCEPTION.txt", "FreeImage-FIPL-1.0.txt", "LGPL-3.0.txt", "GPL-3.0.txt", "xlrd.txt"):

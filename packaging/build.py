@@ -196,6 +196,8 @@ def installer(out: Path) -> None:
         run([iscc, f"/DAppVersion={VERSION}", f"/DSourceDir={out}", f"/DOutputDir={DIST}", f"/DCompany={COMPANY}",
              f"/DIconFile={PKG / 'assets' / 'icon.ico'}", f"/DLicenseFile={ROOT / 'LICENSE'}",
              PKG / "windows" / "cadmcp.iss"])
+        if os.environ.get("GITHUB_ACTIONS"):  # 会真的安装和卸载，只在打包机上做，不碰开发者电脑
+            run([sys.executable, PKG / "smoke_install.py", DIST / f"CadMCP-{VERSION}-windows-x64-setup.exe"], timeout=1800)
     elif sys.platform == "darwin":
         stage = BUILD / "dmg"
         if stage.exists():

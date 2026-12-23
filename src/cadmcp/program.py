@@ -32,3 +32,20 @@ def step_worker_command() -> list[str]:
     exe = program_path()
     console = exe.with_name("cadmcp-cli.exe")
     return [str(console if sys.platform == "win32" and console.is_file() else exe), STEP_WORKER]
+
+
+def external_env() -> dict[str, str]:
+    """启动 SolidWorks 等别的程序用的环境。安装版的 Qt 支持代码把安装目录放在 PATH 最前面，
+    别的程序继承后可能加载这里的运行库：版本不一定对，还占住文件，升级时替换不了。"""
+    env = dict(os.environ)
+    if not is_packaged():
+        return env
+    own = os.path.normcase(os.path.abspath(program_path().parent))
+
+    def ours(entry: str) -> bool:
+        path = os.path.normcase(os.path.abspath(entry.strip('"'))) if entry else ""
+        return path == own or path.startswith(own + os.sep)
+
+    for key in [k for k in env if k.upper() == "PATH"]:
+        env[key] = os.pathsep.join(entry for entry in env[key].split(os.pathsep) if not ours(entry))
+    return env

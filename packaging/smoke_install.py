@@ -1,0 +1,74 @@
+"""安装包验收（只在 Windows 打包机上跑）：干净安装 → 运行库被别的程序占用时覆盖安装 → 自检 → 卸载。
+
+  python packaging/smoke_install.py dist/CadMCP-<版本>-windows-x64-setup.exe"""
+from __future__ import annotations
+
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+LOCKED = ("msvcp140.dll", "vcruntime140.dll")
+HOLD = """
+import ctypes, sys
+from ctypes import wintypes
+k = ctypes.WinDLL("kernel32", use_last_error=True)
+k.LoadLibraryW.restype = wintypes.HMODULE
+k.GetModuleFileNameW.argtypes = [wintypes.HMODULE, wintypes.LPWSTR, wintypes.DWORD]
+for path in sys.argv[1:]:
+    handle = k.LoadLibraryW(path)
+    buf = ctypes.create_unicode_buffer(32768)
+    k.GetModuleFileNameW(handle, buf, len(buf))
+    print(buf.value, flush=True)
+print("ready", flush=True)
+sys.stdin.read()
+"""
+
+
+def install(setup: Path, app: Path, log: Path) -> None:
+    code = subprocess.run([str(setup), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/TASKS=",
+                           f"/DIR={app}", f"/LOG={log}"], timeout=600).returncode
+    if code:
+        print(log.read_text(encoding="utf-8-sig", errors="replace")[-6000:])
+        raise SystemExit(f"安装失败，退出码 {code}")
+
+
+def main() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
+    setup = Path(sys.argv[1]).resolve()
+    with tempfile.TemporaryDirectory(prefix="cadmcp-install-", ignore_cleanup_errors=True) as folder:
+        root = Path(folder).resolve()
+        app = root / "app"
+        install(setup, app, root / "first.log")
+        targets = [app / name for name in LOCKED]
+        holder = subprocess.Popen([sys.executable, "-c", HOLD, *map(str, targets)], stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, text=True, encoding="utf-8")
+        try:
+            held = [holder.stdout.readline().strip().lower() for _ in targets]
+            if holder.stdout.readline().strip() != "ready" or str(targets[0]).lower() not in held:
+                raise SystemExit(f"没能占用安装目录里的运行库：{held}")
+            try:
+                targets[0].unlink()
+            except PermissionError:
+                pass
+            else:
+                raise SystemExit("运行库没有被真正占用，测不出问题")
+            install(setup, app, root / "second.log")
+            if holder.poll() is not None:
+                raise SystemExit("覆盖安装关掉了占用文件的其他程序")
+            if not all(t.is_file() for t in targets) or not list(app.glob("msvcp140.dll.cadmcp-old*")):
+                raise SystemExit("被占用的运行库没有换成新文件")
+        finally:
+            holder.stdin.close()
+            holder.wait(30)
+        install(setup, app, root / "third.log")
+        if left := [p.name for p in app.glob("*.cadmcp-old*")]:
+            raise SystemExit(f"没人占用后旧文件没有清掉：{left}")
+        subprocess.run([str(app / "cadmcp-cli.exe"), "selftest"], check=True, stdout=subprocess.DEVNULL, timeout=600)
+        subprocess.run([str(app / "unins000.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], check=True, timeout=300)
+    print("安装、文件被占用时覆盖安装、安装后自检、卸载：通过")
+
+
+if __name__ == "__main__":
+    main()

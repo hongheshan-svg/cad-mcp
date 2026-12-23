@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from ...errors import CadError, TARGET_BUSY, TARGET_UNAVAILABLE
+from ...program import external_env
 from .adapter import SolidWorksAdapter, SW_REVISION, _api_library, _bind_interface, _ApplicationDispatch
 from .memory import cad_processes, require_headroom
 
@@ -382,7 +383,7 @@ def _new_server(executable, timeout, *, single=False):
             raise CadError(TARGET_BUSY, "Windows desktop locked before visible SolidWorks launch",
                            details=dict(stage="desktop_locked", desktop_lock="locked"),
                            hint="解锁原 Windows 桌面后再启动 SW。未创建新进程。")
-    process = subprocess.Popen([str(executable)], cwd=executable.parent)
+    process = subprocess.Popen([str(executable)], cwd=executable.parent, env=external_env())
     if process.pid in before:
         raise CadError(TARGET_UNAVAILABLE, "SolidWorks PID is not new")
     if single:
