@@ -26,9 +26,13 @@ def running_processes() -> set[str] | None:
     from ..win_processes import process_images
 
     try:
-        return set(process_images().values())
+        images = process_images()
     except OSError:
         return None
+    from ..gateway.calllog import note_solidworks  # 界面每十秒查一次：没有 AI 调用时退出的也记得下来
+
+    note_solidworks({pid for pid, name in images.items() if name == "sldworks.exe"})
+    return set(images.values())
 
 
 def _title(worker: dict[str, Any]) -> str:

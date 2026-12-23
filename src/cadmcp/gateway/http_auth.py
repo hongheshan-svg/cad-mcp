@@ -10,10 +10,13 @@ from __future__ import annotations
 
 import hmac
 import ipaddress
+import logging
 import secrets
 from typing import Any
 
 from mcp.server.transport_security import TransportSecuritySettings
+
+from .calllog import watch_rejected
 
 MCP_PATH = "/mcp"
 REST_PATH = "/v1"
@@ -70,13 +73,19 @@ class TokenGuard:
             if tok and "/" not in tok and self._ok(tok):
                 scope = {**scope, "path": MCP_PATH, "raw_path": MCP_PATH.encode()}
                 return await self.app(scope, receive, send)
+            _refused("地址里的令牌不对")
             return await _deny(send, 404)
         if path in (MCP_PATH, MCP_PATH + "/") or path == REST_PATH or path.startswith(REST_PATH + "/"):
             auth = dict(scope.get("headers") or []).get(b"authorization", b"").decode("latin-1")
             if auth.lower().startswith("bearer ") and self._ok(auth[7:].strip()):
                 return await self.app(scope, receive, send)
+            _refused("请求头里没有令牌，或令牌不对")
             return await _deny(send, 401)
         return await _deny(send, 404)
+
+
+def _refused(why: str) -> None:  # 不记地址和请求头：里面可能有令牌
+    logging.getLogger("cadmcp").warning("拒绝了一次客户端连接：%s。请按“客户端接入”页重新复制配置", why)
 
 
 async def _deny(send, status: int) -> None:
@@ -115,6 +124,7 @@ class WithRest:
 def build_http_app(server: Any, host: str, token: str | None, public_hosts: list[str], rest: bool = True,
                    rest_server: Any = None) -> Any:
     """MCP Streamable HTTP 应用（/mcp）+ REST API（/v1，见 rest.py），给了令牌时套上 TokenGuard。"""
+    watch_rejected(server)
     app = server.streamable_http_app(streamable_http_path=MCP_PATH, host=host,
                                      transport_security=transport_security(host, public_hosts))
     if rest:
