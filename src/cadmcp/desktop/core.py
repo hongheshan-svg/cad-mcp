@@ -35,6 +35,7 @@ class Settings:
     # 客户端接入方式：http = 连托盘程序的本机服务（共用一个 CAD 会话，Windows 默认）；
     # stdio = 客户端各自拉起进程（不驱动 CAD 的 macOS / Linux 默认，只出预览）
     client_mode: str = "http" if sys.platform == "win32" else "stdio"
+    debug_log: bool = True         # 详细日志：记下 AI 每次调用的参数和结果摘要；调试阶段默认开
 
     @staticmethod
     def path() -> Path:
