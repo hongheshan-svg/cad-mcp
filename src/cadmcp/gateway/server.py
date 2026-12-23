@@ -280,7 +280,6 @@ from ..annular_support import LipContact, check_annular_support
 from ..cylinder_poses import CylinderDatum, CylinderPoses, CylinderSample, check_cylinder_poses, plan_cylinder_poses
 from ..hole_check import HoleCheck
 from ..tap_layout import TapReference
-from ..gusset import GussetRequest
 from .drawing_pool import DrawingJob, StationDrawingJob
 from ..view_dimensions import ViewDimensionCheck
 from ..ir import AssemblySpec, DrawingSpec, PartSpec
@@ -2875,16 +2874,6 @@ def cad_restore_part_drawing(record: ReviewedSheet, spec: DrawingSpec) -> dict[s
     from .drawing_recovery import restore_part_drawing
 
     return restore_part_drawing(svc(), record, spec)
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_derive_gusset(assembly: str, request: GussetRequest) -> dict[str, Any]:
-    """从已登记的 SolidWorks 装配中只读反推 M5 加强件。两排 Φ5.5 对接孔须共面且轴向正交、平行装配坐标轴。
-    长边要求 Φ10 沉孔，端面可用相同沉孔或已确认全厚的普通通孔。按末孔余量将长高向上圆整到 5 mm，
-    用 1 mm 步长搜索末端高度，保留 1×1 切角。返回试算 part、component 和 mounting_sites 供新建及复装。
-    不核定承载、紧固件或工艺。必须复装核孔、精确查干涉、出图复核。"""
-    return svc().derive_gusset(assembly, request)
 
 
 @mcp.tool(annotations=WR)

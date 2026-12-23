@@ -1424,29 +1424,6 @@ class CadService:
                 row.update(self._review_check_failed(exc))
         return checks
 
-    def derive_gusset(self, assembly, request):
-        from ..gusset import derive_gusset
-
-        session = self._session()
-        target = self._target(session.target_id)
-        with target.lock:
-            adapter, model, models = target.adapter, self._get(assembly), self._models()
-            if model.kind != "assembly" or model.edited_outside_spec:
-                raise CadError(SPEC_INVALID, "expected a registered assembly with a current specification")
-            if request.name in models or request.name in {i.id for i in model.resolved.instances}:
-                raise CadError(SPEC_INVALID, "use a new part name and instance ID")
-            self._require_review_model_inputs(adapter, assembly, models, {k: m.deps for k, m in models.items()})
-            keys = {request.front_plate, request.left_plate}
-            targets = self._bore_targets(session, adapter, models, model.resolved, keys)
-            parts, inputs = self._read_site_inputs(session, adapter, model.file, targets)
-            try:
-                result = derive_gusset(parts, request)
-            except (KeyError, ValueError, TypeError) as exc:
-                raise CadError(CHECKS_NOT_PASSED, f"cannot derive a unique gusset for {assembly}: {exc}") from exc
-            return {"ok": True, **result, "native_sha256": inputs.native_sha256,
-                    "occurrences": {k: {"instance": p["instance"], "configuration": p["configuration"]}
-                                    for k, p in parts.items()}}
-
     @staticmethod
     def _mounting_read_kind(sites, kind):
         if kind == "insert":
