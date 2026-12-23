@@ -37,7 +37,7 @@ from .. import calc, pneumatic_screen, standards
 from ..errors import CHECKS_NOT_PASSED, DOC_NOT_FOUND, SPEC_INVALID, CadError
 from ..expr import evaluate, evaluate_condition, resolve_parameters
 from ..ir import AssemblySpec, DrawingSpec, PartSpec
-from ..ir.assembly_resolve import apply, component_frames, ref_frame
+from ..ir.assembly_resolve import apply, component_frames, motion_chain, ref_frame
 from ..ir.common import Strict
 from ..ir.resolve import ResolvedPart, resolve_part
 from ..library import Library, example_note, is_example
@@ -197,6 +197,8 @@ class MotionSpec(Strict):
     states: dict[str, Annotated[float, Field(ge=0, le=1)] | str] = Field(min_length=1,
                                                                        description="字符串只能是整个 ${变量}")
     default: str
+    rides_on: str | None = Field(None, pattern=_NAME, description="串联：本运动整个装在该运动的运动件上（如 Z 轴骑在 X 轴上）。"
+                                 "from 基准须在随该运动移动的组件上，基准位置按上级运动处于比例 0 给出")
     section_mm: float | str | None = Field(None, description="运动杆包络的正方形截面边长")
     tip_mm: float | str | None = Field(None, description="from 基准沿运动方向到杆尖的长度")
 
@@ -219,7 +221,7 @@ class MotionSpec(Strict):
     @model_serializer(mode="wrap")
     def _sparse(self, handler):
         # 未用的可选目标字段不出现在数据里，旧模板的目录内容不变。
-        return {k: v for k, v in handler(self).items() if not (k in ("angle_deg", "to") and v is None)}
+        return {k: v for k, v in handler(self).items() if not (k in ("angle_deg", "to", "rides_on") and v is None)}
 
 
 class ActionPointSpec(Strict):
@@ -313,6 +315,12 @@ class ModuleSpec(Strict):
             if dup := {n for n in rows if rows.count(n) > 1}:
                 raise ValueError(f"{field} 名称重复: {sorted(dup)}")
         motions = {m.name for m in self.motions}
+        rows = {m.name: {"rides_on": m.rides_on} for m in self.motions}
+        for name in rows:
+            try:
+                motion_chain(rows, name)
+            except ValueError as exc:
+                raise ValueError(f"motions.{name}.rides_on: {exc}") from None
         for field in ("ports", "action_points"):
             for row in getattr(self, field):
                 if row.moves_with is not None and row.moves_with not in motions:
@@ -574,7 +582,9 @@ class _Assembled:
             frame = self.frame(spec.start, None, f"{field}.from")
             return dict(kind="rotary", axis=_clean(frame[i][2] for i in range(3)),
                         center=_clean(frame[i][3] for i in range(3)), angle_deg=angle,
-                        states=dict(spec.states), default=spec.default, section_mm=None, tip_mm=None)
+                        states=dict(spec.states), default=spec.default, section_mm=None, tip_mm=None,
+                        **({"rides_on": spec.rides_on} if spec.rides_on else {}))
+        serial = {"rides_on": spec.rides_on} if spec.rides_on else {}
         start, end = self.origin(spec.start, f"{field}.from"), self.origin(spec.to, f"{field}.to")
         travel = math.dist(start, end)
         if travel < 1e-6:
@@ -586,7 +596,7 @@ class _Assembled:
         elif spec.start.partition(".")[0] in self.lib:
             raise _bad(f"{field}.section_mm", "库件只有一个外形框，须给 section_mm 和 tip_mm 描述杆的包络")
         return dict(axis=_clean((b - a) / travel for a, b in zip(start, end)), travel_mm=round(travel, _DECIMALS),
-                    states=dict(spec.states), default=spec.default, section_mm=section, tip_mm=tip)
+                    states=dict(spec.states), default=spec.default, section_mm=section, tip_mm=tip, **serial)
 
     def leaves(self, motions: Sequence[MotionSpec], rows: Mapping[str, dict[str, Any]]) -> list[dict[str, Any]]:
         carried = self.carried(motions)
@@ -700,6 +710,16 @@ def assembly_geometry(library: Library, parts: Sequence[Mapping[str, Any]], asse
         motion_rows[spec.name] = built.motion(spec, i)
         ends[spec.name] = spec.to  # 回转运动没有终点基准
     carried = built.carried(motions)
+    for i, spec in enumerate(motions):
+        try:
+            motion_chain(motion_rows, spec.name)
+        except ValueError as exc:
+            raise _bad(f"motions[{i}].rides_on", str(exc)) from None
+        base = spec.start.partition(".")[0]
+        if carried.get(base) != spec.rides_on:  # 骑在别的运动上的运动，其基准组件必须正好随那个运动移动
+            raise _bad(f"motions[{i}].rides_on",
+                       f"{base} 随运动 {carried[base]} 移动，须写 rides_on: {carried[base]}" if base in carried
+                       else f"{base} 不随运动 {spec.rides_on} 移动，须把它装在该运动的基准上")
 
     def moving(row, field) -> None:
         component = row.ref.partition(".")[0]
@@ -708,7 +728,7 @@ def assembly_geometry(library: Library, parts: Sequence[Mapping[str, Any]], asse
                 raise _bad(f"{field}.moves_with", f"{component} 随运动 {carried[component]} 移动，须写明")
         elif row.moves_with not in motion_rows:
             raise _bad(f"{field}.moves_with", f"没有运动 {row.moves_with!r}")
-        elif row.ref == ends[row.moves_with]:
+        elif row.ref in {ends[n] for n in motion_chain(motion_rows, row.moves_with)}:
             raise _bad(f"{field}.ref", "随运动移动的对象须引用比例 0 处的基准，不能引用运动终点")
 
     frames, points = {}, {}

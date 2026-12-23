@@ -7,6 +7,7 @@ from typing import Any
 from .. import general_tolerances
 from ..errors import CadError
 from ..ir.drawing import view_paper_bounds, view_paper_overflow
+from .notes import _FIT_RE
 from .base import check_revision_table, DrawingPlan, scale_label, SCALES, slot_note_plan, _view_box
 from .geometry import _box_hit, dim_line_overlaps, _leader_enters_box
 from .sheet_space import notes_box
@@ -120,6 +121,11 @@ def check_drawing(plan: DrawingPlan, rendered: dict[str, Any] | None = None) -> 
             d["fix"] = fix
         out.append(d)
 
+    texts = [d.text for d in plan.dims if d.text] + [r["size"] for r in plan.hole_table] + list(plan.notes)
+    bare = sorted({m.group(0) for t in texts for m in _FIT_RE.finditer(t)})
+    if bare:
+        f("D032", "warning", f"配合代号缺极限偏差：{', '.join(bare[:6])}",
+          "公差带超出内置 GB/T 1800.2 表（或 fit_deviations=false）：按标准查出上、下偏差补注，或改用表内公差带")
     for key in ("name", "part_no", "scale", "date"):
         if not plan.title_block.get(key):
             f("D001", "error", f"标题栏缺少 {key}")

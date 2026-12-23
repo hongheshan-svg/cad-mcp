@@ -1,0 +1,17 @@
+name: ${prefix}_XZBase
+part_no: ${prefix}-01
+title: X 轴安装板
+material: AL6061-T6
+surface_treatment: 阳极氧化黑
+parameters: {L: "${xz_base_l}", W: "${xz_base_w}", T: "${xz_base_t}"}
+base: {type: extrude, thickness: T, profile: {shape: rect, width: L, height: W, center: ["${xz_base_cx}", 0]}}
+features:
+  - {feature: hole, name: XMount, type: counterbore, size: "${x_mount_screw}", face: bottom, positions: [["-${xz_xm_x}", "-${xz_xm_y}"], ["${xz_xm_x}", "-${xz_xm_y}"], ["-${xz_xm_x}", "${xz_xm_y}"], ["${xz_xm_x}", "${xz_xm_y}"]]}
+  - {feature: hole, name: FrameFix, type: counterbore, size: M8, positions: [["${xz_frame_x0}", "-${xz_frame_y}"], ["${xz_frame_x1}", "-${xz_frame_y}"], ["${xz_frame_x0}", "${xz_frame_y}"], ["${xz_frame_x1}", "${xz_frame_y}"]]}
+datums:
+  - {name: A, target: "face:bottom"}
+tolerances:
+  - {type: flatness, value: 0.05, target: "face:top"}
+roughness:
+  - {target: "face:top", ra: 1.6}
+  - {target: "face:bottom", ra: 3.2}

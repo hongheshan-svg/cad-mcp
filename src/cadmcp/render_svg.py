@@ -214,8 +214,16 @@ class _Svg:
             t = (f"<g{rot}><text x='{x0:.2f}' y='{Y:.2f}' font-size='{size}' {FONT}>{escape(main)}</text>"
                  f"<text x='{xd:.2f}' y='{Y - 0.72 * ds - 0.3:.2f}' font-size='{ds:.2f}' {FONT}>{escape(up)}</text>"
                  f"<text x='{xd:.2f}' y='{Y:.2f}' font-size='{ds:.2f}' {FONT}>{escape(lo)}</text>")  # 下偏差与尺寸数字同基线
-            if tail:
-                t += f"<text x='{xd + wd:.2f}' y='{Y:.2f}' font-size='{size}' {FONT}>{escape(tail)}</text>"
+            x_tail = xd + wd
+            while tail:  # 配合 H7(..)/k6(..)：第二组偏差同样叠写
+                head, up2, lo2, rest = split_deviation(tail) or (tail, "", "", "")
+                t += f"<text x='{x_tail:.2f}' y='{Y:.2f}' font-size='{size}' {FONT}>{escape(head)}</text>"
+                if up2:
+                    xd2 = x_tail + _plain_w(head, size) + DEV_GAP * size
+                    t += (f"<text x='{xd2:.2f}' y='{Y - 0.72 * ds - 0.3:.2f}' font-size='{ds:.2f}' {FONT}>{escape(up2)}</text>"
+                          f"<text x='{xd2:.2f}' y='{Y:.2f}' font-size='{ds:.2f}' {FONT}>{escape(lo2)}</text>")
+                    x_tail = xd2 + max(_plain_w(up2, ds), _plain_w(lo2, ds))
+                tail = rest
             self.parts.append(t + "</g>")
             return
         self.parts.append(f"<text x='{x:.2f}' y='{self.y(y):.2f}' font-size='{size}' text-anchor='{anchor}' "

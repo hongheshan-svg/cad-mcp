@@ -1,0 +1,9 @@
+model: ${prefix}_XZTransfer
+title_block: {Project: "${prefix}", designer: AI}
+dimensions: none
+sections: none
+views: [{type: front}, {type: left}, {type: top}, {type: iso}]
+notes:
+  - X 轴 ${x_model}，行程 ${x_stroke_mm}，单程 ${x_time_s} s；Z 轴 ${z_model}，行程 ${z_stroke_mm}，单程 ${z_time_s} s。
+  - 动作顺序：Z 下取件、Z 先升到位、X 伸出、Z 下放件、Z 升、X 缩回；Z 未缩回到位 X 不得动作。
+  - 装配顺序：连接板先固定到 X 端板，再从连接板背面固定 Z 缸体。

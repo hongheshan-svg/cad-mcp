@@ -859,7 +859,7 @@ def plan_weldment_drawing(spec: DrawingSpec, p: ResolvedPart, today: date | None
     for d in plan.dims:
         if d.kind == "callout" and d.ref in holes:
             h = holes[d.ref]
-            base = re.sub(r"^\d+×", "", h.callout)
+            base = re.sub(r"^\d+×", "", with_deviations(h.callout) if spec.fit_deviations else h.callout)
             groups.setdefault((d.view, base), []).append(d)
     drop = set()
     for (_, base), ds in groups.items():

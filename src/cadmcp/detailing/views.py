@@ -168,7 +168,7 @@ def _choose(b: Box, col_w, row_h, sheet: str | None, min_feature: float, kind: s
 
 def _layout(b: Box, spec: DrawingSpec, flat, sheet: str | None, min_feature: float = 0.0, kind: str = "part",
             col_h: float = 0.0, max_scale: float | None = None, portrait_notes_h: float = 0.0,
-            frame_left_mm: float = 5.0, facing_pockets: bool = False):
+            frame_left_mm: float = 5.0, facing_pockets: bool = False, gap_extra: float = 0.0):
     types, sizes, cells = _grid(b, spec, flat)
     factors = []
     for view in spec.views:
@@ -188,7 +188,9 @@ def _layout(b: Box, spec: DrawingSpec, flat, sheet: str | None, min_feature: flo
 
     def paper_grid(sheet_scale):
         plans = paper_sizes(sheet_scale)
-        return _grid_spans(plans, cells, 0), _grid_spans(plans, cells, 1)
+        widths = _grid_spans(plans, cells, 0)
+        # gap_extra：视图间另留的标注空位（长配合代号），选图幅/比例时一并计入 → 放不下就缩视图或换图幅
+        return [w + gap_extra for w in widths[:-1]] + widths[-1:], _grid_spans(plans, cells, 1)
 
     # Overall dimensions can extend 22 mm left of the view. Reserve another
     # 6 mm for the dimension text, datum symbol and clearance to the frame.
@@ -202,6 +204,7 @@ def _layout(b: Box, spec: DrawingSpec, flat, sheet: str | None, min_feature: flo
         # The front ordinate/overall chain can occupy 22 mm; leave a further
         # 26 mm for facing pocket callouts when the specified sheet allows it.
         gaps = (48.0, *gaps)
+    gaps = tuple(g + gap_extra for g in gaps)
     for row_gap in gaps:
         try:
             sh, s = _choose(b, (), (), sheet, min_feature, kind, max(col_h, NOTES_H if "flat_pattern" in types else 0.0),
@@ -213,10 +216,10 @@ def _layout(b: Box, spec: DrawingSpec, flat, sheet: str | None, min_feature: flo
         else:
             break
     W, H = sheet_dimensions(sh, spec.orientation)
-    widths, heights = paper_grid(s)
     plans = paper_sizes(s)
+    widths, heights = _grid_spans(plans, cells, 0), _grid_spans(plans, cells, 1)
     scales = view_scales(s)
-    column_gap = GAP
+    column_gap = GAP + gap_extra
     top_space = MARGIN + row_gap / 2
     # On the 25 mm binding frame the upper-left drawing number occupies
     # the first 22 mm from the paper edge. Even the tightest grid has

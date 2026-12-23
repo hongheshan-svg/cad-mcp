@@ -17,8 +17,8 @@ from typing import Any
 
 from ..errors import SPEC_INVALID, CadError
 from ..ir.assembly import AssemblySpec
-from ..ir.assembly_resolve import (Mat, component_frames, euler_xyz, identity, invert_rigid, matmul, motion_matrix,
-                                   rotate_xyz, same_frame, translate)
+from ..ir.assembly_resolve import (Mat, chain_matrix, component_frames, euler_xyz, identity, invert_rigid, matmul,
+                                   motion_chain, rotate_xyz, same_frame, translate)
 from ..ir.resolve import ResolvedRef
 from .layout import Layout
 from .model import Concept
@@ -109,17 +109,26 @@ def _check_frames(out: Any, frames: dict, motions: dict, used: dict[str, str]) -
             out.add("error", "pose_bad_frame", path, f"接口 {ref} 的坐标系不是右手刚体坐标系，或 dof 非法",
                     "修正接口定义")
         if name := row.get("moves_with"):
-            motion = motions.get(inst, {}).get(name)
+            rows = motions.get(inst, {})
+            try:
+                chain = motion_chain(rows, name) if name in rows else []
+            except ValueError as exc:
+                out.add("error", "pose_bad_motion", path, f"{inst} 的运动 {name}：{exc}", "修正运动定义")
+                continue
+            motion = rows.get(name)
             if motion is None:
                 out.add("error", "pose_unknown_motion", path, f"接口 {ref} 随运动 {name}，但 {inst} 没有该运动",
                         "补充运动定义")
-            elif (abs(math.hypot(*motion["axis"]) - 1) > 1e-6
-                  or not all(map(math.isfinite, [motion["angle_deg"], *motion["center"]] if motion.get("kind") == "rotary"
-                                 else [motion["travel_mm"]]))
-                  or motion["default"] not in motion["states"]
-                  or any(not 0 <= v <= 1 for v in motion["states"].values())):
-                out.add("error", "pose_bad_motion", path,
-                        f"{inst} 的运动 {name}：axis 须为单位向量，states 取 0..1 且包含 default", "修正运动定义")
+            else:
+                for link in (rows[n] for n in chain):
+                    if (abs(math.hypot(*link["axis"]) - 1) > 1e-6
+                            or not all(map(math.isfinite, [link["angle_deg"], *link["center"]]
+                                           if link.get("kind") == "rotary" else [link["travel_mm"]]))
+                            or link["default"] not in link["states"]
+                            or any(not 0 <= v <= 1 for v in link["states"].values())):
+                        out.add("error", "pose_bad_motion", path,
+                                f"{inst} 的运动 {name}：axis 须为单位向量，states 取 0..1 且包含 default", "修正运动定义")
+                        break
 
 
 def solve(layout: Layout, concept: Concept, frames: dict[str, dict], motions: dict[str, dict]) -> dict[str, Any]:
@@ -229,10 +238,12 @@ def solve(layout: Layout, concept: Concept, frames: dict[str, dict], motions: di
         if not (name := row.get("moves_with")):
             return matrix
         inst = ref.partition(".")[0]
-        motion = motions[inst][name]
         wanted = chosen.get(inst)
-        key = wanted if wanted in motion["states"] else motion["default"]
-        return matmul(motion_matrix(motion, motion["states"][key]), matrix)
+
+        def fraction(link: str) -> float:
+            motion = motions[inst][link]
+            return motion["states"][wanted if wanted in motion["states"] else motion["default"]]
+        return matmul(chain_matrix(motions[inst], name, fraction), matrix)
 
     # 引用都对不上时不做图搜索；仅自由度不足时继续，以便一次报出不可达和闭环问题
     blockers = {"pose_unknown_port", "pose_bad_frame", "pose_unknown_motion", "pose_bad_motion"}
