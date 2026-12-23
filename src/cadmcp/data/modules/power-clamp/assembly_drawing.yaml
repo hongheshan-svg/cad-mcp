@@ -4,6 +4,6 @@ dimensions: none
 sections: none
 views: [{type: front}, {type: top}, {type: iso}]
 notes:
-  - 夹紧缸 ${cylinder_model}，压点距杆轴线 ${reach_mm}，夹紧力 ${clamp_force_N} N（缸出力 ${rated_force_N} N）。
+  - 夹紧缸 ${cylinder_model}，压点距杆轴线 ${reach_mm}，夹紧力 ${clamp_force_N} N（缸出力 ${clamp_force_low_N}～${clamp_force_high_N} N）。
   - 压点高出底板面 ${work_height_mm}，松开后抬起 ${clamp_released_gap}。
   - 失气时夹紧力可能消失，气路须设压力监控和联锁。

@@ -23,7 +23,7 @@ MODULE_INPUTS: dict[str, dict[str, Any]] = {
         support_span_mm=500, takeup_percent=1, max_side_deflection_mm=0.5, max_shaft_deflection_mm=0.1,
         conveyor_is_horizontal=True, needs_accumulation=False, needs_chain_drive=False),
     "power-clamp": dict(cylinder_model='SAMPLE-SC40', cylinder_source='自检用假定值，非样本数据', clamp_force_N=300,
-        rated_force_N=450, rated_arm_mm=60, max_arm_mm=90, reach_mm=50, stroke_clamp_mm=10,
+        rated_force_N=450, force_at_reach_N=470, rated_arm_mm=60, max_arm_mm=90, reach_mm=50, stroke_clamp_mm=10,
         stroke_swing_mm=12, body_sq_mm=52, body_h_mm=80, rod_d_mm=20, rod_clamp_mm=20, rod_thread='M12x1.25',
         rod_thread_len_mm=30, bottom_screw='M6', bottom_pitch_mm=38, bottom_thread_depth_mm=12,
         cylinder_mass_kg=0.9, work_height_mm=100, height_tol_mm=0.5, load_gap_mm=20,

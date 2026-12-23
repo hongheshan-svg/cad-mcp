@@ -98,7 +98,9 @@ def strap(library, *, clamp_force_N, work_height_mm, edge_mm, retract_mm, screw,
         v, size=size, length=length, end=end, center_x=round((end - TIP) / 2, 4),
         slot_length=slot_to - slot_from, slot_center=round((slot_from + slot_to) / 2, 4),
         slot_from_tip=round((slot_from + slot_to) / 2 + TIP, 3), pad_l=PAD_L, pad_h=PAD_H,
-        washer_t=WASHER_T, strap_h=strap_h, heel_h=strap_h, base_t=base_t, base_l=base_l, base_w=base_w,
+        washer_t=WASHER_T, strap_h=strap_h, heel_h=strap_h,
+        # 支承柱矮时缩短底孔，留 4 mm 孔底（H ≥ 24 时为螺纹 16、底孔 20）
+        heel_drill=min(20, strap_h - 4), heel_thread=min(16, strap_h - 8), base_t=base_t, base_l=base_l, base_w=base_w,
         base_features=base_features, components=components, work_height=work_height_mm,
         tilt_deg=round(math.degrees(math.atan(height_tol_mm / (a + b))), 3),
         grip=strap_h + v["thickness"] + WASHER_T, post_grip=base_t - 9, retract=retract_mm)

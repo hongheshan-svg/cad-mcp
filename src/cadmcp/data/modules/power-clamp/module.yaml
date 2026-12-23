@@ -15,6 +15,7 @@ inputs:
   - {name: clamp_force_N, type: number, unit: N, min: 20, max: 10000, description: 本夹紧点需要的夹紧力（可用 method/clamp-force 估算，须确认）}
   - {name: rated_force_N, type: number, unit: N, min: 20, max: 20000, description: 样本在本供气压力和 rated_arm_mm 臂长下的夹紧力}
   - {name: rated_arm_mm, type: number, unit: mm, min: 10, max: 200, description: 上述出力对应的臂长}
+  - {name: force_at_reach_N, type: number, unit: N, min: 20, max: 30000, description: 样本在实际压点距 reach_mm 处的出力（查不到则填该气压下的理论最大拉力）}
   - {name: max_arm_mm, type: number, unit: mm, min: 10, max: 300, description: 样本允许的最大臂长}
   - {name: reach_mm, type: number, unit: mm, min: 15, max: 200, description: 杆轴线到压点的水平距离}
   - {name: stroke_clamp_mm, type: number, unit: mm, min: 1, max: 40, description: 样本的夹紧行程（直线段）}
@@ -61,9 +62,9 @@ action_points:
 select:
   - name: clamp
     func: "sizing:clamp"
-    args: {clamp_force_N: clamp_force_N, rated_force_N: rated_force_N, rated_arm_mm: rated_arm_mm, max_arm_mm: max_arm_mm, reach_mm: reach_mm, stroke_clamp_mm: stroke_clamp_mm, stroke_swing_mm: stroke_swing_mm, body_sq_mm: body_sq_mm, body_h_mm: body_h_mm, rod_clamp_mm: rod_clamp_mm, rod_thread: rod_thread, rod_thread_len_mm: rod_thread_len_mm, bottom_screw: bottom_screw, bottom_pitch_mm: bottom_pitch_mm, bottom_thread_depth_mm: bottom_thread_depth_mm, work_height_mm: work_height_mm, height_tol_mm: height_tol_mm, load_gap_mm: load_gap_mm, pad_d_mm: pad_d_mm, safety_factor: safety_factor, max_arm_deflection_mm: max_arm_deflection_mm, cylinder_mass_kg: cylinder_mass_kg, prefix: prefix, max_press_N: max_press_N}
+    args: {clamp_force_N: clamp_force_N, rated_force_N: rated_force_N, rated_arm_mm: rated_arm_mm, max_arm_mm: max_arm_mm, reach_mm: reach_mm, stroke_clamp_mm: stroke_clamp_mm, stroke_swing_mm: stroke_swing_mm, body_sq_mm: body_sq_mm, body_h_mm: body_h_mm, rod_clamp_mm: rod_clamp_mm, rod_thread: rod_thread, rod_thread_len_mm: rod_thread_len_mm, bottom_screw: bottom_screw, bottom_pitch_mm: bottom_pitch_mm, bottom_thread_depth_mm: bottom_thread_depth_mm, work_height_mm: work_height_mm, height_tol_mm: height_tol_mm, load_gap_mm: load_gap_mm, pad_d_mm: pad_d_mm, safety_factor: safety_factor, max_arm_deflection_mm: max_arm_deflection_mm, cylinder_mass_kg: cylinder_mass_kg, force_at_reach_N: force_at_reach_N, prefix: prefix, max_press_N: max_press_N}
 checks:
-  - {name: 缸出力不小于需要夹紧力乘裕量, left: rated_force_N, op: ">=", right: clamp_force_N * safety_factor, unit: N}
+  - {name: 缸出力不小于需要夹紧力乘裕量, left: clamp_force_low_N, op: ">=", right: clamp_force_N * safety_factor, unit: N}
   - {name: 压点距不超过出力对应臂长, left: reach_mm, op: "<=", right: rated_arm_mm, unit: mm}
   - {name: 压臂弯曲应力, left: clamp_arm_stress_MPa, op: "<=", right: clamp_arm_allow_MPa, unit: MPa}
   - {name: 压臂末端变形, left: clamp_arm_deflection_mm, op: "<=", right: max_arm_deflection_mm, unit: mm}
@@ -77,6 +78,7 @@ acceptance:
   - 松开后压块抬起 ${clamp_released_gap} mm 并旋开，工件可直接取放
   - 旋转途中压臂不碰工件、定位件和相邻夹紧点（须按缸的旋转方向和角度现场确认）
 assumptions:
+  - 夹紧力是否足够按 ${clamp_force_low_N} N 判断；压臂、螺钉和工件受压面按 ${clamp_force_high_N} N 计算（臂短出力大）
   - 夹紧缸参数出处：${cylinder_source}。本模板不核实样本数值，须由人核对
   - 失压风险：气缸靠气压保持夹紧力；失气时夹紧力可能消失。has_self_lock 为 ${has_self_lock}，自锁或单向阀能力须按样本核实，并在气路和控制上做气压监控与联锁（本模板未设计气路）
   - 运动状态只表达升降直线段，旋转段（旋开角度和扫掠范围）未建模，干涉须按厂家模型复核

@@ -45,10 +45,10 @@ def test_builds_with_drawings(tmp_path, name):
 def test_press_hand_calculation():
     v = values(expand("press-station"))
     # 单柱轴力 = F/4 + F·e/(2·柱距)
-    assert v["post_force_N"] == pytest.approx(8000 / 4 + 8000 * 10 / (2 * 125))
+    assert v["post_force_N"] == pytest.approx(10000 / 4 + 10000 * 10 / (2 * 125))  # 按样本出力
     span = math.hypot(v["PX"], v["PY"])
     b, t = v["plate_w"], v["top_t"]
-    assert v["top_stress_MPa"] == pytest.approx(1.5 * 8000 * span / (b * t ** 2), abs=0.01)
+    assert v["top_stress_MPa"] == pytest.approx(1.5 * 10000 * span / (b * t ** 2), abs=0.01)
     assert v["top_deflection_mm"] == pytest.approx(8000 * span ** 3 / (4 * 206000 * b * t ** 3), abs=1e-5)
     assert v["post_stretch_mm"] == pytest.approx(
         2320 * v["post_h"] / (206000 * math.pi / 4 * v["post_d"] ** 2), abs=1e-5)
@@ -77,11 +77,11 @@ def test_conveyor_hand_calculation():
 def test_clamp_hand_calculation():
     v = values(expand("power-clamp"))
     assert v["base_h"] == 100 + v["pad_h"] - 80 - 20
-    assert v["bottom_screw_N"] == pytest.approx(450 / 4 + 450 * 50 / (2 * 38), abs=0.1)
-    assert v["fix_screw_N"] == pytest.approx(450 / 4 + 450 * 50 / (2 * 2 * v["fix_x"]), abs=0.1)
+    assert v["bottom_screw_N"] == pytest.approx(470 / 4 + 470 * 50 / (2 * 38), abs=0.1)
+    assert v["fix_screw_N"] == pytest.approx(470 / 4 + 470 * 50 / (2 * 2 * v["fix_x"]), abs=0.1)
     w, t = v["arm_w"], v["arm_t"]
-    assert v["arm_stress_MPa"] == pytest.approx(450 * 50 / ((w - 12.5) * t ** 2 / 6), abs=0.01)
-    assert v["arm_deflection_mm"] == pytest.approx(450 * 50 ** 3 / (3 * 206000 * w * t ** 3 / 12), abs=1e-5)
+    assert v["arm_stress_MPa"] == pytest.approx(470 * 50 / ((w - 12.5) * t ** 2 / 6), abs=0.01)
+    assert v["arm_deflection_mm"] == pytest.approx(470 * 50 ** 3 / (3 * 206000 * w * t ** 3 / 12), abs=1e-5)
 
 
 def test_clamp_tall_press_point_uses_deep_counterbore():
@@ -126,3 +126,51 @@ def test_clamp_with_self_lock_allows_hazard():
 def test_searchable_by_function(word, name):
     found = server.cad_find(word, kind="module")
     assert f"module/{name}" in [item["id"] for item in found["items"]]
+
+
+def test_press_strength_uses_actuator_force():
+    """按压装力算（旧）会用最细立柱和 16 板；执行元件能出 40 kN 时须加大。限力且写明依据才按限力值。"""
+    big = values(expand("press-station", actuator_force_N=40000, max_contact_MPa=600))
+    held = values(expand("press-station", actuator_force_N=40000, max_contact_MPa=600, limited_force_N=10000,
+                         force_limit_basis="虚构：溢流阀设定并复核"))
+    assert big["design_force_N"] == 40000 and held["design_force_N"] == 10000
+    assert (big["top_t"], big["post_d"]) > (held["top_t"], held["post_d"]) and big["top_t"] > held["top_t"]
+    with pytest.raises(CadError, match="接触应力"):
+        expand("press-station", head_d_mm=40, max_contact_MPa=7)  # 8000 N 为 6.4 MPa，10000 N 为 8.0 MPa
+    with pytest.raises(CadError, match="force_limit_basis"):
+        expand("press-station", limited_force_N=9000)
+
+
+def test_clamp_strength_uses_larger_force():
+    base, strong = values(expand("power-clamp")), values(expand("power-clamp", force_at_reach_N=2500))
+    assert strong["arm_t"] > base["arm_t"]
+    with pytest.raises(CadError, match="受压面"):
+        expand("power-clamp", max_press_N=500, force_at_reach_N=600)  # 旧算法只看 450
+    with pytest.raises(CadError):
+        expand("power-clamp", force_at_reach_N=300)
+
+
+def shaft_thread_cases():
+    from test_fixture_modules import CLAMP
+    from test_registry_modules import POSTS
+
+    return [("four-post-support", POSTS, "03"), ("strap-clamp", CLAMP, "02"),
+            ("strap-clamp", {**CLAMP, "work_height_mm": 15}, "02")]
+
+
+@pytest.mark.parametrize("name,inputs,code", shaft_thread_cases())
+def test_shaft_end_threads_are_on_drawing(tmp_path, name, inputs, code):
+    result = modules.expand(name, inputs, prefix="T")
+    part = next(p for p in result["parts"] if p["part_no"] == f"T-{code}")
+    holes = part["base"]["end_holes"]
+    service = CadService.from_config(None, None, str(tmp_path))
+    service.change_begin("Threads")
+    service.build(PartSpec.model_validate(part))
+    drawing = next(d for d in result["drawings"] if d["model"] == part["name"])
+    built = service.build(DrawingSpec.model_validate(drawing))
+    assert built["rules"]["passed"], built["rules"]
+    text = "".join(f.read_text() for f in tmp_path.rglob(f"{part['name']}*.svg"))
+    model = service._get(part["name"]).resolved
+    assert len(model.end_holes) == len(holes)
+    for hole in model.end_holes:
+        assert hole["callout"] in text

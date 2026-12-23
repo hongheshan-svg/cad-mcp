@@ -1,7 +1,8 @@
 """四柱压装工位：立柱、螺钉、板厚、行程和对中。压机参数全部来自调用方（厂家样本），本文件不带任何产品数据。
 
 受力（静力学与梁的基本式，不含经验系数，经验取值单独注明）：
-- 压装力 F 由承压座经下板、上板经压机后端面闭合；立柱受拉。偏心 e 时单根立柱最大拉力
+- 强度（立柱、螺纹、螺钉、板应力、接触应力）按设计力 F = 执行元件最大出力（或有依据的限力值）；变形按工作压装力。
+- F 由承压座经下板、上板经压机后端面闭合；立柱受拉。偏心 e 时单根立柱最大拉力
   F_柱 = F/4 + F·e/(2·min(PX,PY))。
 - 立柱端面攻丝处净截面拉应力 σ = F_柱/(π/4·(D² − d²))；内螺纹剪应力 τ = F_柱/(π·d·Le·0.5)（牙型有效长度系数
   0.5 为偏保守取值）；螺钉 8.8 级拉应力 F_柱/As ≤ 640/n（不计预紧，预紧须另行给定）。
@@ -39,9 +40,18 @@ def press(library, *, press_force_N, actuator_force_N, actuator_pull_N, actuator
           act_len_mm, rod_d_mm, rod_retract_mm, rod_thread, rod_thread_len_mm, act_screw, act_pitch_mm,
           act_thread_depth_mm, rod_play_mm, work_w_mm, work_d_mm, work_h_mm, press_travel_mm, load_gap_mm,
           press_offset_mm, seat_d_mm, seat_h_mm, head_d_mm, hole_pos_mm, set_accuracy_mm, align_tol_mm,
-          safety_factor, max_deflection_mm, prefix):
+          safety_factor, max_deflection_mm, prefix, limited_force_N=None, force_limit_basis=None):
     if actuator_force_N < press_force_N:
         raise _stop(f"压机样本出力 {actuator_force_N:g} N 小于压装力 {press_force_N:g} N")
+    # 强度按执行元件能顶出的最大力（压到底/顶死时出全力）；只有给出可靠限力及依据时才按限力值
+    if limited_force_N is None:
+        design_force, basis = actuator_force_N, "执行元件样本最大出力"
+    else:
+        if not (force_limit_basis or "").strip():
+            raise _stop("给了 limited_force_N 必须写 force_limit_basis（压力闭环/溢流阀等限力措施及其依据）")
+        if not press_force_N <= limited_force_N <= actuator_force_N:
+            raise _stop(f"限力值 {limited_force_N:g} N 须在压装力 {press_force_N:g} 与样本出力 {actuator_force_N:g} N 之间")
+        design_force, basis = limited_force_N, f"限力值（依据：{force_limit_basis}）"
     act_clear = standards.clearance(act_screw)
     act_cbore, act_depth = standards.counterbore(act_screw)
     if act_pitch_mm / 2 + float(act_screw[1:]) / 2 > act_body_mm / 2 - 1:
@@ -60,7 +70,7 @@ def press(library, *, press_force_N, actuator_force_N, actuator_pull_N, actuator
     for post_d in POSTS:
         px = _five(max(work_w_mm + 20 + post_d, act_body_mm + post_d + 20))
         py = _five(max(work_d_mm + 20 + post_d, act_body_mm + post_d + 20))
-        force = press_force_N / 4 + press_force_N * press_offset_mm / (2 * min(px, py))
+        force = design_force / 4 + design_force * press_offset_mm / (2 * min(px, py))
         for screw in ("M8", "M10", "M12"):
             cbore, depth = standards.counterbore(screw)
             d = float(screw[1:])
@@ -96,7 +106,9 @@ def press(library, *, press_force_N, actuator_force_N, actuator_pull_N, actuator
     travel = gap + press_travel_mm
     if stroke_mm < travel + 2:
         raise _stop(f"压机行程 {stroke_mm:g} 不够：空行程 {gap:.1f} + 压入 {press_travel_mm:g} + 余量 2")
-    stretch = force * post_h / (E * math.pi / 4 * post_d ** 2)
+    # 变形按工作压装力算
+    work_force = press_force_N / 4 + press_force_N * press_offset_mm / (2 * min(px, py))
+    stretch = work_force * post_h / (E * math.pi / 4 * post_d ** 2)
 
     plate_l = px + post_d + 10
     plate_w = py + post_d + 10
@@ -108,7 +120,7 @@ def press(library, *, press_force_N, actuator_force_N, actuator_pull_N, actuator
         for t in STOCK:
             if t < extra - 1e-9:
                 continue
-            stress = 1.5 * press_force_N * span / (breadth * t * t)
+            stress = 1.5 * design_force * span / (breadth * t * t)
             delta = press_force_N * span ** 3 / (4 * E * breadth * t ** 3)
             if stress <= plate_yield(t) / safety_factor and delta <= (max_deflection_mm - stretch) / 2:
                 return t, round(stress, 2), round(delta, 5)
@@ -121,7 +133,7 @@ def press(library, *, press_force_N, actuator_force_N, actuator_pull_N, actuator
     top_t2 = max(top_t, next(t for t in STOCK if t - act_depth >= float(act_screw[1:]) / 2))
     if top_t2 != top_t:
         top_t = top_t2
-        top_stress = round(1.5 * press_force_N * span / (breadth * top_t ** 2), 2)
+        top_stress = round(1.5 * design_force * span / (breadth * top_t ** 2), 2)
         top_delta = round(press_force_N * span ** 3 / (4 * E * breadth * top_t ** 3), 5)
     fix_depth = standards.counterbore(FIX_SCREW)[1]
     bot_t, bot_stress, bot_delta = plate("下板", max(depth + d / 2, fix_depth + 4,
@@ -151,7 +163,7 @@ def press(library, *, press_force_N, actuator_force_N, actuator_pull_N, actuator
 
     volume_m3 = (act_body_mm ** 2 * act_len_mm + math.pi / 4 * rod_d_mm ** 2 * rod_retract_mm) * 1e-9
     return dict(
-        act_density=round(actuator_mass_kg / volume_m3, 1), post_d=post_d, post_screw=screw, PX=px, PY=py, post_h=post_h, post_force_N=round(force, 1),
+        design_force_N=design_force, force_basis=basis, act_density=round(actuator_mass_kg / volume_m3, 1), post_d=post_d, post_screw=screw, PX=px, PY=py, post_h=post_h, post_force_N=round(force, 1),
         screw_stress_MPa=round(sigma_screw, 2), post_stress_MPa=round(sigma_post, 2),
         thread_shear_MPa=round(tau, 2), engage_min_mm=engage,
         engage_top_mm=top_screw["engagement"], engage_bottom_mm=bot_screw["engagement"],

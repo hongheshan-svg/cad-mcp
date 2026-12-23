@@ -25,13 +25,15 @@ def _stop(message):
 def clamp(library, *, clamp_force_N, rated_force_N, rated_arm_mm, max_arm_mm, reach_mm, stroke_clamp_mm,
           stroke_swing_mm, body_sq_mm, body_h_mm, rod_clamp_mm, rod_thread, rod_thread_len_mm, bottom_screw,
           bottom_pitch_mm, bottom_thread_depth_mm, work_height_mm, height_tol_mm, load_gap_mm, pad_d_mm,
-          safety_factor, max_arm_deflection_mm, cylinder_mass_kg, prefix, max_press_N=None):
-    if rated_force_N < clamp_force_N * safety_factor:
-        raise _stop(f"缸在 {rated_arm_mm:g} 臂长下出力 {rated_force_N:g} N，小于夹紧力 {clamp_force_N:g}×{safety_factor:g}")
+          safety_factor, max_arm_deflection_mm, cylinder_mass_kg, force_at_reach_N, prefix, max_press_N=None):
+    # 臂越短出力越大：够不够夹按两值中较小的，强度和受压面按较大的
+    low, high = min(rated_force_N, force_at_reach_N), max(rated_force_N, force_at_reach_N)
+    if low < clamp_force_N * safety_factor:
+        raise _stop(f"缸出力 {low:g} N，小于夹紧力 {clamp_force_N:g}×{safety_factor:g}")
     if reach_mm > min(max_arm_mm, rated_arm_mm):
         raise _stop(f"压点距 {reach_mm:g} 超过样本出力对应臂长 {rated_arm_mm:g} 或最大臂长 {max_arm_mm:g}")
-    if max_press_N is not None and rated_force_N > max_press_N:
-        raise _stop(f"缸出力 {rated_force_N:g} N 超过工件受压面允许值 {max_press_N:g} N，降低气压或换小缸")
+    if max_press_N is not None and high > max_press_N:
+        raise _stop(f"缸出力 {high:g} N 超过工件受压面允许值 {max_press_N:g} N，降低气压或换小缸")
     if stroke_clamp_mm / 2 < height_tol_mm + 0.5:
         raise _stop(f"夹紧行程 {stroke_clamp_mm:g} 的一半不够吸收压点高度偏差 ±{height_tol_mm:g}（另留 0.5）")
     total = stroke_clamp_mm + stroke_swing_mm
@@ -59,7 +61,7 @@ def clamp(library, *, clamp_force_N, rated_force_N, rated_arm_mm, max_arm_mm, re
 
     width = math.ceil(max(pad_d_mm + 6, nut_s / math.cos(math.radians(30)) + 4, 30))
     hole = nominal + 0.5
-    fmax = rated_force_N
+    fmax = high
     reasons = []
     for t in STOCK:
         z = (width - hole) * t ** 2 / 6
@@ -90,6 +92,7 @@ def clamp(library, *, clamp_force_N, rated_force_N, rated_arm_mm, max_arm_mm, re
                               max_engagement_mm=10)
     volume = (body_sq_mm ** 2 * body_h_mm + math.pi / 4 * hole ** 2 * rod_clamp_mm) * 1e-9
     return dict(
+        force_low_N=low, force_high_N=high,
         base_h=round(base_h, 3), pad_h=pad_h, arm_t=t, arm_w=width, arm_hole=hole, hub=hub, arm_l=hub + tip,
         arm_center=round((tip - hub) / 2, 3), arm_stress_MPa=round(sigma, 2), arm_deflection_mm=round(delta, 5),
         arm_allow_MPa=ARM_STRESS, bottom_screw_N=round(bottom_force, 1),
