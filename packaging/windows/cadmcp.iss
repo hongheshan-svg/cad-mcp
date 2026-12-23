@@ -42,6 +42,11 @@ Name: "autostart"; Description: "开机自动运行（最小化到托盘）"; Gr
 ; 升级：同一 AppId 原地覆盖安装目录。卸载：只删安装目录和快捷方式。
 ; 用户数据不在安装目录，升级和卸载都不碰：%APPDATA%\CadMCP（授权、设置、node.yaml、policy.yaml、日志）
 ; 和 %USERPROFILE%\cadmcp（inputs、workspaces、releases、design）。不要加指向它们的 [UninstallDelete]。
+[InstallDelete]
+; 0.1.2 及以前带的 MFC 文件，程序不用
+Type: files; Name: "{app}\mfc140u.dll"
+Type: files; Name: "{app}\win32ui.pyd"
+
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 

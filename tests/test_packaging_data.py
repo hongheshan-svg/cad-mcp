@@ -48,6 +48,19 @@ def test_step_reader_and_com_support_are_packaged():
     assert "--include-module=pythoncom" not in build["dependency_args"]("linux")
 
 
+def test_mfc_is_left_out_of_the_windows_package(tmp_path):
+    build = build_module()
+    windows = build["dependency_args"]("win32")
+    for name in ("win32ui", "dde", "pywin"):
+        assert f"--nofollow-import-to={name}" in windows
+    assert "--noinclude-dlls=mfc*.dll" in windows
+    (tmp_path / "win32api.pyd").touch()
+    build["reject_mfc"](tmp_path)
+    (tmp_path / "mfc140u.dll").touch()
+    with pytest.raises(SystemExit, match="mfc140u.dll"):
+        build["reject_mfc"](tmp_path)
+
+
 def test_license_texts_and_notices_ship_with_ocp():
     args = build_module()["license_args"]()
     for name in ("LGPL-2.1.txt", "OCCT_LGPL_EXCEPTION.txt", "FreeImage-FIPL-1.0.txt", "LGPL-3.0.txt", "GPL-3.0.txt", "xlrd.txt"):

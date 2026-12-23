@@ -5,14 +5,15 @@
 
 通用要带回的：`winver` 版本号、SolidWorks 大版本和 SP、安装包文件名、`%APPDATA%\CadMCP\logs\cadmcp.log`（发之前删掉含令牌的地址）。
 
-## 0. 在本机构建安装包（不依赖 GitHub Actions）
+## 0. 在本机构建安装包（可跳过）
+
+直接用[发布页](https://github.com/hongheshan-svg/cad-mcp/releases/latest)的安装包时跳过本步。
 
 先装：Git、[uv](https://docs.astral.sh/uv/)、Visual Studio 2022 Build Tools（勾“使用 C++ 的桌面开发”）、Inno Setup 6。磁盘留 15 GB 以上。
 
 ```powershell
 git clone <仓库地址> D:\cad-mcp
 cd D:\cad-mcp
-git switch feat/windows-installer        # 合并后用 main
 uv python install 3.12
 uv sync --python 3.12 --extra desktop --extra step --extra windows --group build
 Invoke-WebRequest -Uri https://raw.githubusercontent.com/jrsoftware/issrc/is-6_7_1/Files/Languages/Unofficial/ChineseSimplified.isl -OutFile packaging\windows\ChineseSimplified.isl

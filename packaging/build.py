@@ -32,6 +32,8 @@ COMPANY = os.environ.get("CADMCP_COMPANY", "CadMCP")
 # 可执行文件名：macOS / Linux 不能叫 CadMCP——与数据目录 cadmcp 只差大小写，在不区分大小写的文件系统上冲突
 EXE = "CadMCP" if sys.platform == "win32" else "CadMCPApp"
 
+MFC_MODULES = ("win32ui", "win32uiole", "dde", "pywin")
+
 
 def run(cmd: list[str], **kw) -> None:
     print("+", " ".join(str(c) for c in cmd), flush=True)
@@ -55,7 +57,9 @@ def dependency_args(platform_name: str = sys.platform) -> list[str]:
     if platform_name == "win32":
         args += ["--include-package=win32com", "--include-package=creopyson",
                  "--include-module=pythoncom", "--include-module=pywintypes", "--include-module=win32api",
-                 "--include-module=win32con", "--include-module=win32process"]
+                 "--include-module=win32con", "--include-module=win32process",
+                 # pywin32 的 MFC 界面模块程序用不到，却会把 mfc140u.dll 带进安装包
+                 *(f"--nofollow-import-to={name}" for name in MFC_MODULES), "--noinclude-dlls=mfc*.dll"]
     return args
 
 
@@ -112,6 +116,14 @@ def rename_dotted_libs(package: Path) -> None:
             subprocess.run(["codesign", "-s", "-", "--force", str(f)], check=True, capture_output=True)
 
 
+def reject_mfc(out: Path) -> None:
+    """用户电脑安装时在 mfc140u.dll 上报过错：确认安装包里没有它，也没有依赖它的模块。"""
+    names = {f"{name}.pyd" for name in MFC_MODULES}
+    if found := sorted(p.name for p in out.rglob("*") if p.name.lower() in names or
+                       (p.name.lower().startswith("mfc") and p.suffix.lower() == ".dll")):
+        raise SystemExit(f"安装包里混入了 MFC 文件：{', '.join(found)}")
+
+
 def nuitka() -> Path:
     """编译，返回产物（Windows/Linux：standalone 目录；macOS：CadMCP.app）。"""
     require_dependencies()
@@ -137,6 +149,7 @@ def nuitka() -> Path:
     run(cmd + [PKG / "launcher.py"])
     out = BUILD / ("launcher.app" if sys.platform == "darwin" else "launcher.dist")
     if sys.platform == "win32":
+        reject_mfc(out)
         console_copy(out / f"{EXE}.exe", out / "cadmcp-cli.exe")
     if sys.platform == "darwin":
         app = BUILD / "CadMCP.app"
