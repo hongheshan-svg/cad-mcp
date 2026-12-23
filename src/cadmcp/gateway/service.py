@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import csv
 import json
+import logging
 import math
 import ntpath
 import shutil
@@ -41,6 +42,7 @@ from ..drawing_quality import (drawing_bom_inventory, drawing_note_inventory, na
 from ..errors import (POLICY_DENIED, REF_NOT_FOUND, CAPABILITY_UNSUPPORTED, CHECKS_NOT_PASSED, DOC_NOT_FOUND, NATIVE_ERROR, NO_CHANGE_SESSION, PARAM_NOT_FOUND, SPEC_INVALID,
                       TARGET_UNAVAILABLE, CadError)
 from ..hole_check import HoleCheck, check_hole_callouts
+from ..textfile import read_user_text
 from ..tap_layout import TapReference, compare_spec as compare_tap_spec, resolve_layout as resolve_tap_layout
 from ..selection import SelectionReview, compare_selection
 from ..ordinate_candidates import ordinate_review
@@ -299,7 +301,7 @@ class CadService:
                     workspace_root: str | None = None, owner: tuple[str, str] = ("stdio", ""),
                     on_demand: bool = False) -> "CadService":
         """on_demand=True：真实 CAD 只登记，首次使用该目标时才连接（桌面程序开机自启时不打开 SolidWorks）。"""
-        cfg = yaml.safe_load(Path(node_config).read_text(encoding="utf-8")) if node_config else {}
+        cfg = yaml.safe_load(read_user_text(node_config)) if node_config else {}
         policy = Policy.load(policy_file or cfg.get("policy"), workspace_root or cfg.get("workspace_root"))
         workers = cfg.get("workers") or [
             {"id": "mock-sw2024", "adapter": "mock", "cad": "solidworks", "version": "2024"},
@@ -407,6 +409,7 @@ class CadService:
                 if tid in self._pending_sw:
                     del self._on_demand[tid]
             self.target_errors[tid] = f"{e.message} {e.hint}" if e.hint else e.message
+            logging.getLogger("cadmcp").warning("连接 %s 失败：%s %s", tid, self.target_errors[tid], e.details or "")
             raise
         del self._on_demand[tid]
         self.target_errors.pop(tid, None)

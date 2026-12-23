@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from ..licensing import config_dir
+from ..textfile import read_user_text
 from ..versioning import SW_PROGID
 
 log = logging.getLogger("cadmcp")
@@ -81,7 +82,7 @@ def ensure_config(settings: Any, *, directory: Path | None = None, root: Path | 
     text = node_config_text(versions, root, policy)
     if not node.exists():
         node.write_text(text, encoding="utf-8")
-    elif versions and node.read_text(encoding="utf-8") == node_config_text([], root, policy):
+    elif versions and read_user_text(node) == node_config_text([], root, policy):
         node.write_text(text, encoding="utf-8")
     if settings.node_config != str(node):
         settings.node_config = str(node)

@@ -17,6 +17,7 @@ from typing import Any
 import yaml
 
 from ..policy import Policy
+from ..textfile import read_user_text
 
 log = logging.getLogger("cadmcp")
 KINDS = {"part": "零件", "assembly": "装配", "drawing": "图纸"}
@@ -54,7 +55,7 @@ class Totals:
 
 
 def release_root(node_config: str = "", workspace: str = "") -> Path:
-    cfg = (yaml.safe_load(Path(node_config).read_text(encoding="utf-8")) if node_config else {}) or {}
+    cfg = (yaml.safe_load(read_user_text(node_config)) if node_config else {}) or {}
     return Policy.load(cfg.get("policy"), workspace or cfg.get("workspace_root")).release_root
 
 

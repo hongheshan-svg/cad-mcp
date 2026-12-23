@@ -1,6 +1,7 @@
 """托盘程序中与界面无关的部分：设置读写、各客户端接入配置、后台服务线程启停（不需要 PySide6）。"""
 import json
 import socket
+import threading
 import time
 import tomllib
 
@@ -113,3 +114,82 @@ def test_http_client_configs(cfgdir):
 def test_default_client_mode_by_platform(cfgdir, monkeypatch):
     import sys
     assert core.Settings().client_mode == ("http" if sys.platform == "win32" else "stdio")
+
+
+@pytest.mark.parametrize("encoding", ["utf-8-sig", "utf-16", "gbk"])
+def test_settings_saved_by_notepad_keep_the_token(cfgdir, encoding):
+    s = core.Settings(port=9100, workspace="D:/设计 图纸")
+    s.save()
+    path = cfgdir / "settings.json"
+    path.write_bytes(path.read_text(encoding="utf-8").encode(encoding))
+    assert core.Settings.load() == s
+
+
+def test_broken_settings_are_kept_and_single_bad_field_is_ignored(cfgdir):
+    path = cfgdir / "settings.json"
+    path.write_text('{"port": "abc", "token": "keep-me"}', encoding="utf-8")
+    s = core.Settings.load()
+    assert (s.port, s.token) == (8765, "keep-me")
+    path.write_text('{"port": 91', encoding="utf-8")
+    core.Settings.load()
+    assert (cfgdir / "settings.bad.json").read_text(encoding="utf-8") == '{"port": 91'
+
+
+@pytest.mark.parametrize("text", ["cad.example.com", " https://cad.example.com/ ", "https://cad.example.com/mcp/x"])
+def test_public_host_accepts_a_pasted_address(text):
+    assert core.clean_host(text) == "cad.example.com"
+
+
+def test_occupied_port_is_explained(cfgdir, tmp_path):
+    with socket.socket() as taken:
+        taken.bind(("127.0.0.1", 0))
+        taken.listen()
+        port = taken.getsockname()[1]
+        svc = core.ServiceThread(core.Settings(port=port, workspace=str(tmp_path / "ws")))
+        svc.start()
+        svc._thread.join(60)
+    assert f"端口 {port}" in svc.error and "设置" in svc.error
+
+
+def test_start_while_stopping_waits_for_the_cad_call(cfgdir, tmp_path):
+    from cadmcp.gateway import server
+
+    with socket.socket() as so:
+        so.bind(("127.0.0.1", 0))
+        port = so.getsockname()[1]
+    svc = core.ServiceThread(core.Settings(port=port, workspace=str(tmp_path / "ws")))
+    wait_running(svc)
+    release = threading.Event()
+    call = threading.Thread(target=lambda: server._run_on_service_thread(lambda: release.wait(60)))
+    call.start()
+    try:
+        time.sleep(0.2)
+        svc.stop(0.1)
+        assert svc.stopping and not svc.running
+        svc.start()
+        svc.poll()
+        assert svc.stopping  # CAD 调用没结束，旧服务还在
+        release.set()
+        call.join(30)
+        svc._thread.join(30)
+        svc.poll()
+        for _ in range(600):
+            if svc.running or svc.error:
+                break
+            time.sleep(0.05)
+        assert svc.running, svc.error
+    finally:
+        release.set()
+        svc.stop(30)
+
+
+@pytest.mark.parametrize("encoding", ["utf-8-sig", "utf-16", "gbk"])
+def test_node_and_policy_files_saved_by_notepad_are_read(tmp_path, encoding):
+    from cadmcp.gateway.service import CadService
+
+    policy, node = tmp_path / "policy.yaml", tmp_path / "node.yaml"
+    policy.write_bytes(f"# 策略\nread_allow:\n  - '{tmp_path.as_posix()}/图库'\n".encode(encoding))
+    node.write_bytes((f"# 节点\npolicy: '{policy.as_posix()}'\nworkspace_root: '{(tmp_path / 'ws').as_posix()}'\n"
+                      "workers:\n  - { id: m, adapter: mock, cad: solidworks, version: '2024' }\n").encode(encoding))
+    service = CadService.from_config(str(node))
+    assert list(service.workers) == ["m"]

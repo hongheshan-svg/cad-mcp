@@ -104,6 +104,11 @@ def sign(payload: dict[str, Any], private_key: Any) -> str:
     return f"{PREFIX}.{_b64e(body)}.{_b64e(private_key.sign(body))}"
 
 
+def _clean(key: str | None) -> str:
+    """从邮件、聊天工具复制的授权码常被折行或夹带空格。"""
+    return "".join((key or "").replace("\ufeff", "").replace("\u200b", "").split())
+
+
 def verify(key: str, public_key_b64: str | None = None, today: date | None = None,
            machine: str | None = None) -> LicenseStatus:
     """校验授权码：签名、到期日、机器绑定。"""
@@ -113,7 +118,7 @@ def verify(key: str, public_key_b64: str | None = None, today: date | None = Non
     pk_b64 = public_key_b64 or PUBLIC_KEY_B64
     if pk_b64.startswith("__"):
         return LicenseStatus(False, "本程序未配置授权公钥（构建错误）")
-    parts = (key or "").strip().split(".")
+    parts = _clean(key).split(".")
     if len(parts) != 3 or parts[0] != PREFIX:
         return LicenseStatus(False, "授权码格式不正确")
     try:
@@ -148,7 +153,7 @@ def activate(key: str) -> LicenseStatus:
     if st.valid:
         p = license_path()
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(key.strip(), encoding="utf-8")
+        p.write_text(_clean(key), encoding="utf-8")
     return st
 
 

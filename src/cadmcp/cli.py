@@ -13,6 +13,7 @@ from pathlib import Path
 
 from .gateway.service import CadService
 from .program import STEP_WORKER
+from .textfile import read_user_text
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -265,7 +266,7 @@ def _design(a) -> int:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
     node_config = a.node_config or os.environ.get("CADMCP_NODE_CONFIG")
-    cfg = yaml.safe_load(Path(node_config).read_text(encoding="utf-8")) if node_config else {}
+    cfg = yaml.safe_load(read_user_text(node_config)) if node_config else {}
     rules = Policy.load(a.policy or os.environ.get("CADMCP_POLICY") or cfg.get("policy"),
                         a.workspace or os.environ.get("CADMCP_WORKSPACE") or cfg.get("workspace_root"))
     root = Path(a.design_dir).resolve() if a.design_dir else design_root(cfg, rules.workspace_root)

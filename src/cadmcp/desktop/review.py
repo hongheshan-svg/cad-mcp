@@ -11,6 +11,7 @@ from ..design import approval
 from ..design.store import Project, design_root
 from ..errors import CadError
 from ..policy import Policy
+from ..textfile import read_user_text
 
 GATE_TITLES = {"requirements": "需求", "concept": "方案", "drawings": "图纸"}
 _NEEDS = {"requirements": ("inputs", "requirements"), "concept": ("inputs", "requirements", "stations", "concept")}
@@ -18,7 +19,7 @@ _NEEDS = {"requirements": ("inputs", "requirements"), "concept": ("inputs", "req
 
 def projects_root(node_config: str = "", workspace: str = "") -> Path:
     """与 cadmcp design approve 相同的取法：node.yaml 的 design_dir，否则工作区旁的 design/。"""
-    cfg = yaml.safe_load(Path(node_config).read_text(encoding="utf-8")) if node_config else {}
+    cfg = yaml.safe_load(read_user_text(node_config)) if node_config else {}
     cfg = cfg or {}
     rules = Policy.load(cfg.get("policy"), workspace or cfg.get("workspace_root"))
     return design_root(cfg, rules.workspace_root)

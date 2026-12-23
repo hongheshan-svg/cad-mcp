@@ -514,6 +514,7 @@ def safe(fn):
             except CadError as e:
                 return e.to_dict()
             except Exception as e:  # noqa: BLE001 — CAD 异常不能让服务崩溃
+                logging.getLogger("cadmcp").exception("工具 %s 内部错误", fn.__name__)
                 return CadError(NATIVE_ERROR, f"{type(e).__name__}: {e}",
                                 hint="内部错误，已记录；可重试或回滚").to_dict() | {"trace": traceback.format_exc(limit=3)}
 

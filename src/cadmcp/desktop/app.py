@@ -15,19 +15,20 @@ import sys
 from .. import licensing
 from ..program import STEP_WORKER
 from . import provision
-from .core import APP_NAME, ServiceThread, Settings, client_configs, log_path, program_path, set_autostart
+from .core import APP_NAME, ServiceThread, Settings, clean_host, client_configs, log_path, program_path, set_autostart
 
 CLI_COMMANDS = {"serve", "doctor", "token", "selftest", "design", STEP_WORKER}
 
 
-def _setup_logging() -> None:
-    p = log_path()
+def _setup_logging(name: str = "cadmcp.log") -> None:
+    p = log_path().with_name(name)
     p.parent.mkdir(parents=True, exist_ok=True)
     h = logging.handlers.RotatingFileHandler(p, maxBytes=2_000_000, backupCount=3, encoding="utf-8")
     h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
     root = logging.getLogger()
     root.addHandler(h)
     root.setLevel(logging.INFO)
+    sys.excepthook = lambda *exc: logging.getLogger("cadmcp").critical("程序出错", exc_info=exc)
 
 
 def _icon():
@@ -82,8 +83,8 @@ def run_gui(argv: list[str]) -> int:
     if licensing.is_packaged():
         try:
             provision.ensure_config(settings)
-        except OSError:
-            logging.getLogger("cadmcp").exception("生成默认节点配置失败")
+        except Exception:  # noqa: BLE001  配置写坏了也要能打开界面
+            logging.getLogger("cadmcp").exception("读取或生成节点配置失败")
     service = ServiceThread(settings)
     icon = _icon()
     app.setWindowIcon(icon)
@@ -253,11 +254,14 @@ def run_gui(argv: list[str]) -> int:
         f_profile.setCurrentIndex(max(0, f_profile.findData(settings.tool_profile)))
 
     def refresh():
+        service.poll()
         lic = licensing.current() if licensing.is_packaged() else licensing.LicenseStatus(True, "开发环境（不校验授权）")
         st_license.setText(f"授权：{lic.summary()}")
         lic_state.setText(f"当前授权：{lic.summary()}")
         if service.running:
             st_service.setText(f"服务：<b style='color:#2e7d32'>运行中</b>　http://127.0.0.1:{settings.port}/mcp（需令牌）")
+        elif service.stopping:
+            st_service.setText("服务：<b>正在停止…</b>（等正在执行的 CAD 操作完成）")
         elif service.starting:
             st_service.setText("服务：<b>启动中…</b>（连接 CAD 可能需要一两分钟）")
         elif service.error:
@@ -275,7 +279,12 @@ def run_gui(argv: list[str]) -> int:
         tray.setToolTip("CadMCP — " + (f"服务运行中，{connected}" if service.running else "服务已停止"))
         try:
             lines = log_path().read_text(encoding="utf-8", errors="replace").splitlines()[-200:]
-            log_view.setPlainText("\n".join(lines))
+            text = "\n".join(lines)
+            if text != log_view.toPlainText():  # 没有新日志就不动，免得打断翻看和复制
+                bar = log_view.verticalScrollBar()
+                at, follow = bar.value(), bar.value() >= bar.maximum()
+                log_view.setPlainText(text)
+                bar.setValue(bar.maximum() if follow else at)
         except OSError:
             pass
 
@@ -299,7 +308,7 @@ def run_gui(argv: list[str]) -> int:
         QTimer.singleShot(1500, refresh)
 
     def stop_service():
-        service.stop()
+        service.stop(0.3)  # 有 CAD 调用在跑时不卡界面，状态显示“正在停止”
         refresh()
 
     def activate():
@@ -314,12 +323,15 @@ def run_gui(argv: list[str]) -> int:
         refresh()
 
     def save_settings():
-        restart = service.running and (f_port.value() != settings.port or f_host.text().strip() != settings.public_host
+        host = clean_host(f_host.text())
+        f_host.setText(host)
+        restart = (service.running or service.starting) and (
+                                       f_port.value() != settings.port or host != settings.public_host
                                        or f_node.text().strip() != settings.node_config
                                        or f_ws.text().strip() != settings.workspace
                                        or f_profile.currentData() != settings.tool_profile)
         settings.port = f_port.value()
-        settings.public_host = f_host.text().strip()
+        settings.public_host = host
         settings.node_config = f_node.text().strip()
         settings.workspace = f_ws.text().strip()
         settings.start_service = f_start.isChecked()
@@ -346,7 +358,7 @@ def run_gui(argv: list[str]) -> int:
         settings.token = new_token()
         settings.save()
         refresh_clients()
-        if service.running:
+        if service.running or service.starting:
             stop_service()
             start_service()
 
@@ -362,9 +374,18 @@ def run_gui(argv: list[str]) -> int:
             f_node.setText(f)
 
     def quit_app():
-        win.quitting = True
         service.stop()
+        force = service.stopping
+        if force and QMessageBox.question(
+                win, "CadMCP", "SolidWorks 等 CAD 操作还没结束。\n\n选“是”：现在强制退出，这一步可能做到一半。\n"
+                "选“否”：先不退出，等它做完再退出。") != QMessageBox.StandardButton.Yes:
+            refresh()
+            return
+        win.quitting = True
         tray.hide()
+        if force:  # CAD 调用占着工作线程，正常退出会一直等它，留下看不见的进程
+            logging.shutdown()
+            os._exit(0)
         app.quit()
 
     def on_tray(reason):
@@ -401,8 +422,6 @@ def run_gui(argv: list[str]) -> int:
             logging.getLogger("cadmcp").exception("开机自启登记失败")
     load_form()
     refresh_clients()
-    if settings.start_service:
-        start_service()
     timer = QTimer()
     timer.timeout.connect(refresh)
     timer.start(3000)
@@ -419,6 +438,8 @@ def run_gui(argv: list[str]) -> int:
         show_window()
     elif not QSystemTrayIcon.isSystemTrayAvailable():  # 没有托盘：至少在任务栏留一个能点开的窗口
         win.showMinimized()
+    if settings.start_service:  # 窗口先出来，再导入服务代码（要一两秒）
+        QTimer.singleShot(50, lambda: (start_service(), refresh()))
     snap = os.environ.get("CADMCP_DESKTOP_SNAPSHOT")  # 界面截图（测试/文档用）：各页存 PNG 后退出
     if snap:
         def shoot():
@@ -439,6 +460,8 @@ def _prepare_packaged(argv: list[str]) -> None:
     provision.prepare_com_cache()
     if len(argv) < 2 or argv[1] not in ("serve", "doctor", "design"):
         return
+    if argv[1] == "serve":  # stdio 客户端看不到标准错误，单独记一份
+        _setup_logging("cadmcp-serve.log")
     settings = Settings.load()
     if not os.environ.get("CADMCP_NODE_CONFIG"):
         provision.ensure_config(settings)
@@ -456,7 +479,15 @@ def main(argv: list[str] | None = None) -> int:
     if console or (len(argv) > 1 and argv[1] in CLI_COMMANDS):  # 客户端以 stdio 启动服务等：走命令行
         from ..cli import main as cli_main
         return cli_main(argv[1:])
-    return run_gui(argv)
+    try:
+        return run_gui(argv)
+    except Exception as e:  # noqa: BLE001  图形程序没有控制台：不弹窗用户只会看到双击没反应
+        logging.getLogger("cadmcp").critical("界面启动失败", exc_info=True)
+        from PySide6.QtWidgets import QApplication, QMessageBox
+
+        app = QApplication.instance() or QApplication(argv)  # noqa: F841
+        QMessageBox.critical(None, "CadMCP", f"程序启动失败：{type(e).__name__}: {e}\n\n日志：{log_path()}")
+        return 1
 
 
 if __name__ == "__main__":

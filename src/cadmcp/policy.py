@@ -10,6 +10,7 @@ import yaml
 from .errors import POLICY_DENIED, CadError
 from .mounting_policy import MountingBaseline, parse_baselines, project_key
 from .drawing_delivery import DeliveryBaseline, parse_delivery_baselines
+from .textfile import read_user_text
 
 
 def _mode(m: str) -> str:
@@ -69,7 +70,7 @@ class Policy:
 
     @classmethod
     def load(cls, path: str | Path | None, workspace_root: str | Path | None = None) -> "Policy":
-        data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) if path else {}
+        data = yaml.safe_load(read_user_text(path)) if path else {}
         if not isinstance(data, dict):
             raise ValueError(f"policy file {path} is empty or not a key/value mapping 策略文件为空或内容不是键值对：{path}")
         ws = Path(workspace_root or data.get("workspace_root") or Path.home() / "cadmcp" / "workspaces")

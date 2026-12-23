@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import socket
 import subprocess
 import sys
 import threading
@@ -14,6 +15,7 @@ from typing import Any
 from ..gateway.http_auth import new_token
 from ..licensing import config_dir, is_packaged
 from ..program import program_path
+from ..textfile import read_user_text
 
 APP_NAME = "CadMCP"
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -43,20 +45,35 @@ class Settings:
         p = cls.path()
         if p.is_file():
             try:
-                data = json.loads(p.read_text(encoding="utf-8"))
-                return cls(**{k: v for k, v in data.items() if k in cls.__dataclass_fields__})
-            except (ValueError, TypeError):
-                pass
+                return cls._parse(json.loads(read_user_text(p)))
+            except (ValueError, TypeError, AttributeError):  # 留下原文件：里面有访问令牌，重新生成后客户端要重新接入
+                bad = p.with_name("settings.bad.json")
+                os.replace(p, bad)
+                logging.getLogger("cadmcp").warning("设置文件读不出来，已改名为 %s 并恢复默认设置；访问令牌已更换，客户端需重新接入", bad)
         s = cls()
         if sys.platform == "win32" and is_packaged():  # 首次运行：沿用安装时“开机自动运行”的勾选
             s.autostart = autostart_registered()
         s.save()
         return s
 
+    @classmethod
+    def _parse(cls, data: dict[str, Any]) -> "Settings":
+        """类型不对的单个字段用默认值，不连累其他设置。"""
+        default = cls()
+        return cls(**{k: v for k, v in data.items()
+                      if k in cls.__dataclass_fields__ and type(v) is type(getattr(default, k))})
+
     def save(self) -> None:
         p = self.path()
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(asdict(self), ensure_ascii=False, indent=1), encoding="utf-8")
+        part = p.with_name(f"settings.{os.getpid()}.tmp")
+        part.write_text(json.dumps(asdict(self), ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(part, p)
+
+
+def clean_host(text: str) -> str:
+    """对外域名：用户常把整段网址粘进来。"""
+    return text.strip().split("://", 1)[-1].split("/", 1)[0].strip()
 
 
 def log_path() -> Path:
@@ -193,6 +210,18 @@ def set_autostart(enabled: bool) -> None:
 
 
 # ---------- 后台 HTTP 服务 ----------
+def require_free_port(port: int) -> None:
+    """uvicorn 绑定失败只会 sys.exit，界面看不出原因：先试一次。"""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        if sys.platform != "win32":  # 重启时旧连接的 TIME_WAIT 不算占用；Windows 上这个选项会允许抢占别人的端口
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            probe.bind(("127.0.0.1", port))
+        except OSError as e:
+            raise RuntimeError(f"本机端口 {port} 不能用（可能被其他程序占用）：请在“设置”页换一个端口，"
+                               "保存后再启动，并更新各客户端的接入地址") from e
+
+
 class ServiceThread:
     """在后台线程里跑 cad-mcp Streamable HTTP 服务（带令牌，见 gateway.http_auth）。
 
@@ -204,20 +233,32 @@ class ServiceThread:
         self._server: Any = None
         self._thread: threading.Thread | None = None
         self._stopping = False
+        self._restart = False
         self.error: str = ""
         self.cad: Any = None  # 运行中的 CadService，只供界面读连接状态
 
     @property
     def running(self) -> bool:
-        return bool(self._thread and self._thread.is_alive() and self._server and self._server.started)
+        return bool(self._alive and not self._stopping and self._server and self._server.started)
+
+    @property
+    def _alive(self) -> bool:
+        return bool(self._thread and self._thread.is_alive())
+
+    @property
+    def stopping(self) -> bool:
+        """已要求停止，但还有 CAD 调用没返回。"""
+        return self._alive and self._stopping
 
     @property
     def starting(self) -> bool:
-        return bool(self._thread and self._thread.is_alive() and not (self._server and self._server.started))
+        return bool(self._alive and not self._stopping and not (self._server and self._server.started))
 
     def start(self) -> None:
-        if self._thread and self._thread.is_alive():
+        if self._alive:
+            self._restart = self._stopping  # 旧服务还在收尾：记下来，由 poll 在它结束后启动
             return
+        self._restart = False
         import anyio.to_thread
         import uvicorn
 
@@ -251,6 +292,7 @@ class ServiceThread:
 
         def run():
             try:
+                require_free_port(port)
                 # 与 serve 一致：core 不挂项目包；切回全部工具时恢复
                 projects.mount([] if profile == "core" else None)
                 with serve_on_worker(make_service) as server:
@@ -272,8 +314,13 @@ class ServiceThread:
         self._thread = threading.Thread(target=run, name="cadmcp-http", daemon=True)
         self._thread.start()
 
+    def poll(self) -> None:
+        """界面定时调用：停止期间又要求启动的，等旧服务结束后启动。"""
+        if self._restart and not self._alive:
+            self.start()
+
     def stop(self, timeout: float = 5.0) -> None:
-        self._stopping = True
+        self._stopping, self._restart = True, False
         from ..gateway.server import request_stop
         request_stop()  # 先拦住排队的调用，再等正在执行的那一个
         if self._server:

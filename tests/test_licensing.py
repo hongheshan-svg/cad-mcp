@@ -56,3 +56,9 @@ def test_machine_code_format():
 
 def test_embedded_public_key_configured():
     assert not L.PUBLIC_KEY_B64.startswith("__") and len(base64.b64decode(L.PUBLIC_KEY_B64)) == 32
+
+
+def test_key_copied_from_mail_with_line_breaks_still_activates(keys):
+    key = _key(keys)
+    folded = "\ufeff" + "\r\n".join(key[i:i + 40] for i in range(0, len(key), 40)) + " \n"
+    assert L.activate(folded).valid and L.license_path().read_text(encoding="utf-8") == key
