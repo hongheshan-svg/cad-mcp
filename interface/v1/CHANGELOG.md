@@ -1,5 +1,11 @@
 # 接口 v1 变更记录
 
+## 1.687.0
+
+- 删除实验性工具 `cad_derive_gusset`（只服务个别结构，不在 core 目录）。
+- 运动定义增加回转：`motions[].kind = rotary`，给 `from`（原点和 +Z 定回转轴）和 `angle_deg`，不给 `to`（实验性）。
+- `cad_find` 未限定类别时另返回 `library_items`（标准件/外购件库条目），原有字段不变。
+
 ## 1.686.0
 
 - 设计项目 `concept` 的 `custom` 增加可选字段（实验性）：`motions`、`action_points`（格式同模板 `module.yaml`，数值须直接给出），
