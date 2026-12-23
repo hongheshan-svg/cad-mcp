@@ -41,9 +41,11 @@ QPushButton:disabled {{ color: #9aa3ae; background: #eef0f3; border-color: {BORD
 QPushButton[kind="primary"] {{ background: {PRIMARY}; border-color: {PRIMARY}; color: white; font-weight: bold; }}
 QPushButton[kind="primary"]:hover {{ background: {PRIMARY_HOVER}; }}
 QPushButton[kind="primary"]:disabled {{ background: #a9bdd6; border-color: #a9bdd6; color: white; }}
-QPushButton[kind="quiet"] {{ background: transparent; border: none; color: {MUTED}; padding: 4px 6px; text-align: left; }}
+QPushButton[kind="quiet"] {{ background: transparent; border: none; color: {MUTED}; padding: 4px 0; text-align: left; }}
 QPushButton[kind="quiet"]:hover {{ color: {PRIMARY}; text-decoration: underline; }}
 QPushButton[kind="quiet"]:disabled {{ color: #b0b8c2; }}
+QPushButton[kind="thumb"] {{ background: white; border: 1px solid {BORDER}; border-radius: 4px; padding: 2px; }}
+QPushButton[kind="thumb"]:hover {{ border-color: {PRIMARY}; background: white; }}
 QPushButton[kind="nav"] {{ background: transparent; border: none; border-radius: 6px; padding: 9px 12px; text-align: left; }}
 QPushButton[kind="nav"]:hover {{ background: #f0f3f7; }}
 QPushButton[kind="nav"]:checked {{ background: {PRIMARY_SOFT}; color: {PRIMARY}; font-weight: bold; }}
@@ -52,7 +54,6 @@ QLineEdit, QPlainTextEdit, QTextEdit {{ background: {CARD}; border: 1px solid #b
 QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus {{ border-color: {PRIMARY}; }}
 QLineEdit:disabled {{ background: #eef0f3; }}
 QTableWidget {{ background: {CARD}; border: 1px solid {BORDER}; gridline-color: #e9ecf0; border-radius: 4px; }}
-QTableWidget::item {{ padding: 3px 6px; }}
 QTableWidget::item:selected {{ background: {PRIMARY}; color: white; }}
 QHeaderView::section {{ background: #eef1f5; border: none; border-right: 1px solid {BORDER};
     border-bottom: 1px solid {BORDER}; padding: 5px 6px; font-weight: bold; }}

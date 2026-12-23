@@ -173,12 +173,27 @@ class ElidedLabel(QLabel):
         return QSize(40, super().minimumSizeHint().height())
 
 
-def fit_table(table: QTableWidget, max_rows: int = 0) -> None:
-    """表格高度跟着行数走（max_rows > 0 时超过的部分在表内滚动）。"""
-    table.resizeRowsToContents()
-    rows = table.rowCount() if not max_rows else min(table.rowCount(), max_rows)
-    height = table.horizontalHeader().sizeHint().height() + sum(table.rowHeight(i) for i in range(rows))
-    table.setFixedHeight(height + 2 * table.frameWidth() + 2)
+class FitTable(QTableWidget):
+    """高度跟着内容走的表格；列宽变了（换行变多）会重新量。max_rows > 0 时超过的行在表内滚动。"""
+
+    def __init__(self, rows: int, columns: int, max_rows: int = 0):
+        super().__init__(rows, columns)
+        self.max_rows = max_rows
+        self.verticalHeader().setMinimumSectionSize(30)
+
+    def fit(self) -> None:
+        self.resizeRowsToContents()
+        rows = self.rowCount() if not self.max_rows else min(self.rowCount(), self.max_rows)
+        height = self.horizontalHeader().sizeHint().height() + sum(self.rowHeight(i) for i in range(rows))
+        if self.horizontalScrollBar().maximum() > 0:
+            height += self.horizontalScrollBar().sizeHint().height()
+        height += 2 * self.frameWidth() + 2
+        if height != self.maximumHeight():
+            self.setFixedHeight(height)
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        self.fit()
 
 
 def open_path(path) -> None:

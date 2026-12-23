@@ -70,22 +70,22 @@ def test_installed_but_not_enabled_or_service_stopped(station):
     assert states(None) == []
 
 
-def test_table_shows_rows(station):
+def test_card_shows_rows(station):
     pytest.importorskip("PySide6")
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from cadmcp.desktop.ui import CadStatusTable
+    from cadmcp.desktop.pages_home import CadCard
     app = QApplication.instance() or QApplication([])
-    svc, _, _ = station
+    svc, _, failures = station
     svc._target("sw2024")
-    table = CadStatusTable(probe=lambda: (["2024"], {"sldworks.exe"}))
-    table.scan()
+    card = CadCard(probe=lambda: (["2024"], {"sldworks.exe"}))
+    card.scan()
     for _ in range(200):
         app.processEvents()
-        if not table.background.active:
+        if not card.background.active:
             break
-        table.thread().msleep(10)
-    assert table.show_status(svc) == "已连接 SolidWorks 2024"
-    assert [table.item(0, j).text() for j in range(2)] == ["SolidWorks 2024", "已连接"]
-    assert table.show_status(None) == "未连接设计软件" and table.item(0, 1).text() == "未连接"
+        card.thread().msleep(10)
+    assert card.show_status(svc) == "已连接 SolidWorks 2024"
+    assert card.value.text() == "● SolidWorks 2024 已连接" and "Creo 10.0" in card.detail.text()
+    assert card.show_status(None) == "未连接设计软件" and "未连接" in card.value.text()

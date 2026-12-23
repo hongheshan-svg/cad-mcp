@@ -1,6 +1,7 @@
 """首页背后的逻辑，不依赖 Qt：总状态和下一步、AI 调用的中文说法、最近的图纸文件夹。"""
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -8,6 +9,8 @@ from pathlib import Path
 from .. import output_areas
 from .cad_status import CadRow
 from .workload import _policy
+
+THUMBNAIL = ".thumbnail.png"
 
 TOOL_NAMES = {
     "cad_get_workflow": "读取设计要求", "cad_plan_workflow": "安排步骤", "cad_get_conventions": "读取出图约定",
@@ -109,6 +112,24 @@ class Folder:
     name: str
     path: Path
     changed: float
+    thumbnails: tuple[tuple[Path, float], ...] = ()   # (缩略图, 改动时间)，最合适的在前
+
+
+def thumbnail_candidates(project: Path) -> tuple[tuple[Path, float], ...]:
+    """<项目>/模型图纸/<模型名>.thumbnail.png：装配优先于零件，同类里新的在前。只读。"""
+    found = []
+    for image in (project / output_areas.MODEL_DIR).glob("*" + THUMBNAIL):
+        try:
+            changed = image.stat().st_mtime
+        except OSError:
+            continue
+        try:
+            spec = json.loads((image.parent / f"{image.name[:-len(THUMBNAIL)]}.spec.json").read_text(encoding="utf-8"))
+            assembly = spec.get("kind") == "assembly"
+        except (OSError, ValueError, AttributeError):  # 规格正在写或读不了：按零件算
+            assembly = False
+        found.append((assembly, changed, image))
+    return tuple((image, changed) for _, changed, image in sorted(found, reverse=True))
 
 
 def recent_folders(node_config: str = "", workspace: str = "", limit: int = 5) -> list[Folder]:
@@ -118,8 +139,11 @@ def recent_folders(node_config: str = "", workspace: str = "", limit: int = 5) -
     for area in output_areas.existing(root, "sessions"):  # <output_dir>/<项目>/模型图纸、导出
         changed = area.stat().st_mtime
         found[area.parent] = max(changed, found.get(area.parent, 0))
+    pictures = {path: thumbnail_candidates(path) for path in found}
+    for path, images in pictures.items():  # 覆盖已有文件不一定改变文件夹的时间
+        found[path] = max([found[path], *(changed for _, changed in images)])
     ordered = sorted(found.items(), key=lambda item: item[1], reverse=True)
-    return [Folder(path.name, path, changed) for path, changed in ordered[:limit]]
+    return [Folder(path.name, path, changed, pictures[path]) for path, changed in ordered[:limit]]
 
 
 def pending_count(rows: Sequence[dict]) -> int:

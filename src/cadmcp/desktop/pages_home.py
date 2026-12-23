@@ -11,7 +11,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QBoxLayout, QGridLayout, QHead
                                QVBoxLayout, QWidget)
 
 from . import cad_status, overview, provision, theme
-from .widgets import (Background, ElidedLabel, button, card, fit_table, label, message, open_path, page_layout, row,
+from .thumbnails import Picture, ThumbnailButton, ThumbnailDialog, ThumbnailLoader
+from .widgets import (Background, ElidedLabel, button, card, FitTable, label, message, open_path, page_layout, row,
                       soft)
 
 CAD_TONES = {"connected": "ok", "failed": "bad", "closed": "warn", "waiting": "off", "simulated": "off", "off": "off"}
@@ -96,6 +97,7 @@ class HomePage(QWidget):
         self.last_call = 0.0
         self.current: overview.Status | None = None
         self.folder_work = Background(self, "读取图纸保存位置")
+        self.images = ThumbnailLoader()
         lay = page_layout(self, "")
 
         # 总状态
@@ -143,7 +145,7 @@ class HomePage(QWidget):
         frame, box = card(label("AI 正在做什么", "section"))
         self.running = label("")
         box.addWidget(self.running)
-        self.table = QTableWidget(0, 5)
+        self.table = FitTable(0, 5)
         self.table.setHorizontalHeaderLabels(["时间", "做了什么", "结果", "用时", "失败原因"])
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -169,7 +171,10 @@ class HomePage(QWidget):
         self.folder_box.setSpacing(4)
         box.addLayout(self.folder_box)
         self.folders: list[overview.Folder] = []
+        self._folder_key: list = []
         self.folder_buttons: list = []
+        self.thumbnails: list[ThumbnailButton] = []
+        self.viewer: ThumbnailDialog | None = None
         lay.addWidget(frame)
         lay.addStretch(1)
 
@@ -243,12 +248,12 @@ class HomePage(QWidget):
                 cells = (time.strftime("%H:%M:%S", time.localtime(call.started)), self._what(call),
                          "成功" if call.ok else "失败", overview.duration(call.seconds), "" if call.ok else call.error)
                 for j, text in enumerate(cells):
-                    item = QTableWidgetItem(text)
+                    item = QTableWidgetItem(text if len(text) <= 120 else text[:120] + "…（全文见日志页）")
                     item.setToolTip(text)
                     if j in (2, 4):
                         item.setForeground(QColor(theme.OK if call.ok else theme.BAD))
                     self.table.setItem(i, j, item)
-            fit_table(self.table)
+            self.table.fit()
 
     @staticmethod
     def _what(call) -> str:
@@ -258,37 +263,62 @@ class HomePage(QWidget):
     def refresh_folders(self) -> None:
         if not self.folder_work.active:
             node, workspace = self.settings.node_config, self.settings.workspace
-            self.folder_work.run(lambda: overview.recent_folders(node, workspace), self._folders)
+            images = self.images
 
-    def _folders(self, found, error) -> None:
+            def work():
+                found = overview.recent_folders(node, workspace)
+                return found, {f.path: images.first(f.thumbnails) for f in found}
+
+            self.folder_work.run(work, self._folders)
+
+    def _folders(self, result, error) -> None:
         if error is not None:
             self.folder_note.setText("读不出最近的项目文件夹：" + soft(message(error)))
             return
+        found, pictures = result
         self.folder_note.setText("由 AI 软件指定目录。最近的项目：" if found else
                                  "由 AI 软件指定目录。AI 开始画图后，最近的项目文件夹会列在这里。")
-        if found == self.folders:
+        key = [(f, pictures[f.path] and pictures[f.path].key) for f in found]
+        if key == self._folder_key:
             return
-        self.folders = found
+        self._folder_key, self.folders = key, found
         while self.folder_box.count():
             if widget := self.folder_box.takeAt(0).widget():
                 widget.hide()
                 widget.deleteLater()
         self.folder_buttons = []
+        self.thumbnails = []
         for folder in found:
             holder = QWidget()
             line = QBoxLayout(QBoxLayout.Direction.LeftToRight, holder)
-            line.setContentsMargins(0, 0, 0, 0)
+            line.setContentsMargins(0, 4, 0, 4)
+            line.setSpacing(12)
+            if picture := pictures[folder.path]:
+                thumb = ThumbnailButton(picture)
+                thumb.clicked.connect(lambda _=False, p=picture, f=folder.path: self.enlarge(p, f))
+                self.thumbnails.append(thumb)
+                line.addWidget(thumb)
             names = QVBoxLayout()
             names.setSpacing(0)
+            names.addStretch(1)
             names.addWidget(ElidedLabel(f"{folder.name}　{time.strftime('%m-%d %H:%M', time.localtime(folder.changed))}"))
+            if picture:
+                names.addWidget(ElidedLabel(f"图示：{picture.model}"))
             path = ElidedLabel(str(folder.path))
             path.setObjectName("muted")
             names.addWidget(path)
+            names.addStretch(1)
             line.addLayout(names, 1)
             open_button = button("打开文件夹", on_click=lambda p=folder.path: open_path(p))
             self.folder_buttons.append(open_button)
             line.addWidget(open_button)
             self.folder_box.addWidget(holder)
+
+    def enlarge(self, picture: Picture, folder) -> None:
+        if self.viewer:
+            self.viewer.close()
+        self.viewer = ThumbnailDialog(picture, folder, self.window())
+        self.viewer.show()
 
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)

@@ -14,7 +14,7 @@ from .core import Settings, clean_host, set_autostart
 from .widgets import button, card, label, page_layout, row
 
 # 这些改了要重启服务才生效
-RESTART = ("port", "public_host", "node_config", "workspace", "tool_profile", "debug_log")
+RESTART = ("port", "public_host", "node_config", "workspace", "tool_profile")
 
 
 class SettingsPage(QWidget):
@@ -34,7 +34,7 @@ class SettingsPage(QWidget):
         frame, box = card(label("常用", "section"))
         self.f_auto = self._check(box, "开机自动运行", "登录 Windows 后在右下角托盘里运行，不弹窗口。")
         self.f_start = self._check(box, "打开程序时自动启动服务", "不勾选时，要到首页点“启动服务”AI 才能用。")
-        self.f_debug = self._check(box, "记录详细日志", "记下 AI 每一步做了什么，排查问题要用；调试阶段请保持打开。保存后服务会重启。")
+        self.f_debug = self._check(box, "记录详细日志", "记下 AI 每一步做了什么，排查问题要用；调试阶段请保持打开。")
         lay.addWidget(frame)
 
         self.b_advanced = button("▸ 高级设置（一般不用改）", "quiet", self.toggle_advanced)
@@ -117,6 +117,8 @@ class SettingsPage(QWidget):
         self.f_host.setText(s.public_host)
         self.f_node.setText(s.node_config)
         self.f_ws.setText(s.workspace)
+        for edit in (self.f_host, self.f_node, self.f_ws):
+            edit.setCursorPosition(0)  # 长路径从头显示
         self.f_start.setChecked(s.start_service)
         self.f_auto.setChecked(s.autostart)
         self.f_debug.setChecked(s.debug_log)

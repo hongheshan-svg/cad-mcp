@@ -20,7 +20,7 @@ from .. import drawing_info
 from ..drawing_info import DrawingInfo
 from ..errors import CadError
 from . import review, theme, workload
-from .widgets import (AutoText, Background, button, card, fit_table, label, message, open_path, page_layout, row, soft)
+from .widgets import (AutoText, Background, button, card, FitTable, label, message, open_path, page_layout, row, soft)
 
 class MainWindow(QMainWindow):
     """点关闭：有系统托盘就缩到托盘（服务继续运行，首次提示）；没有托盘就最小化，窗口始终找得回来。"""
@@ -168,7 +168,7 @@ class WorkloadPage(QWidget):
         self._show()
 
     def _table(self, first: str) -> QTableWidget:
-        table = QTableWidget(0, 1 + len(self.COLUMNS))
+        table = FitTable(0, 1 + len(self.COLUMNS))
         table.setHorizontalHeaderLabels([first, *(f"{c[:2]}\n{c[2:]}" for c in self.COLUMNS)])
         table.verticalHeader().setVisible(False)
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -207,7 +207,7 @@ class WorkloadPage(QWidget):
                     if j:
                         item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                     table.setItem(i, j, item)
-            fit_table(table)
+            table.fit()
         notes = ["只统计正式发布的；再次发布但内容没变的不算改版。"]
         if simulated:
             notes.append(f"另有 {simulated} 次模拟发布（没有连接真实软件）没有计入。")
@@ -337,7 +337,7 @@ _LEVELS = {"error": "错误", "warning": "警告", "pending": "待确认"}
 
 def gate_text(row: dict[str, Any]) -> str:
     """审批门状态的通俗说法（完整原文在单元格提示里）。"""
-    text = review.describe(row).replace("缺少对象，尚不能审查", "资料不齐，还不能审查")
+    text = review.describe(row).replace("缺少对象，尚不能审查", "资料不齐").replace("尚未生成签审包", "还没出签审图")
     if row["status"] == "invalid":
         text = "已失效，改过：" + "、".join(
             re.sub(r"[a-z][a-z\-]+", lambda m: _WORDS.get(m[0], m[0]), c) for c in row.get("changed", []))
@@ -392,7 +392,7 @@ class ReviewPage(QWidget):
         root.addLayout(row(label("设计审核", "title", wrap=False), None, self.b_refresh, self.b_open, self.b_files))
         self.hint = label("", "muted")
         root.addWidget(self.hint)
-        self.table = QTableWidget(0, len(self.COLUMNS))
+        self.table = FitTable(0, len(self.COLUMNS), max_rows=4)
         self.table.setHorizontalHeaderLabels(self.COLUMNS)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.verticalHeader().setVisible(False)
@@ -418,7 +418,7 @@ class ReviewPage(QWidget):
         self.b_files.clicked.connect(lambda *_: self.open_files())
         self.name.textChanged.connect(self._update_sign)
         self._clear()
-        fit_table(self.table, 4)
+        self.table.fit()
 
     def _body(self) -> tuple[QWidget, QVBoxLayout]:
         """滚动区的新内容：审查正文 + 技术详情开关。整页往下读，读完就是作答区。"""
@@ -427,6 +427,7 @@ class ReviewPage(QWidget):
         lay = QVBoxLayout(body)
         lay.setContentsMargins(0, 0, 8, 0)
         lay.setSpacing(10)
+        lay.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.text = AutoText("审查内容：工艺量及来源、假定值、异常清单。")
         lay.addWidget(self.text)
         self.details = AutoText()
@@ -473,7 +474,7 @@ class ReviewPage(QWidget):
                     elif gate["signable"] and not gate.get("optional"):
                         item.setForeground(QColor(theme.WARN))
                 self.table.setItem(r, c, item)
-        fit_table(self.table, 4)
+        self.table.fit()
         if selected:
             self.select(*selected)
         self.hint.setText("点选某个项目的某一道门，再点“打开审查”。" if rows else
@@ -558,7 +559,6 @@ class ReviewPage(QWidget):
             self.limits.toggled.connect(self._update_sign)
             inner.addWidget(self.limits)
             lay.addWidget(group)
-        lay.addStretch(1)
         self.scroll.setWidget(box)
         self.status.setText("请从上到下看完，逐条作答、填写姓名后签署。任一条“退回”则不签署。")
         self._update_sign()

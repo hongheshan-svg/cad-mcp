@@ -81,6 +81,7 @@ class ClientsPage(QWidget):
             text = self.configs[name]
             if not self.show_token.isChecked():
                 text = text.replace(self.settings.token, MASK)
+            text = text.rstrip()
             if view.toPlainText() != text:
                 view.setPlainText(text)
         self.b_folder.setVisible(self.codex_dir.is_dir())
@@ -111,6 +112,7 @@ class LicensePage(QWidget):
         box.addWidget(self.facts)
         lay.addWidget(self.state_card)
         self.status = label("")
+        self.status.setVisible(False)
         lay.addWidget(self.status)
 
         frame, box = card(label("本机机器码", "section"))
@@ -137,8 +139,7 @@ class LicensePage(QWidget):
 
     def copy_machine_code(self) -> None:
         QGuiApplication.clipboard().setText(self.machine_code)
-        self.status.setText("机器码已复制。")
-        self.status.setStyleSheet(f"color: {theme.OK};")
+        self.say("机器码已复制。", theme.OK)
 
     def show_license(self, status: Any) -> None:
         """status 是 licensing.LicenseStatus。"""
@@ -163,6 +164,7 @@ class LicensePage(QWidget):
         self.b_replace.setVisible(False)
 
     def say(self, text: str, color: str = theme.BAD) -> None:
+        self.status.setVisible(True)
         self.status.setText(text)
         self.status.setStyleSheet(f"color: {color}; font-weight: bold;")
 

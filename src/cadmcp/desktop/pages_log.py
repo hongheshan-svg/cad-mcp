@@ -110,9 +110,7 @@ class LogPage(QWidget):
 
     def copy_recent(self) -> None:
         self.poll()
-        text = self.tail.recent()
-        if self.settings.token:
-            text = text.replace(self.settings.token, "<令牌>")
+        text = diagnostics.redact(self.tail.recent(), self.settings)
         QGuiApplication.clipboard().setText(text)
         self.status.setText("最近的日志已复制，可以直接粘贴发给我们。" if text else "还没有日志。")
 
