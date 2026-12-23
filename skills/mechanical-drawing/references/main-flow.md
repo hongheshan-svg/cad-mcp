@@ -74,7 +74,7 @@
 
 ## 8 建模和出图
 
-`cad_change_begin` 得到 `change_id`。按顺序处理每个 `requests[i]`：`cad_build_checked`，`request` 里放 `change_id` 和该批 `steps`，默认只预检；通过后同样内容加 `dry_run=false` 实际生成，成功后再做下一批。真实 CAD 上每次只交一两步：一次调用太久客户端会报超时，而服务端仍在继续建。报超时后先用 `cad_change_status` 看做到哪一步，不要直接重发。
+`cad_change_begin` 得到 `change_id`。必须传 `output_dir`，图纸保存到那里：填 AI 软件当前项目文件夹的绝对路径，没有就问用户；返回的 `model_dir`、`export_dir` 是实际目录，告诉用户。零件不止一个时按文末[分步实现](#分步实现)做。按顺序处理每个 `requests[i]`：`cad_build_checked`，`request` 里放 `change_id` 和该批 `steps`，默认只预检；通过后同样内容加 `dry_run=false` 实际生成，成功后再做下一批。真实 CAD 上每次只交一两步：一次调用太久客户端会报超时，而服务端仍在继续建。报超时后先用 `cad_change_status` 看做到哪一步，不要直接重发。
 
 - 失败时看 `error.hint` 和 `details.rolled_back`，确认已回退再重试。
 - “与设计项目发出的不一致”或“签署已失效”：重新 `cad_project_expand`，必要时重签。
@@ -105,3 +105,22 @@
 工程师签完并明确同意后 `cad_change_commit(revision)`。设计项目件三道门都有效才能发布；真实 CAD 上任何带图纸的发布都要图纸门签署（没有设计项目的签 `release-<项目>` 签审包）；未签或签署失效会被拒绝：按 `error.message` 和 `hint` 处理（通常是重跑第 9、10 步），不要绕过。
 返回里的 `release_warnings`（如“干涉未检查，须人工确认”）和 `unsigned_description`（`cad_change_commit` 里给的说明和更改人不写进图纸，只进清单）要原样告诉工程师。AI 不填校对、审核、批准栏。
 交付包打包和接收需要“全部工具”模式。
+
+## 分步实现
+
+零件不止一个时适用（单独建模出图同样适用）；单个零件不用分步。
+
+拆解表同时给出分步计划，列给用户看：编号、每步做什么（一般一个子装配一步，最后一步总装）、完成标准（本步有哪些零件和装配，要过哪些检查）。
+
+按步做，一次只做一步：
+
+1. 建本步零件（`cad_build_part` 或 `cad_build_checked`）。
+2. 建本步装配（`cad_build_assembly`）。
+3. `cad_validate` 和 `cad_check_interference`（查本步装配）。此时后面步骤的内容还没做，对应的门未过是正常的；本步模型的规则错误和干涉不能放过。
+4. `cad_checkpoint`，说明里写步号。
+5. 向用户报告：完成了什么、检查结果（没能检查的照实说未检查）、遗留问题、下一步。
+
+- 本步有 error 先修好再往下，不带着错误进下一步。不要一次把所有零件都建完再检查。
+- 每步报告后接着做下一步，不必等确认；用户要求逐步确认时才停。需求门、方案门、图纸门仍按上文停下等工程师签署。
+- 中断后先用 `cad_change_status` 查已完成的模型和检查点，从没完成的那一步继续，不重建已完成的。
+

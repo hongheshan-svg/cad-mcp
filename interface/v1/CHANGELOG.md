@@ -1,5 +1,11 @@
 # 接口 v1 变更记录
 
+## 1.689.0
+
+- `cad_change_begin` 增加可选入参 `output_dir`（实验性）：原生模型和图纸保存到 `<output_dir>/<项目>/模型图纸`，导出到 `导出`，发布到 `<output_dir>/发布/<项目>/<版次>`；已有内容的项目文件夹不使用、改用 `<项目>-2` 等。安装版必须传（续版沿用上一版的目录）。
+- `cad_change_begin`、`cad_change_status` 返回增加 `output_dir`、`model_dir`、`export_dir`。
+- AI 使用说明增加分步实现要求：拆解表附分步计划，一步一检查。
+
 ## 1.688.0
 
 下线 227 个实验性工具（都不在稳定名单里）。旧工具名调用得到 `Unknown tool`；用 `cad_find` 查替代方法，`cad_describe` 看入参，`cad_run` 执行。
@@ -60,7 +66,6 @@
 ### 新增能力库方法（21）
 
 `method/takt-buffer`、`method/jaw-contact`、`method/linear-sweep`、`method/rotary-sweep`、`method/service-path`、`method/tool-access`、`method/wrench-swing`、`method/screw-length`、`method/bolt-group`、`method/slot-adjust`、`method/hole-pattern-pose`、`method/rotary-drive`、`method/slide-drive`、`method/damper-duty`、`method/support-reactions`、`method/drill-limits`、`method/fitting-spacing`、`method/assembly-order`、`method/option-compare`、`method/transfer-stroke`、`method/variant-supports`
-
 
 ## 1.687.0
 

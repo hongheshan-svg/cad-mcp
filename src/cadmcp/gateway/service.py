@@ -77,7 +77,9 @@ from ..release import (ExternalNativeReferences, PublishedRevision, _component, 
                        validate_revision_history, verify_bom_workbook, verify_companion_pdf, verify_drawing_layout_evidence,
                        verify_drawing_dimension_evidence, verify_drawing_regeneration, verify_native_drawing_layout,
                        verify_native_print_evidence, verify_working_drawing_dimension_evidence)
+from .. import output_areas
 from ..changeset import ChangeSession, _sha, _sha256, refuse_foreign
+from ..licensing import is_packaged
 from ..versioning import decide_open
 from .drawing_delivery import drawing_delivery, external_drawing_checks, invalid_registered_drawings
 
@@ -295,6 +297,8 @@ class CadService:
         self.model_checkpoints: dict[str, list[dict[str, Model]]] = {}
         self.learned = None  # 学习现有项目的结果（cadmcp.learn.store.Learned），from_config 设置
         self.design_root = None  # 设计项目目录，from_config 设置；None 时用工作区旁的 design/
+        # 安装版要求 cad_change_begin 传 output_dir，图纸不落在本程序的工作区里
+        self.require_output_dir = is_packaged()
 
     @classmethod
     def from_config(cls, node_config: str | None, policy_file: str | None = None,
@@ -448,10 +452,22 @@ class CadService:
 
     def change_begin(self, project: str, sources: list[str] | None = None, target: str | None = None,
                      base_revision: str | None = None, *, base_delivery: str | None = None,
-                     reference_map: dict[str, str] | None = None, include_references: bool = False) -> dict[str, Any]:
+                     reference_map: dict[str, str] | None = None, include_references: bool = False,
+                     output_dir: str | None = None) -> dict[str, Any]:
         if base_revision is not None and base_delivery is not None:
             raise CadError(SPEC_INVALID, "choose either base_revision or base_delivery")
-        revision = PublishedRevision.read(self.policy, project, base_revision) if base_revision is not None else None
+        chosen = None
+        if output_dir is not None:  # 在连接或卸载任何东西之前就把不合适的目录拒掉
+            chosen = output_areas.validate(self.policy, output_dir) / output_areas.RELEASE_DIR
+        revision = PublishedRevision.read(self.policy, project, base_revision, chosen) if base_revision is not None else None
+        history_root = None
+        if revision is not None:
+            history_root = revision.path.parents[1]
+            if output_dir is None and history_root != self.policy.release_root:
+                output_dir = str(history_root.parent)  # 续版沿用上一版所在的输出目录
+        if output_dir is None and self.require_output_dir:
+            raise CadError(SPEC_INVALID, "cad_change_begin 必须传 output_dir（图纸保存到那里）",
+                           hint="填 AI 软件当前项目文件夹的绝对路径；没有就问用户存哪里")
         t = self._target(target or (revision.target if revision else None))
         if include_references and (not sources or base_revision is not None or base_delivery is not None):
             raise CadError(SPEC_INVALID, "include_references requires a new session with sources")
@@ -524,7 +540,8 @@ class CadService:
                 t.adapter.unload_generated([*(previous.work / row["file"] for kind in ("drawing", "assembly", "part")
                                               for row in native.values() if row["kind"] == kind),
                                             *(m.file for m in reversed(ordered)), *previous.placeholders.values()])
-            s = ChangeSession.begin(self.policy, project, t.id, sources, prepare, base_revision=base_revision)
+            s = ChangeSession.begin(self.policy, project, t.id, sources, prepare, base_revision=base_revision,
+                                    output_dir=output_dir, history_root=history_root)
             if delivery is not None:
                 s.delivered = sorted(release_gates._documents(s, t.adapter, ("part", "assembly", "drawing")))
             elif revision is not None:  # 上一版记下的外来件续版后仍是外来件
@@ -536,6 +553,8 @@ class CadService:
             self.model_checkpoints[s.id] = [deepcopy(restored)]
             self.current = t.generated_session = s.id
         return {"ok": True, "change_id": s.id, "target": t.describe(), "workspace": str(s.root),
+                "model_dir": str(s.work), "export_dir": str(s.out),
+                **({"output_dir": str(s.output_dir)} if s.output_dir else {}),
                 "copied_sources": sorted(s.source_hashes), **({"bound_references": bound} if bound else {}),
                 **({"imported_references": imported_references} if include_references else {}),
                 **({"reference_map": s.reference_map} if s.reference_map else {}),
@@ -813,6 +832,8 @@ class CadService:
         native = self._continued_native_models(s, self._target(s.target_id).adapter)
         return {"ok": True, "change_id": s.id, "project": s.project, "target": s.target_id,
                 "checkpoints": list(enumerate(s.checkpoints)), "models": [m.brief() for m in self._models().values()],
+                "model_dir": str(s.work), "export_dir": str(s.out),
+                **({"output_dir": str(s.output_dir)} if s.output_dir else {}),
                 "gates": self._gates(), "committed": s.committed,
                 **({"restored_native_models": native} if native else {}),
                 **({"base_delivery": s.base_delivery} if s.base_delivery is not None else {}),
@@ -4786,7 +4807,7 @@ class CadService:
         with target.lock:
             if not target.adapter.tracks_native_specs:
                 raise CadError(CAPABILITY_UNSUPPORTED, f"{target.adapter.cad} cannot verify native delivery packages")
-            release = PublishedRevision.read(self.policy, project, revision)
+            release = PublishedRevision.read(self.policy, project, revision, session.release_root)
             destination = session.out / "deliveries" / project / revision
             return package_release(target.adapter, self.policy, release, destination)
 
@@ -4805,15 +4826,16 @@ class CadService:
         t = self._target(s.target_id)
         source = Path(path).resolve()
         self.policy.check_read(source)
-        if not source.is_relative_to(self.policy.release_root):
+        release_root = next((root for root in self.policy.release_roots() if source.is_relative_to(root)), None)
+        if release_root is None:
             raise CadError(POLICY_DENIED, f"{source} is outside the release directory")
-        rel = source.relative_to(self.policy.release_root)
+        rel = source.relative_to(release_root)
         if len(rel.parts) < 3 or not source.is_file():
             raise CadError(DOC_NOT_FOUND, f"published native file not found: {source}")
         if fmt not in {"step", "pdf", "dxf", "svg", "json"}:
             raise CadError(SPEC_INVALID, f"unsupported export format {fmt!r}")
         project, revision, *_ = rel.parts
-        release = self.policy.release_root / project / revision
+        release = release_root / project / revision
         manifest = release / "change_report.json"
         if not manifest.is_file():
             raise CadError(DOC_NOT_FOUND, f"release manifest not found: {manifest}")
@@ -5149,8 +5171,15 @@ class CadService:
             native_edits = s.verified_native_edits.copy()
             for relative, record in native_edits.items():
                 self._validate_saved_native_edit(adapter, s.work / relative, record)
-            hist_file = self.policy.release_root / s.project / "revisions.json"
+            hist_file = s.release_root / s.project / "revisions.json"
             history = json.loads(hist_file.read_text(encoding="utf-8")) if hist_file.exists() else []
+            previous = s.history_root / s.project / "revisions.json" if s.history_root else hist_file
+            if previous != hist_file and s.base_delivery is None:  # 续版换了输出目录：版本记录从上一版接续
+                carried = json.loads(previous.read_text(encoding="utf-8")) if previous.exists() else []
+                if history != carried[:len(history)]:
+                    raise CadError(CHECKS_NOT_PASSED, f"两处版本记录对不上：{hist_file} 与 {previous}",
+                                   hint="续版时沿用上一版的 output_dir")
+                history = carried
             if s.base_delivery is not None:
                 received_history = s.received_revision_history
                 local_base = hist_file.parent / s.base_revision
@@ -5355,7 +5384,7 @@ class CadService:
                 if not adapter.tracks_external_references:
                     return None
                 direct = {Path(path).resolve() for row in records.values() for path in row["external"]}
-                return self._capture_external_snapshot(adapter, direct, s.root, staged, release)
+                return self._capture_external_snapshot(adapter, direct, *s.private_roots, staged, release)
 
             def prepare_native(staged: Path, release: Path):
                 if not stamps:
@@ -6547,7 +6576,7 @@ class CadService:
                         or (adapter.cad == "creo" and key[1] in expected_names)):
                     raise CadError(NATIVE_ERROR, f"{owner.name} references a different saved workspace model: {ref}")
                 refs.add(ref)
-        snapshot = self._capture_external_snapshot(adapter, set().union(*direct.values()), session.root)
+        snapshot = self._capture_external_snapshot(adapter, set().union(*direct.values()), *session.private_roots)
         adapter.require_cold_external_references(set(snapshot.digests))
         return WorkingExternalInputs(direct, snapshot)
 

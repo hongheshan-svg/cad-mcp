@@ -141,9 +141,10 @@ class WorkloadPage(QWidget):
 
     COLUMNS = ("发布次数", "新做零件", "新做装配", "新做图纸", "改版零件", "改版装配", "改版图纸")
 
-    def __init__(self, location: Callable[[], Path], today: Callable[[], date] = date.today):
+    def __init__(self, location: Callable[[], Path], today: Callable[[], date] = date.today,
+                 projects: Callable[[], list[Path]] = list):
         super().__init__()
-        self.location, self.today = location, today
+        self.location, self.today, self.extra = location, today, projects
         self.releases: list[workload.Release] = []
         self.bad = 0
         self.work = _Background(self)
@@ -187,7 +188,7 @@ class WorkloadPage(QWidget):
 
     def refresh(self) -> None:
         if not self.work.active:
-            self.work.run(lambda: workload.scan(self.location()), self._scanned)
+            self.work.run(lambda: workload.scan(self.location(), self.extra()), self._scanned)
 
     def _scanned(self, found, error) -> None:
         if error is not None:

@@ -193,6 +193,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"python": sys.version.split()[0], "platform": sys.platform,
                           "workspace_root": str(service.policy.workspace_root),
                           "release_root": str(service.policy.release_root),
+                          "output_release_roots": [str(p) for p in service.policy.release_roots()[1:]],
                           **service.list_targets()}, ensure_ascii=False, indent=1))
         return 0 if service.targets else 1
 

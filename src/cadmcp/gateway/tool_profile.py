@@ -42,15 +42,17 @@ _SPEC_ENTRY = {"cad_build_part": "data/part-spec", "cad_build_assembly": "data/a
                "cad_build_drawing": "data/drawing-spec"}
 
 _CORE_INSTRUCTIONS = """CAD-MCP 根据设计规格 (spec) 驱动目标 CAD 生成原生模型和工程图。单位 mm/deg/kg。
-先拆解再建模：要做的东西不止一个零件时，动手前先把拆解列给用户看：总装→子装配→零件的组成，每个零件的作用、关键尺寸、材料、数量，哪些外购或重复使用，相互怎么定位装配，建模顺序，以及哪些尺寸是假定的。列完接着做，不必等确认（用户要求先看方案的除外），每完成一组报一次进度。
+cad_change_begin 必须传 output_dir，图纸保存到那里：填 AI 软件当前项目文件夹的绝对路径，没有就问用户。
+先拆解再建模：不止一个零件时，动手前先给用户看拆解表（总装→子装配→零件，各件作用、关键尺寸、材料、数量、外购或重复使用、定位装配、假定尺寸）和分步计划（编号、每步做什么、完成标准；一般一个子装配一步，最后总装）。拆解完成后分步实现，列完接着做，不必等确认（用户要求先看方案的除外）。
 SolidWorks 是用户正在用的软件：不要关闭、重启或结束它的进程，也不要另写脚本操作它（没保存的图会丢）；连不上时把 error.hint 告诉用户，由用户处理。
+分步实现一次只做一步：建本步零件 → 本步装配 → cad_validate 和 cad_check_interference → cad_checkpoint → 向用户报告（完成了什么、检查结果、遗留问题、下一步），接着做下一步（用户要求逐步确认时才停）。本步有 error 先修好；中断后先用 cad_change_status 查已完成的模型。单个零件不用分步。细则见 cad_get_workflow(topics=["main-flow#分步实现"])。
 专用计算、模板、知识和数据在能力库：cad_find 检索 → cad_describe 取输入 schema 和示例 → cad_run 执行只读计算
 （写工作区或驱动 CAD 的用 cad_apply），正文用 cad_read 分页读。
 从产品和工艺文件做设计是主流程，开始前先读 cad_get_workflow(topics=["main-flow"])：cad_project_begin → cad_project_get →
 cad_project_put 需求、工位、方案、布置（layout）→ cad_project_check → cad_project_expand → cad_change_begin →
 cad_build_checked → 校验和 cad_check_interference → cad_prepare_review → 工程师签图纸门 → cad_change_commit。
 需求门、方案门、图纸门只能由工程师签（桌面程序“设计审核”页），不要代签。
-单独建模出图：先按上面列出拆解 → cad_get_conventions、cad_list_targets、cad_get_capabilities → cad_change_begin →
+单独建模出图：先按上面列出拆解 → cad_get_conventions、cad_list_targets、cad_get_capabilities → cad_change_begin(output_dir=…) →
 cad_build_part / cad_build_assembly / cad_build_drawing（spec 字段先用 cad_describe('data/part-spec') 等读取）→
 cad_validate、cad_check_interference、cad_verify_drawing → cad_change_commit。
 耗时调用传 background=true，用 cad_job_status 取结果。不要覆盖原始文件，出错先读 error.hint。

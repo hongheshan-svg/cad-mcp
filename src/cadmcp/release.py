@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import math
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
@@ -534,10 +535,21 @@ class PublishedRevision:
         return {self.published.get(name, name): pdf for name, pdf in self.drawing_pdfs.items()}
 
     @classmethod
-    def read(cls, policy: Policy, project: str, revision: str) -> PublishedRevision:
+    def read(cls, policy: Policy, project: str, revision: str, prefer: Path | None = None) -> PublishedRevision:
+        """在所有发布根里找。同一版次出现在多处时，只认 prefer（调用方明确指定的发布根），否则报错。"""
         if not _component(project) or not _component(revision):
             raise CadError(SPEC_INVALID, "invalid project or base revision name")
-        path = policy.release_root / project / revision
+        areas = policy.release_areas()
+        found = [root for root in policy.release_roots() if (root / project / revision).is_dir()
+                 and (root == policy.release_root or any(os.path.samefile(root / project, p) for p in areas))]
+        if len(found) > 1:
+            chosen = [root for root in found if prefer is not None and root.resolve() == prefer.resolve()]
+            if not chosen:
+                raise CadError(SPEC_INVALID, f"项目 {project} 的版次 {revision} 在多处都有："
+                               + "、".join(str(root / project / revision) for root in found),
+                               hint="cad_change_begin 传 output_dir，指明续哪一个项目文件夹里的版本")
+            found = chosen
+        path = (found[0] if found else policy.release_root) / project / revision
         policy.check_read(path)
         if path.resolve() != path:
             raise CadError(CHECKS_NOT_PASSED, f"release path is redirected: {path}")

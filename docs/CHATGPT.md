@@ -57,6 +57,7 @@ cad.example.com {
 
 ## 注意
 
+- **图纸保存位置**：AI 开工时须在 `cad_change_begin` 传 `output_dir`（当前项目文件夹的绝对路径），图纸保存到那里；它不知道时会问你。
 - **套餐**：公开资料说法不一。有说法称 Plus / Pro 的开发者模式只允许只读工具，而建模、出图的核心工具都是写入；完整读写可能需要 Business / Enterprise / Edu。以你账号里的实际表现为准。
 - **耗时**：SolidWorks / Creo 单步建模、出图可能较慢，ChatGPT 端的工具调用超时未公开；遇到超时可先在模拟目标上验证流程。
 - **本机客户端不受影响**：Claude Code / Codex / Antigravity 仍用 stdio，本机 `--http 127.0.0.1:<端口>` 不加 `--public-host` 时也不强制令牌。

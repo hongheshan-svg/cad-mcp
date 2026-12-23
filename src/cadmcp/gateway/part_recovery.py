@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import shutil
 
+from .. import output_areas
 from .. import platform_files
 from ..adapters.base import BuildResult
 from ..changeset import _sha256
@@ -74,8 +75,11 @@ def _read(session, target, change_id, digest):
              and row["identity"] == _identity(target), "project or CAD target changed")
     name = row["name"]
     _require(name and not re.search(r'[\\/:*?"<>|\x00]', name) and name not in (".", ".."), "invalid part name")
-    native = _file(root / "work" / (name + target.adapter.ext["part"]))
-    sidecar = _file(root / "work" / (name + ".spec.json"))
+    work = output_areas.work_and_out(root)[0]
+    native = _file(work / (name + target.adapter.ext["part"]))
+    sidecar = _file(work / (name + ".spec.json"))
+    for path in (native, sidecar):
+        session.policy.check_read(path)
     _require(_sha256(native) == row["native_sha256"] and _sha256(sidecar) == row["spec_sha256"],
              "saved native part or spec changed")
     return row, native, sidecar

@@ -87,7 +87,9 @@ from .service import CadService
 INSTRUCTIONS = """\
 CAD-MCP 根据设计规格 (spec) 驱动目标 CAD 生成原生文件。可配置 SolidWorks、Creo、Inventor、Siemens NX、Solid Edge、FreeCAD 和 SolveSpace，各目标支持的模型和出图范围由能力接口返回。
 
-先拆解再建模：要做的东西不止一个零件时，动手前先把拆解列给用户看：总装→子装配→零件的组成，每个零件的作用、关键尺寸、材料、数量，哪些外购或重复使用，相互怎么定位装配，建模顺序，以及哪些尺寸是假定的。列完接着做，不必等确认（用户要求先看方案的除外），每完成一组报一次进度。
+cad_change_begin 必须传 output_dir，图纸保存到那里：填 AI 软件当前项目文件夹的绝对路径，没有就问用户。
+先拆解再建模：不止一个零件时，动手前先给用户看拆解表（总装→子装配→零件，各件作用、关键尺寸、材料、数量、外购或重复使用、定位装配、假定尺寸）和分步计划（编号、每步做什么、完成标准；一般一个子装配一步，最后总装）。拆解完成后分步实现，列完接着做，不必等确认（用户要求先看方案的除外）。
+分步实现一次只做一步：建本步零件 → 本步装配 → cad_validate 和 cad_check_interference → cad_checkpoint → 向用户报告（完成了什么、检查结果、遗留问题、下一步），接着做下一步（用户要求逐步确认时才停）。本步有 error 先修好；中断后先用 cad_change_status 查已完成的模型。单个零件不用分步。细则见 cad_get_workflow(topics=["main-flow#分步实现"])。
 
 通用机械设计技能随 MCP 提供，无需客户端另装。只有产品与流程时用 cad_plan_workflow(specs=[], activities=["new-design"])；从历史样本提炼方法用 learn-method。将 topics 交给 cad_get_workflow。有规格后按实际特征重新规划。逐项复核 pending，专题选择不改变工程校验。
 
@@ -95,7 +97,7 @@ CAD-MCP 根据设计规格 (spec) 驱动目标 CAD 生成原生文件。可配�
 需要历史依据时用 cad_find_similar 查同类件，确认适用性和版次。
 
 标准流程：
-1. 用 cad_list_targets 确认 CAD 与版本，用 cad_get_capabilities 查询目标能力。用 cad_change_begin(project) 开启隔离变更会话，续改已发布项目时传入 base_revision。
+1. 用 cad_list_targets 确认 CAD 与版本，用 cad_get_capabilities 查询目标能力。用 cad_change_begin(project, output_dir) 开启隔离变更会话，续改已发布项目时传入 base_revision。
 2. 零件：cad_build_part(spec)。用 parameters 定义驱动参数，尺寸写表达式（如 "L-2*e"）。
    一批新零件、装配和工程图可用 cad_build_checked，先预检再按依赖创建，逐步核实 expect，失败检查 rolled_back。
    孔用 type=tapped/counterbore/clearance/simple + 公制规格（M6），不要自己算底孔/沉孔尺寸。
@@ -109,7 +111,7 @@ CAD-MCP 根据设计规格 (spec) 驱动目标 CAD 生成原生文件。可配�
    SolidWorks 或 Creo 项目发布后可用 cad_pack_release(project, revision) 制作交付包。接收时用 cad_receive_delivery(path) 校验、重绑并生成当地工作副本。
    不满意可 cad_checkpoint / cad_change_rollback。
 
-改现有文件（任何 CAD 同一套调用）：cad_change_begin(project, sources=[文件或目录]) → cad_doc_read(file) 看统一参数表 →
+改现有文件（任何 CAD 同一套调用）：cad_change_begin(project, sources=[文件或目录], output_dir=项目文件夹) → cad_doc_read(file) 看统一参数表 →
 cad_doc_set(file, {参数名: 新值}) 改参（自动更新引用它的装配和工程图）→ cad_doc_export(file, format)；装配用 cad_doc_structure 看组成。
 
 大装配（数百上千件）：先按子装配分别建模出图（总装图里子装配只占一行、一个序号）；结构用 cad_get_structure 分页读，
@@ -595,8 +597,12 @@ def cad_get_capabilities(target: str | None = None) -> dict[str, Any]:
 @safe
 def cad_change_begin(project: str, sources: list[str] | None = None, target: str | None = None,
                      base_revision: str | None = None, base_delivery: str | None = None,
-                     reference_map: dict[str, str] | None = None, include_references: bool = False) -> dict[str, Any]:
-    """开启隔离变更会话。base_revision 从该项目的已发布版本恢复规格、原生文件和已归档的图纸 PDF。
+                     reference_map: dict[str, str] | None = None, include_references: bool = False,
+                     output_dir: str | None = None) -> dict[str, Any]:
+    """开启隔离变更会话。必须传 output_dir，图纸保存到那里：填 AI 软件当前项目文件夹的绝对路径，没有就问用户存哪里。
+    返回的 model_dir（原生模型、工程图、规格）和 export_dir（PDF、STEP、BOM）是实际目录，发布版本在 output_dir/发布/ 下；
+    已有的同名项目文件夹不会被覆盖，会改用 项目名-2 等。续版不传时沿用上一版的 output_dir。
+    base_revision 从该项目的已发布版本恢复规格、原生文件和已归档的图纸 PDF。
     restored_pdfs 返回经 SHA-256 校验后复制到工作区的 PDF 路径。sources 可导入其他已有文件。
     restored_calculation_files 返回从归档或交付包校验后恢复的选型计算文件。
     SolidWorks 新导入可用 reference_map 将旧版本保存的绝对引用路径映射到 sources 中已核实的源文件绝对路径。
@@ -608,7 +614,8 @@ def cad_change_begin(project: str, sources: list[str] | None = None, target: str
     SolidWorks 和 Creo 的 restored_native_models 返回原生零件、装配和关联工程图的工作区相对路径。用 cad_edit_existing 修改零件或装配。
     SolidWorks 和 Creo 按归档记录校验共享库件。external_native_references_verified 表示归档包含外部引用校验记录。"""
     return svc().change_begin(project, sources, target, base_revision, base_delivery=base_delivery,
-                              reference_map=reference_map, include_references=include_references)
+                              reference_map=reference_map, include_references=include_references,
+                              output_dir=output_dir)
 
 
 @mcp.tool(annotations=RO)

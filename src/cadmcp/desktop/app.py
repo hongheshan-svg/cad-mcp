@@ -88,7 +88,7 @@ def run_gui(argv: list[str]) -> int:
 
     from .review import Pending, projects_root
     from .ui import CadStatusTable, DrawingInfoPage, MainWindow, ReviewPage, WorkloadPage
-    from .workload import release_root
+    from .workload import release_projects, release_root
 
     app = QApplication(argv)
     app.setApplicationName(APP_NAME)
@@ -240,7 +240,8 @@ def run_gui(argv: list[str]) -> int:
 
     review_page = ReviewPage(lambda: projects_root(settings.node_config, settings.workspace), on_overview)
     tabs.addTab(review_page, "设计审核")
-    tabs.addTab(WorkloadPage(lambda: release_root(settings.node_config, settings.workspace)), "工作量")
+    tabs.addTab(WorkloadPage(lambda: release_root(settings.node_config, settings.workspace),
+                             projects=lambda: release_projects(settings.node_config, settings.workspace)), "工作量")
 
     # --- 托盘 ---
     tray = QSystemTrayIcon(icon)
