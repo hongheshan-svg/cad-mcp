@@ -150,15 +150,19 @@ def client_configs(settings: Settings) -> dict[str, str]:
 
 
 def _chatgpt_config(settings: Settings) -> str:
+    desktop = ("【桌面版，推荐】与 Codex 共用 ~/.codex/config.toml：把“Codex”那段配置写进去，重启 ChatGPT，"
+               "在输入框打 /mcp 能看到 cad 即可，不需要域名和隧道。\n"
+               "也可在 设置 → MCP servers → Add server 里添加，但工具超时默认只有 60 秒，建模容易超时，"
+               "仍要在该文件里写 tool_timeout_sec = 900。\n\n【网页版】")
     if settings.public_host:
         chatgpt = ("ChatGPT → 设置 → 开发者模式 → 新建连接器\n"
                    f"MCP 服务器地址：https://{settings.public_host}/mcp/{settings.token}\n认证：不认证（No authentication）\n"
                    "该地址即密钥，不要外传；需在“设置”页确认服务已启动，并由反向代理/隧道把该域名转到本机 "
                    f"127.0.0.1:{settings.port}。")
     else:
-        chatgpt = ("ChatGPT 只能连接公网 HTTPS 地址：先用反向代理或 Cloudflare Tunnel 把一个域名转到本机 "
+        chatgpt = ("网页版只能连接公网 HTTPS 地址：先用反向代理或 Cloudflare Tunnel 把一个域名转到本机 "
                    f"127.0.0.1:{settings.port}，再在“设置”页填写该域名，这里会生成连接器地址。")
-    return chatgpt
+    return desktop + chatgpt
 
 
 # ---------- 开机自启 ----------

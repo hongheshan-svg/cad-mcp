@@ -89,7 +89,7 @@ Windows 实机（SolidWorks）上让 Codex 自己完成部署、批量出图验�
 
 ### 接入 ChatGPT
 
-ChatGPT 只连公网 HTTPS 的远程 MCP 服务：以 HTTP 模式运行并带访问令牌，经反向代理或隧道对外，在 ChatGPT 开发者模式里添加连接器，地址填 `https://<域名>/mcp/<令牌>`、认证选“不认证”。步骤见 [`docs/CHATGPT.md`](docs/CHATGPT.md)。
+桌面版与 Codex 共用配置，写好上面的 Codex 配置后重启即可，不需要隧道。网页版只连公网 HTTPS 的远程 MCP 服务：以 HTTP 模式运行并带访问令牌，经反向代理或隧道对外，在 ChatGPT 开发者模式里添加连接器，地址填 `https://<域名>/mcp/<令牌>`、认证选“不认证”。步骤见 [`docs/CHATGPT.md`](docs/CHATGPT.md)。
 
 ## 连接 SolidWorks / Creo（Windows）
 

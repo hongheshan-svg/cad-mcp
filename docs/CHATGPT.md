@@ -1,6 +1,18 @@
-# 接入 ChatGPT（远程 HTTP）
+# 接入 ChatGPT
 
-ChatGPT 不会在本机启动 MCP 服务，只连接公网可访问的 **HTTPS** 地址（Streamable HTTP）。因此要把 cad-mcp 以 HTTP 模式运行在装 CAD 的机器上（模拟目标可在任意机器），再经反向代理或隧道对外提供 HTTPS。
+## 桌面版（推荐，不需要域名和隧道）
+
+ChatGPT 桌面版与 Codex 共用 `~/.codex/config.toml`（Windows 为 `%USERPROFILE%\.codex\config.toml`），可以直接连本机服务：
+
+1. 在 CadMCP 的“客户端接入”页复制“Codex”配置，写进该文件；已有 `[mcp_servers.cad]` 段就整段替换。
+2. 重启 ChatGPT 桌面版，在输入框打 `/mcp`，能看到 `cad` 即已接通。
+
+也可在 设置 → MCP servers → Add server 里添加（选 Streamable HTTP，填本机地址），但工具超时默认 60 秒，建模容易超时，仍要在配置文件里加 `tool_timeout_sec = 900`。
+依据：<https://learn.chatgpt.com/docs/extend/mcp>。尚未在 Windows 上实测。
+
+## 网页版（远程 HTTP）
+
+网页版不读本机配置，只连接公网可访问的 **HTTPS** 地址（Streamable HTTP）。因此要把 cad-mcp 以 HTTP 模式运行在装 CAD 的机器上（模拟目标可在任意机器），再经反向代理或隧道对外提供 HTTPS。
 
 > 服务能写文件、驱动 CAD。对外时**必须**带访问令牌；监听非本机地址或给了 `--public-host` 而没有令牌时，服务拒绝启动。
 
