@@ -28,7 +28,7 @@ def stand(svc, out, monkeypatch):  # noqa: F811
 
 
 def drawing(**kw):
-    return DrawingSpec(model="Stand", name="Stand_DWG", **kw)
+    return DrawingSpec(model="Stand", name="Stand_DWG", **{"acceptance": ["立柱垂直，手推不晃动"], **kw})
 
 
 def test_steps_use_the_item_numbers_of_the_parts_list(stand):

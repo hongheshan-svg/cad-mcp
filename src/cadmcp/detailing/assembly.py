@@ -14,6 +14,7 @@ from .balloons import choose_balloon_view, layout_balloons
 from .base import (
     bom_above_h, Dim, drawing_mass_label, DrawingPlan, _extent, MARGIN, _project, scale_label, _tbh, vc, VIEW_AXES,
     ViewPlan, vrange,)
+from .assembly_notes import acceptance_notes, add_remarks, location_dims, place_notes
 from .bom import bom_left_box, bom_pages, bom_sheet_count, choose_bom_layout, sheet_label
 from .dim_sheets import overall_dim_sheet
 from .geometry import (
@@ -85,6 +86,15 @@ def plan_assembly_drawing(spec: DrawingSpec, a: ResolvedAssembly, today: date | 
                 planned[instance]["child_identity"] = path[0][candidates[0]]
                 path = candidates[0]
             planned[instance]["child_path"] = path
+    add_remarks(spec.bom_remarks, plan.bom, a)
+    while spec.place_notes and not place_notes(plan, spec.place_notes, a):
+        larger = names[names.index(plan.sheet) + 1:]
+        if spec.sheet not in (None, "auto") or not larger:
+            raise CadError(SPEC_INVALID, f"{plan.sheet} 上放不下 {len(spec.place_notes)} 条引线说明",
+                           hint="指定更大的 sheet，或减少 place_notes，把不必指位置的写进 notes")
+        plan = _plan_assembly(spec.model_copy(update={"sheet": larger[0]}), a, today, max_scale=plan.scale,
+                              frame_left_mm=frame_left_mm, gap_extra=gap_extra)
+        add_remarks(spec.bom_remarks, plan.bom, a)
     for view in plan.views:
         view.panel_outlines_mm = _panel_outlines(view, a)
     if any(view.panel_outlines_mm for view in plan.views):
@@ -180,7 +190,7 @@ def _plan_assembly(spec: DrawingSpec, a: ResolvedAssembly, today: date | None = 
     probe = DrawingPlan(a.name, "assembly", sheet, size, scale, spec.projection, views, [],
                         ["技术要求："] + ["x"] * (len(asm_notes(a)) + 1 + len(spec.notes)), {},
                         bom=bom if spec.bom_table else [], frame_left_mm=frame_left_mm)
-    probe.notes += assembly_step_notes(spec.assembly_steps, a, bom)
+    probe.notes += acceptance_notes(spec.acceptance) + assembly_step_notes(spec.assembly_steps, a, bom)
     probe.revisions = list(spec.revisions)
     if probe.bom:
         choose_bom_layout(probe)  # 明细表放不下标题栏上方：左边续排或 A4 续页（含视图上下居中）
@@ -250,7 +260,7 @@ def _plan_assembly(spec: DrawingSpec, a: ResolvedAssembly, today: date | None = 
                               fit_deviations=spec.fit_deviations)
                 if thru(f2) < thru(fdims):
                     fdims = f2
-    step_notes = assembly_step_notes(spec.assembly_steps, a, bom)
+    step_notes = acceptance_notes(spec.acceptance) + assembly_step_notes(spec.assembly_steps, a, bom)
     if not spec.bom_table:
         bom = []
     base_notes = asm_notes(a)
@@ -258,6 +268,7 @@ def _plan_assembly(spec: DrawingSpec, a: ResolvedAssembly, today: date | None = 
         base_notes = general_tolerances.drawing_notes(spec, include_geometry=False) + base_notes
     inst_dims, inst_note = install_dims(a, views) if spec.dimensions != "none" else ([], None)
     dims += inst_dims
+    dims += location_dims(spec.location_dims, a, views, inst_dims)
     dims += fdims
     if inst_note:
         base_notes.append(inst_note)

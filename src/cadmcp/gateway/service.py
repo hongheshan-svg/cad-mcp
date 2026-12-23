@@ -1080,13 +1080,16 @@ class CadService:
     @resume.records_state
     def require_assembly_steps(self, spec: DrawingSpec, instances: list[str] | None = None) -> None:
         """安装版的装配图必须写装配步骤。instances 用于装配还没登记时（同一批里先建装配再出图）。"""
-        if not self.require_breakdown or spec.assembly_steps:
+        if not self.require_breakdown or spec.assembly_steps and spec.acceptance:
             return
         if instances is None:
             model = self._models().get(spec.model)
             if model is None or model.kind != "assembly" or model.resolved is None:
                 return
             instances = [i.id for i in model.resolved.instances]
+        if len(instances) > 1 and spec.assembly_steps:
+            raise CadError(SPEC_INVALID, f"{spec.model} 的装配图没有整体验收要求，不能出图：DrawingSpec 必须填 acceptance",
+                           hint="写装好后怎么检查算合格：活动件灵活、间隙、承载值和依据、外观、试运行；只写用得上的")
         if len(instances) > 1:
             raise CadError(SPEC_INVALID, f"{spec.model} 的装配图没有装配步骤，不能出图：DrawingSpec 必须填 assembly_steps",
                            hint='按装配先后填 [{"parts": ["实例 ID 或图号"], "do": "装到哪、怎么定位和固定"}]，'
@@ -1896,6 +1899,13 @@ class CadService:
                 raise CadError(CAPABILITY_UNSUPPORTED, "side-hole sections and square_filled datum tags require a SolidWorks part drawing")
             if spec.assembly_rim is not None and (mm.kind != "assembly" or t.adapter.cad != "solidworks"):
                 raise CadError(CAPABILITY_UNSUPPORTED, "assembly_rim requires a SolidWorks assembly drawing")
+            if ((asked := [n for n in ("acceptance", "place_notes", "bom_remarks", "location_dims") if getattr(spec, n)])
+                    and mm.kind != "assembly"):
+                raise CadError(SPEC_INVALID, f"{'、'.join(asked)} 只用于装配图")
+            if ((asked := [n for n in ("place_notes", "bom_remarks", "location_dims") if getattr(spec, n)])
+                    and t.adapter.cad not in ("solidworks", "mock")):
+                raise CadError(CAPABILITY_UNSUPPORTED, f"{'、'.join(asked)} 目前只支持 SolidWorks 装配图",
+                               hint="去掉这些字段，把内容写进 notes")
             if spec.edge_distances and (mm.kind != "part" or t.adapter.cad != "solidworks"):
                 raise CadError(CAPABILITY_UNSUPPORTED, "edge_distances requires a SolidWorks part drawing")
             if spec.hole_midplane_offset and (mm.kind != "part" or t.adapter.cad != "solidworks"):

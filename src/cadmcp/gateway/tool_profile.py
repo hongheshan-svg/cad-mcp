@@ -60,7 +60,7 @@ cad_build_part / cad_build_assembly / cad_build_drawing（spec 字段先用 cad_
 cad_validate、cad_check_interference、cad_verify_drawing → cad_change_commit。
 每个自制零件建完要用 cad_calc(kind="part_strength") 核算强度（写清最不利受力，拿不准就按会伤人算）；没算或没通过不能发布，没通过就改设计，不要改小载荷来凑。
 外购件要写 selection：气缸、丝杠、同步带、螺栓先用 cad_calc 算再选，其他方法用 cad_find 查；型号参数以厂家样本为准，没查到就写未核，不要编型号。
-装配图必须填 assembly_steps（按先后写每步装哪几件、怎么定位和固定），明细表和序号不要关；每个自制零件都要出零件图，缺一张就不能发布。
+装配图必须填 assembly_steps（按先后写每步装哪几件、怎么定位和固定）和 acceptance（整体验收：活动件灵活、间隙、承载值和依据、外观），需要就地说明的用 place_notes 引线指到件上（焊接、涂油、攻牙等），替代材料、参考件写进 bom_remarks，关键安装位置用 location_dims 标尺寸，明细表和序号不要关；每个自制零件都要出零件图，缺一张就不能发布。
 图上的安装位置、凹槽坐标和槽尺寸是按规格写的文字，不随模型变：用户要改尺寸时改规格或参数后重建并重新出图；用户说在 CAD 里手动改过，先问清改了什么，写进规格再重出。
 任何结果里有 show_user（拆解表、进度、成品图）就原样贴进回复，每一步都要贴，不要攒到最后：用户靠它看过程。耗时调用传 background=true，用 cad_job_status 取结果。不要覆盖原始文件，出错先读 error.hint。
 工具说明里提到但本目录没有的工具，用 cad_find 查对应方法，或以 --tool-profile full 启动。

@@ -56,7 +56,7 @@ REQUIRED_DRAWING_OPERATIONS = {
     "detail_view", "hole_tags", "retry_hole_tags", "hole_table", "datum_tag", "gtol", "surface_finish", "weld_symbol", "bom_balloons",
     "revision_table", "readback_annotations", "ordinate_dimensions", "rebuild_drawing_views", "through_hole_diameter",
     "record_plate_drawing", "angular_dimension", "tray_hole_diameter", "flat_hole_pitch", "model_edge_dimension",
-    "general_surface_finish", "fit_gb_signatures", "shaft_centerline",
+    "general_surface_finish", "fit_gb_signatures", "shaft_centerline", "component_notes",
 }
 SW_API_TYPELIB = "{83A33D31-27C5-11CE-BFD4-00400513BB57}"
 

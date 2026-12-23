@@ -6469,6 +6469,18 @@
    "cad_build_drawing__DrawingSpec": {
     "additionalProperties": false,
     "properties": {
+     "acceptance": {
+      "default": [],
+      "description": "装配图：装好后怎么算合格，印在装配步骤前面。写能检查的要求：活动件灵活无卡滞、间隙、承载值和依据、外观、试运行",
+      "items": {
+       "maxLength": 120,
+       "minLength": 1,
+       "type": "string"
+      },
+      "maxItems": 12,
+      "title": "Acceptance",
+      "type": "array"
+     },
      "assembly_rim": {
       "anyOf": [
        {
@@ -6554,6 +6566,16 @@
       "description": "assemblies only",
       "title": "Balloons",
       "type": "boolean"
+     },
+     "bom_remarks": {
+      "additionalProperties": {
+       "maxLength": 16,
+       "minLength": 1,
+       "type": "string"
+      },
+      "description": "装配图明细表备注，键为图号或顶层实例 ID，如 或镀锌板、参考、外协（SolidWorks）",
+      "title": "Bom Remarks",
+      "type": "object"
      },
      "bom_table": {
       "default": true,
@@ -6688,6 +6710,16 @@
       "title": "Kind",
       "type": "string"
      },
+     "location_dims": {
+      "default": [],
+      "description": "装配图：局部安装尺寸（SolidWorks），斜装件不能用",
+      "items": {
+       "$ref": "#/components/schemas/cad_build_drawing__LocationDim"
+      },
+      "maxItems": 8,
+      "title": "Location Dims",
+      "type": "array"
+     },
      "model": {
       "description": "name of a part/assembly built or opened in this session",
       "title": "Model",
@@ -6763,6 +6795,16 @@
       "minimum": 0,
       "title": "Part Left Reserve Mm",
       "type": "number"
+     },
+     "place_notes": {
+      "default": [],
+      "description": "装配图：带引线的就地说明，指向某个件（SolidWorks）",
+      "items": {
+       "$ref": "#/components/schemas/cad_build_drawing__PlaceNote"
+      },
+      "maxItems": 20,
+      "title": "Place Notes",
+      "type": "array"
      },
      "projection": {
       "default": "first_angle",
@@ -7135,6 +7177,73 @@
     "title": "HoleMidplaneOffset",
     "type": "object"
    },
+   "cad_build_drawing__LocationDim": {
+    "additionalProperties": false,
+    "description": "总图上的局部安装尺寸：两个件外侧边之间沿装配坐标轴的距离，数值取自模型。",
+    "properties": {
+     "axis": {
+      "enum": [
+       "x",
+       "y",
+       "z"
+      ],
+      "title": "Axis",
+      "type": "string"
+     },
+     "end": {
+      "$ref": "#/components/schemas/cad_build_drawing__LocationEnd"
+     },
+     "start": {
+      "$ref": "#/components/schemas/cad_build_drawing__LocationEnd"
+     },
+     "view": {
+      "enum": [
+       "front",
+       "top",
+       "bottom",
+       "left",
+       "right",
+       "back"
+      ],
+      "title": "View",
+      "type": "string"
+     }
+    },
+    "required": [
+     "view",
+     "axis",
+     "start",
+     "end"
+    ],
+    "title": "LocationDim",
+    "type": "object"
+   },
+   "cad_build_drawing__LocationEnd": {
+    "additionalProperties": false,
+    "properties": {
+     "part": {
+      "description": "顶层实例 ID，或 assembly 表示整个装配的外形",
+      "minLength": 1,
+      "title": "Part",
+      "type": "string"
+     },
+     "side": {
+      "description": "该件在 axis 方向的低侧或高侧边",
+      "enum": [
+       "min",
+       "max"
+      ],
+      "title": "Side",
+      "type": "string"
+     }
+    },
+    "required": [
+     "part",
+     "side"
+    ],
+    "title": "LocationEnd",
+    "type": "object"
+   },
    "cad_build_drawing__OverallDeviation": {
     "additionalProperties": false,
     "properties": {
@@ -7154,6 +7263,30 @@
      "upper"
     ],
     "title": "OverallDeviation",
+    "type": "object"
+   },
+   "cad_build_drawing__PlaceNote": {
+    "additionalProperties": false,
+    "properties": {
+     "part": {
+      "description": "指向哪个件：顶层实例 ID，或只有一件的图号",
+      "minLength": 1,
+      "title": "Part",
+      "type": "string"
+     },
+     "text": {
+      "description": "就地工艺或安装要求，如 此处焊接门吸、此面涂防锈油、2×M4 攻牙",
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "part",
+     "text"
+    ],
+    "title": "PlaceNote",
     "type": "object"
    },
    "cad_build_drawing__SectionSpec": {
@@ -7427,6 +7560,18 @@
    "cad_build_missing_drawings__DrawingSpec": {
     "additionalProperties": false,
     "properties": {
+     "acceptance": {
+      "default": [],
+      "description": "装配图：装好后怎么算合格，印在装配步骤前面。写能检查的要求：活动件灵活无卡滞、间隙、承载值和依据、外观、试运行",
+      "items": {
+       "maxLength": 120,
+       "minLength": 1,
+       "type": "string"
+      },
+      "maxItems": 12,
+      "title": "Acceptance",
+      "type": "array"
+     },
      "assembly_rim": {
       "anyOf": [
        {
@@ -7512,6 +7657,16 @@
       "description": "assemblies only",
       "title": "Balloons",
       "type": "boolean"
+     },
+     "bom_remarks": {
+      "additionalProperties": {
+       "maxLength": 16,
+       "minLength": 1,
+       "type": "string"
+      },
+      "description": "装配图明细表备注，键为图号或顶层实例 ID，如 或镀锌板、参考、外协（SolidWorks）",
+      "title": "Bom Remarks",
+      "type": "object"
      },
      "bom_table": {
       "default": true,
@@ -7646,6 +7801,16 @@
       "title": "Kind",
       "type": "string"
      },
+     "location_dims": {
+      "default": [],
+      "description": "装配图：局部安装尺寸（SolidWorks），斜装件不能用",
+      "items": {
+       "$ref": "#/components/schemas/cad_build_missing_drawings__LocationDim"
+      },
+      "maxItems": 8,
+      "title": "Location Dims",
+      "type": "array"
+     },
      "model": {
       "description": "name of a part/assembly built or opened in this session",
       "title": "Model",
@@ -7721,6 +7886,16 @@
       "minimum": 0,
       "title": "Part Left Reserve Mm",
       "type": "number"
+     },
+     "place_notes": {
+      "default": [],
+      "description": "装配图：带引线的就地说明，指向某个件（SolidWorks）",
+      "items": {
+       "$ref": "#/components/schemas/cad_build_missing_drawings__PlaceNote"
+      },
+      "maxItems": 20,
+      "title": "Place Notes",
+      "type": "array"
      },
      "projection": {
       "default": "first_angle",
@@ -8093,6 +8268,73 @@
     "title": "HoleMidplaneOffset",
     "type": "object"
    },
+   "cad_build_missing_drawings__LocationDim": {
+    "additionalProperties": false,
+    "description": "总图上的局部安装尺寸：两个件外侧边之间沿装配坐标轴的距离，数值取自模型。",
+    "properties": {
+     "axis": {
+      "enum": [
+       "x",
+       "y",
+       "z"
+      ],
+      "title": "Axis",
+      "type": "string"
+     },
+     "end": {
+      "$ref": "#/components/schemas/cad_build_missing_drawings__LocationEnd"
+     },
+     "start": {
+      "$ref": "#/components/schemas/cad_build_missing_drawings__LocationEnd"
+     },
+     "view": {
+      "enum": [
+       "front",
+       "top",
+       "bottom",
+       "left",
+       "right",
+       "back"
+      ],
+      "title": "View",
+      "type": "string"
+     }
+    },
+    "required": [
+     "view",
+     "axis",
+     "start",
+     "end"
+    ],
+    "title": "LocationDim",
+    "type": "object"
+   },
+   "cad_build_missing_drawings__LocationEnd": {
+    "additionalProperties": false,
+    "properties": {
+     "part": {
+      "description": "顶层实例 ID，或 assembly 表示整个装配的外形",
+      "minLength": 1,
+      "title": "Part",
+      "type": "string"
+     },
+     "side": {
+      "description": "该件在 axis 方向的低侧或高侧边",
+      "enum": [
+       "min",
+       "max"
+      ],
+      "title": "Side",
+      "type": "string"
+     }
+    },
+    "required": [
+     "part",
+     "side"
+    ],
+    "title": "LocationEnd",
+    "type": "object"
+   },
    "cad_build_missing_drawings__OverallDeviation": {
     "additionalProperties": false,
     "properties": {
@@ -8112,6 +8354,30 @@
      "upper"
     ],
     "title": "OverallDeviation",
+    "type": "object"
+   },
+   "cad_build_missing_drawings__PlaceNote": {
+    "additionalProperties": false,
+    "properties": {
+     "part": {
+      "description": "指向哪个件：顶层实例 ID，或只有一件的图号",
+      "minLength": 1,
+      "title": "Part",
+      "type": "string"
+     },
+     "text": {
+      "description": "就地工艺或安装要求，如 此处焊接门吸、此面涂防锈油、2×M4 攻牙",
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "part",
+     "text"
+    ],
+    "title": "PlaceNote",
     "type": "object"
    },
    "cad_build_missing_drawings__SectionSpec": {
@@ -8375,6 +8641,18 @@
    "cad_build_missing_part_drawings__DrawingSpec": {
     "additionalProperties": false,
     "properties": {
+     "acceptance": {
+      "default": [],
+      "description": "装配图：装好后怎么算合格，印在装配步骤前面。写能检查的要求：活动件灵活无卡滞、间隙、承载值和依据、外观、试运行",
+      "items": {
+       "maxLength": 120,
+       "minLength": 1,
+       "type": "string"
+      },
+      "maxItems": 12,
+      "title": "Acceptance",
+      "type": "array"
+     },
      "assembly_rim": {
       "anyOf": [
        {
@@ -8460,6 +8738,16 @@
       "description": "assemblies only",
       "title": "Balloons",
       "type": "boolean"
+     },
+     "bom_remarks": {
+      "additionalProperties": {
+       "maxLength": 16,
+       "minLength": 1,
+       "type": "string"
+      },
+      "description": "装配图明细表备注，键为图号或顶层实例 ID，如 或镀锌板、参考、外协（SolidWorks）",
+      "title": "Bom Remarks",
+      "type": "object"
      },
      "bom_table": {
       "default": true,
@@ -8594,6 +8882,16 @@
       "title": "Kind",
       "type": "string"
      },
+     "location_dims": {
+      "default": [],
+      "description": "装配图：局部安装尺寸（SolidWorks），斜装件不能用",
+      "items": {
+       "$ref": "#/components/schemas/cad_build_missing_part_drawings__LocationDim"
+      },
+      "maxItems": 8,
+      "title": "Location Dims",
+      "type": "array"
+     },
      "model": {
       "description": "name of a part/assembly built or opened in this session",
       "title": "Model",
@@ -8669,6 +8967,16 @@
       "minimum": 0,
       "title": "Part Left Reserve Mm",
       "type": "number"
+     },
+     "place_notes": {
+      "default": [],
+      "description": "装配图：带引线的就地说明，指向某个件（SolidWorks）",
+      "items": {
+       "$ref": "#/components/schemas/cad_build_missing_part_drawings__PlaceNote"
+      },
+      "maxItems": 20,
+      "title": "Place Notes",
+      "type": "array"
      },
      "projection": {
       "default": "first_angle",
@@ -9041,6 +9349,73 @@
     "title": "HoleMidplaneOffset",
     "type": "object"
    },
+   "cad_build_missing_part_drawings__LocationDim": {
+    "additionalProperties": false,
+    "description": "总图上的局部安装尺寸：两个件外侧边之间沿装配坐标轴的距离，数值取自模型。",
+    "properties": {
+     "axis": {
+      "enum": [
+       "x",
+       "y",
+       "z"
+      ],
+      "title": "Axis",
+      "type": "string"
+     },
+     "end": {
+      "$ref": "#/components/schemas/cad_build_missing_part_drawings__LocationEnd"
+     },
+     "start": {
+      "$ref": "#/components/schemas/cad_build_missing_part_drawings__LocationEnd"
+     },
+     "view": {
+      "enum": [
+       "front",
+       "top",
+       "bottom",
+       "left",
+       "right",
+       "back"
+      ],
+      "title": "View",
+      "type": "string"
+     }
+    },
+    "required": [
+     "view",
+     "axis",
+     "start",
+     "end"
+    ],
+    "title": "LocationDim",
+    "type": "object"
+   },
+   "cad_build_missing_part_drawings__LocationEnd": {
+    "additionalProperties": false,
+    "properties": {
+     "part": {
+      "description": "顶层实例 ID，或 assembly 表示整个装配的外形",
+      "minLength": 1,
+      "title": "Part",
+      "type": "string"
+     },
+     "side": {
+      "description": "该件在 axis 方向的低侧或高侧边",
+      "enum": [
+       "min",
+       "max"
+      ],
+      "title": "Side",
+      "type": "string"
+     }
+    },
+    "required": [
+     "part",
+     "side"
+    ],
+    "title": "LocationEnd",
+    "type": "object"
+   },
    "cad_build_missing_part_drawings__OverallDeviation": {
     "additionalProperties": false,
     "properties": {
@@ -9060,6 +9435,30 @@
      "upper"
     ],
     "title": "OverallDeviation",
+    "type": "object"
+   },
+   "cad_build_missing_part_drawings__PlaceNote": {
+    "additionalProperties": false,
+    "properties": {
+     "part": {
+      "description": "指向哪个件：顶层实例 ID，或只有一件的图号",
+      "minLength": 1,
+      "title": "Part",
+      "type": "string"
+     },
+     "text": {
+      "description": "就地工艺或安装要求，如 此处焊接门吸、此面涂防锈油、2×M4 攻牙",
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "part",
+     "text"
+    ],
+    "title": "PlaceNote",
     "type": "object"
    },
    "cad_build_missing_part_drawings__SectionSpec": {
@@ -28818,6 +29217,18 @@
    "cad_check_step_sections__DrawingSpec": {
     "additionalProperties": false,
     "properties": {
+     "acceptance": {
+      "default": [],
+      "description": "装配图：装好后怎么算合格，印在装配步骤前面。写能检查的要求：活动件灵活无卡滞、间隙、承载值和依据、外观、试运行",
+      "items": {
+       "maxLength": 120,
+       "minLength": 1,
+       "type": "string"
+      },
+      "maxItems": 12,
+      "title": "Acceptance",
+      "type": "array"
+     },
      "assembly_rim": {
       "anyOf": [
        {
@@ -28903,6 +29314,16 @@
       "description": "assemblies only",
       "title": "Balloons",
       "type": "boolean"
+     },
+     "bom_remarks": {
+      "additionalProperties": {
+       "maxLength": 16,
+       "minLength": 1,
+       "type": "string"
+      },
+      "description": "装配图明细表备注，键为图号或顶层实例 ID，如 或镀锌板、参考、外协（SolidWorks）",
+      "title": "Bom Remarks",
+      "type": "object"
      },
      "bom_table": {
       "default": true,
@@ -29037,6 +29458,16 @@
       "title": "Kind",
       "type": "string"
      },
+     "location_dims": {
+      "default": [],
+      "description": "装配图：局部安装尺寸（SolidWorks），斜装件不能用",
+      "items": {
+       "$ref": "#/components/schemas/cad_check_step_sections__LocationDim"
+      },
+      "maxItems": 8,
+      "title": "Location Dims",
+      "type": "array"
+     },
      "model": {
       "description": "name of a part/assembly built or opened in this session",
       "title": "Model",
@@ -29112,6 +29543,16 @@
       "minimum": 0,
       "title": "Part Left Reserve Mm",
       "type": "number"
+     },
+     "place_notes": {
+      "default": [],
+      "description": "装配图：带引线的就地说明，指向某个件（SolidWorks）",
+      "items": {
+       "$ref": "#/components/schemas/cad_check_step_sections__PlaceNote"
+      },
+      "maxItems": 20,
+      "title": "Place Notes",
+      "type": "array"
      },
      "projection": {
       "default": "first_angle",
@@ -30715,6 +31156,73 @@
     "title": "LocalHardening",
     "type": "object"
    },
+   "cad_check_step_sections__LocationDim": {
+    "additionalProperties": false,
+    "description": "总图上的局部安装尺寸：两个件外侧边之间沿装配坐标轴的距离，数值取自模型。",
+    "properties": {
+     "axis": {
+      "enum": [
+       "x",
+       "y",
+       "z"
+      ],
+      "title": "Axis",
+      "type": "string"
+     },
+     "end": {
+      "$ref": "#/components/schemas/cad_check_step_sections__LocationEnd"
+     },
+     "start": {
+      "$ref": "#/components/schemas/cad_check_step_sections__LocationEnd"
+     },
+     "view": {
+      "enum": [
+       "front",
+       "top",
+       "bottom",
+       "left",
+       "right",
+       "back"
+      ],
+      "title": "View",
+      "type": "string"
+     }
+    },
+    "required": [
+     "view",
+     "axis",
+     "start",
+     "end"
+    ],
+    "title": "LocationDim",
+    "type": "object"
+   },
+   "cad_check_step_sections__LocationEnd": {
+    "additionalProperties": false,
+    "properties": {
+     "part": {
+      "description": "顶层实例 ID，或 assembly 表示整个装配的外形",
+      "minLength": 1,
+      "title": "Part",
+      "type": "string"
+     },
+     "side": {
+      "description": "该件在 axis 方向的低侧或高侧边",
+      "enum": [
+       "min",
+       "max"
+      ],
+      "title": "Side",
+      "type": "string"
+     }
+    },
+    "required": [
+     "part",
+     "side"
+    ],
+    "title": "LocationEnd",
+    "type": "object"
+   },
    "cad_check_step_sections__Mount": {
     "additionalProperties": false,
     "description": "外购件安装接口：按标准件库登记的接口自动开螺钉孔 + 止口/让位孔，并生成装配用坐标系 CS_<name>\n（z 沿面外法向；把外购件的接口坐标系对齐到它即可装配）。",
@@ -31348,6 +31856,30 @@
      "base"
     ],
     "title": "PartSpec",
+    "type": "object"
+   },
+   "cad_check_step_sections__PlaceNote": {
+    "additionalProperties": false,
+    "properties": {
+     "part": {
+      "description": "指向哪个件：顶层实例 ID，或只有一件的图号",
+      "minLength": 1,
+      "title": "Part",
+      "type": "string"
+     },
+     "text": {
+      "description": "就地工艺或安装要求，如 此处焊接门吸、此面涂防锈油、2×M4 攻牙",
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "part",
+     "text"
+    ],
+    "title": "PlaceNote",
     "type": "object"
    },
    "cad_check_step_sections__PlateHole": {
@@ -43306,6 +43838,18 @@
    "cad_draw_parallel__DrawingSpec": {
     "additionalProperties": false,
     "properties": {
+     "acceptance": {
+      "default": [],
+      "description": "装配图：装好后怎么算合格，印在装配步骤前面。写能检查的要求：活动件灵活无卡滞、间隙、承载值和依据、外观、试运行",
+      "items": {
+       "maxLength": 120,
+       "minLength": 1,
+       "type": "string"
+      },
+      "maxItems": 12,
+      "title": "Acceptance",
+      "type": "array"
+     },
      "assembly_rim": {
       "anyOf": [
        {
@@ -43391,6 +43935,16 @@
       "description": "assemblies only",
       "title": "Balloons",
       "type": "boolean"
+     },
+     "bom_remarks": {
+      "additionalProperties": {
+       "maxLength": 16,
+       "minLength": 1,
+       "type": "string"
+      },
+      "description": "装配图明细表备注，键为图号或顶层实例 ID，如 或镀锌板、参考、外协（SolidWorks）",
+      "title": "Bom Remarks",
+      "type": "object"
      },
      "bom_table": {
       "default": true,
@@ -43525,6 +44079,16 @@
       "title": "Kind",
       "type": "string"
      },
+     "location_dims": {
+      "default": [],
+      "description": "装配图：局部安装尺寸（SolidWorks），斜装件不能用",
+      "items": {
+       "$ref": "#/components/schemas/cad_draw_parallel__LocationDim"
+      },
+      "maxItems": 8,
+      "title": "Location Dims",
+      "type": "array"
+     },
      "model": {
       "description": "name of a part/assembly built or opened in this session",
       "title": "Model",
@@ -43600,6 +44164,16 @@
       "minimum": 0,
       "title": "Part Left Reserve Mm",
       "type": "number"
+     },
+     "place_notes": {
+      "default": [],
+      "description": "装配图：带引线的就地说明，指向某个件（SolidWorks）",
+      "items": {
+       "$ref": "#/components/schemas/cad_draw_parallel__PlaceNote"
+      },
+      "maxItems": 20,
+      "title": "Place Notes",
+      "type": "array"
      },
      "projection": {
       "default": "first_angle",
@@ -45420,6 +45994,73 @@
     "title": "LocalHardening",
     "type": "object"
    },
+   "cad_draw_parallel__LocationDim": {
+    "additionalProperties": false,
+    "description": "总图上的局部安装尺寸：两个件外侧边之间沿装配坐标轴的距离，数值取自模型。",
+    "properties": {
+     "axis": {
+      "enum": [
+       "x",
+       "y",
+       "z"
+      ],
+      "title": "Axis",
+      "type": "string"
+     },
+     "end": {
+      "$ref": "#/components/schemas/cad_draw_parallel__LocationEnd"
+     },
+     "start": {
+      "$ref": "#/components/schemas/cad_draw_parallel__LocationEnd"
+     },
+     "view": {
+      "enum": [
+       "front",
+       "top",
+       "bottom",
+       "left",
+       "right",
+       "back"
+      ],
+      "title": "View",
+      "type": "string"
+     }
+    },
+    "required": [
+     "view",
+     "axis",
+     "start",
+     "end"
+    ],
+    "title": "LocationDim",
+    "type": "object"
+   },
+   "cad_draw_parallel__LocationEnd": {
+    "additionalProperties": false,
+    "properties": {
+     "part": {
+      "description": "顶层实例 ID，或 assembly 表示整个装配的外形",
+      "minLength": 1,
+      "title": "Part",
+      "type": "string"
+     },
+     "side": {
+      "description": "该件在 axis 方向的低侧或高侧边",
+      "enum": [
+       "min",
+       "max"
+      ],
+      "title": "Side",
+      "type": "string"
+     }
+    },
+    "required": [
+     "part",
+     "side"
+    ],
+    "title": "LocationEnd",
+    "type": "object"
+   },
    "cad_draw_parallel__Mount": {
     "additionalProperties": false,
     "description": "外购件安装接口：按标准件库登记的接口自动开螺钉孔 + 止口/让位孔，并生成装配用坐标系 CS_<name>\n（z 沿面外法向；把外购件的接口坐标系对齐到它即可装配）。",
@@ -46362,6 +47003,30 @@
      "base"
     ],
     "title": "PartSpec",
+    "type": "object"
+   },
+   "cad_draw_parallel__PlaceNote": {
+    "additionalProperties": false,
+    "properties": {
+     "part": {
+      "description": "指向哪个件：顶层实例 ID，或只有一件的图号",
+      "minLength": 1,
+      "title": "Part",
+      "type": "string"
+     },
+     "text": {
+      "description": "就地工艺或安装要求，如 此处焊接门吸、此面涂防锈油、2×M4 攻牙",
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "part",
+     "text"
+    ],
+    "title": "PlaceNote",
     "type": "object"
    },
    "cad_draw_parallel__Placement": {
@@ -58176,6 +58841,18 @@
    "cad_plan_ecn_drawings__DrawingSpec": {
     "additionalProperties": false,
     "properties": {
+     "acceptance": {
+      "default": [],
+      "description": "装配图：装好后怎么算合格，印在装配步骤前面。写能检查的要求：活动件灵活无卡滞、间隙、承载值和依据、外观、试运行",
+      "items": {
+       "maxLength": 120,
+       "minLength": 1,
+       "type": "string"
+      },
+      "maxItems": 12,
+      "title": "Acceptance",
+      "type": "array"
+     },
      "assembly_rim": {
       "anyOf": [
        {
@@ -58261,6 +58938,16 @@
       "description": "assemblies only",
       "title": "Balloons",
       "type": "boolean"
+     },
+     "bom_remarks": {
+      "additionalProperties": {
+       "maxLength": 16,
+       "minLength": 1,
+       "type": "string"
+      },
+      "description": "装配图明细表备注，键为图号或顶层实例 ID，如 或镀锌板、参考、外协（SolidWorks）",
+      "title": "Bom Remarks",
+      "type": "object"
      },
      "bom_table": {
       "default": true,
@@ -58395,6 +59082,16 @@
       "title": "Kind",
       "type": "string"
      },
+     "location_dims": {
+      "default": [],
+      "description": "装配图：局部安装尺寸（SolidWorks），斜装件不能用",
+      "items": {
+       "$ref": "#/components/schemas/cad_plan_ecn_drawings__LocationDim"
+      },
+      "maxItems": 8,
+      "title": "Location Dims",
+      "type": "array"
+     },
      "model": {
       "description": "name of a part/assembly built or opened in this session",
       "title": "Model",
@@ -58470,6 +59167,16 @@
       "minimum": 0,
       "title": "Part Left Reserve Mm",
       "type": "number"
+     },
+     "place_notes": {
+      "default": [],
+      "description": "装配图：带引线的就地说明，指向某个件（SolidWorks）",
+      "items": {
+       "$ref": "#/components/schemas/cad_plan_ecn_drawings__PlaceNote"
+      },
+      "maxItems": 20,
+      "title": "Place Notes",
+      "type": "array"
      },
      "projection": {
       "default": "first_angle",
@@ -60073,6 +60780,73 @@
     "title": "LocalHardening",
     "type": "object"
    },
+   "cad_plan_ecn_drawings__LocationDim": {
+    "additionalProperties": false,
+    "description": "总图上的局部安装尺寸：两个件外侧边之间沿装配坐标轴的距离，数值取自模型。",
+    "properties": {
+     "axis": {
+      "enum": [
+       "x",
+       "y",
+       "z"
+      ],
+      "title": "Axis",
+      "type": "string"
+     },
+     "end": {
+      "$ref": "#/components/schemas/cad_plan_ecn_drawings__LocationEnd"
+     },
+     "start": {
+      "$ref": "#/components/schemas/cad_plan_ecn_drawings__LocationEnd"
+     },
+     "view": {
+      "enum": [
+       "front",
+       "top",
+       "bottom",
+       "left",
+       "right",
+       "back"
+      ],
+      "title": "View",
+      "type": "string"
+     }
+    },
+    "required": [
+     "view",
+     "axis",
+     "start",
+     "end"
+    ],
+    "title": "LocationDim",
+    "type": "object"
+   },
+   "cad_plan_ecn_drawings__LocationEnd": {
+    "additionalProperties": false,
+    "properties": {
+     "part": {
+      "description": "顶层实例 ID，或 assembly 表示整个装配的外形",
+      "minLength": 1,
+      "title": "Part",
+      "type": "string"
+     },
+     "side": {
+      "description": "该件在 axis 方向的低侧或高侧边",
+      "enum": [
+       "min",
+       "max"
+      ],
+      "title": "Side",
+      "type": "string"
+     }
+    },
+    "required": [
+     "part",
+     "side"
+    ],
+    "title": "LocationEnd",
+    "type": "object"
+   },
    "cad_plan_ecn_drawings__Mount": {
     "additionalProperties": false,
     "description": "外购件安装接口：按标准件库登记的接口自动开螺钉孔 + 止口/让位孔，并生成装配用坐标系 CS_<name>\n（z 沿面外法向；把外购件的接口坐标系对齐到它即可装配）。",
@@ -60706,6 +61480,30 @@
      "base"
     ],
     "title": "PartSpec",
+    "type": "object"
+   },
+   "cad_plan_ecn_drawings__PlaceNote": {
+    "additionalProperties": false,
+    "properties": {
+     "part": {
+      "description": "指向哪个件：顶层实例 ID，或只有一件的图号",
+      "minLength": 1,
+      "title": "Part",
+      "type": "string"
+     },
+     "text": {
+      "description": "就地工艺或安装要求，如 此处焊接门吸、此面涂防锈油、2×M4 攻牙",
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "part",
+     "text"
+    ],
+    "title": "PlaceNote",
     "type": "object"
    },
    "cad_plan_ecn_drawings__PlateHole": {
@@ -74263,6 +75061,18 @@
    "cad_plan_trial_project__DrawingSpec": {
     "additionalProperties": false,
     "properties": {
+     "acceptance": {
+      "default": [],
+      "description": "装配图：装好后怎么算合格，印在装配步骤前面。写能检查的要求：活动件灵活无卡滞、间隙、承载值和依据、外观、试运行",
+      "items": {
+       "maxLength": 120,
+       "minLength": 1,
+       "type": "string"
+      },
+      "maxItems": 12,
+      "title": "Acceptance",
+      "type": "array"
+     },
      "assembly_rim": {
       "anyOf": [
        {
@@ -74348,6 +75158,16 @@
       "description": "assemblies only",
       "title": "Balloons",
       "type": "boolean"
+     },
+     "bom_remarks": {
+      "additionalProperties": {
+       "maxLength": 16,
+       "minLength": 1,
+       "type": "string"
+      },
+      "description": "装配图明细表备注，键为图号或顶层实例 ID，如 或镀锌板、参考、外协（SolidWorks）",
+      "title": "Bom Remarks",
+      "type": "object"
      },
      "bom_table": {
       "default": true,
@@ -74482,6 +75302,16 @@
       "title": "Kind",
       "type": "string"
      },
+     "location_dims": {
+      "default": [],
+      "description": "装配图：局部安装尺寸（SolidWorks），斜装件不能用",
+      "items": {
+       "$ref": "#/components/schemas/cad_plan_trial_project__LocationDim"
+      },
+      "maxItems": 8,
+      "title": "Location Dims",
+      "type": "array"
+     },
      "model": {
       "description": "name of a part/assembly built or opened in this session",
       "title": "Model",
@@ -74557,6 +75387,16 @@
       "minimum": 0,
       "title": "Part Left Reserve Mm",
       "type": "number"
+     },
+     "place_notes": {
+      "default": [],
+      "description": "装配图：带引线的就地说明，指向某个件（SolidWorks）",
+      "items": {
+       "$ref": "#/components/schemas/cad_plan_trial_project__PlaceNote"
+      },
+      "maxItems": 20,
+      "title": "Place Notes",
+      "type": "array"
      },
      "projection": {
       "default": "first_angle",
@@ -76160,6 +77000,73 @@
     "title": "LocalHardening",
     "type": "object"
    },
+   "cad_plan_trial_project__LocationDim": {
+    "additionalProperties": false,
+    "description": "总图上的局部安装尺寸：两个件外侧边之间沿装配坐标轴的距离，数值取自模型。",
+    "properties": {
+     "axis": {
+      "enum": [
+       "x",
+       "y",
+       "z"
+      ],
+      "title": "Axis",
+      "type": "string"
+     },
+     "end": {
+      "$ref": "#/components/schemas/cad_plan_trial_project__LocationEnd"
+     },
+     "start": {
+      "$ref": "#/components/schemas/cad_plan_trial_project__LocationEnd"
+     },
+     "view": {
+      "enum": [
+       "front",
+       "top",
+       "bottom",
+       "left",
+       "right",
+       "back"
+      ],
+      "title": "View",
+      "type": "string"
+     }
+    },
+    "required": [
+     "view",
+     "axis",
+     "start",
+     "end"
+    ],
+    "title": "LocationDim",
+    "type": "object"
+   },
+   "cad_plan_trial_project__LocationEnd": {
+    "additionalProperties": false,
+    "properties": {
+     "part": {
+      "description": "顶层实例 ID，或 assembly 表示整个装配的外形",
+      "minLength": 1,
+      "title": "Part",
+      "type": "string"
+     },
+     "side": {
+      "description": "该件在 axis 方向的低侧或高侧边",
+      "enum": [
+       "min",
+       "max"
+      ],
+      "title": "Side",
+      "type": "string"
+     }
+    },
+    "required": [
+     "part",
+     "side"
+    ],
+    "title": "LocationEnd",
+    "type": "object"
+   },
    "cad_plan_trial_project__Mount": {
     "additionalProperties": false,
     "description": "外购件安装接口：按标准件库登记的接口自动开螺钉孔 + 止口/让位孔，并生成装配用坐标系 CS_<name>\n（z 沿面外法向；把外购件的接口坐标系对齐到它即可装配）。",
@@ -76793,6 +77700,30 @@
      "base"
     ],
     "title": "PartSpec",
+    "type": "object"
+   },
+   "cad_plan_trial_project__PlaceNote": {
+    "additionalProperties": false,
+    "properties": {
+     "part": {
+      "description": "指向哪个件：顶层实例 ID，或只有一件的图号",
+      "minLength": 1,
+      "title": "Part",
+      "type": "string"
+     },
+     "text": {
+      "description": "就地工艺或安装要求，如 此处焊接门吸、此面涂防锈油、2×M4 攻牙",
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "part",
+     "text"
+    ],
+    "title": "PlaceNote",
     "type": "object"
    },
    "cad_plan_trial_project__PlateHole": {
@@ -80079,6 +81010,18 @@
    "cad_preflight_sw_queue__DrawingSpec": {
     "additionalProperties": false,
     "properties": {
+     "acceptance": {
+      "default": [],
+      "description": "装配图：装好后怎么算合格，印在装配步骤前面。写能检查的要求：活动件灵活无卡滞、间隙、承载值和依据、外观、试运行",
+      "items": {
+       "maxLength": 120,
+       "minLength": 1,
+       "type": "string"
+      },
+      "maxItems": 12,
+      "title": "Acceptance",
+      "type": "array"
+     },
      "assembly_rim": {
       "anyOf": [
        {
@@ -80164,6 +81107,16 @@
       "description": "assemblies only",
       "title": "Balloons",
       "type": "boolean"
+     },
+     "bom_remarks": {
+      "additionalProperties": {
+       "maxLength": 16,
+       "minLength": 1,
+       "type": "string"
+      },
+      "description": "装配图明细表备注，键为图号或顶层实例 ID，如 或镀锌板、参考、外协（SolidWorks）",
+      "title": "Bom Remarks",
+      "type": "object"
      },
      "bom_table": {
       "default": true,
@@ -80298,6 +81251,16 @@
       "title": "Kind",
       "type": "string"
      },
+     "location_dims": {
+      "default": [],
+      "description": "装配图：局部安装尺寸（SolidWorks），斜装件不能用",
+      "items": {
+       "$ref": "#/components/schemas/cad_preflight_sw_queue__LocationDim"
+      },
+      "maxItems": 8,
+      "title": "Location Dims",
+      "type": "array"
+     },
      "model": {
       "description": "name of a part/assembly built or opened in this session",
       "title": "Model",
@@ -80373,6 +81336,16 @@
       "minimum": 0,
       "title": "Part Left Reserve Mm",
       "type": "number"
+     },
+     "place_notes": {
+      "default": [],
+      "description": "装配图：带引线的就地说明，指向某个件（SolidWorks）",
+      "items": {
+       "$ref": "#/components/schemas/cad_preflight_sw_queue__PlaceNote"
+      },
+      "maxItems": 20,
+      "title": "Place Notes",
+      "type": "array"
      },
      "projection": {
       "default": "first_angle",
@@ -82193,6 +83166,73 @@
     "title": "LocalHardening",
     "type": "object"
    },
+   "cad_preflight_sw_queue__LocationDim": {
+    "additionalProperties": false,
+    "description": "总图上的局部安装尺寸：两个件外侧边之间沿装配坐标轴的距离，数值取自模型。",
+    "properties": {
+     "axis": {
+      "enum": [
+       "x",
+       "y",
+       "z"
+      ],
+      "title": "Axis",
+      "type": "string"
+     },
+     "end": {
+      "$ref": "#/components/schemas/cad_preflight_sw_queue__LocationEnd"
+     },
+     "start": {
+      "$ref": "#/components/schemas/cad_preflight_sw_queue__LocationEnd"
+     },
+     "view": {
+      "enum": [
+       "front",
+       "top",
+       "bottom",
+       "left",
+       "right",
+       "back"
+      ],
+      "title": "View",
+      "type": "string"
+     }
+    },
+    "required": [
+     "view",
+     "axis",
+     "start",
+     "end"
+    ],
+    "title": "LocationDim",
+    "type": "object"
+   },
+   "cad_preflight_sw_queue__LocationEnd": {
+    "additionalProperties": false,
+    "properties": {
+     "part": {
+      "description": "顶层实例 ID，或 assembly 表示整个装配的外形",
+      "minLength": 1,
+      "title": "Part",
+      "type": "string"
+     },
+     "side": {
+      "description": "该件在 axis 方向的低侧或高侧边",
+      "enum": [
+       "min",
+       "max"
+      ],
+      "title": "Side",
+      "type": "string"
+     }
+    },
+    "required": [
+     "part",
+     "side"
+    ],
+    "title": "LocationEnd",
+    "type": "object"
+   },
    "cad_preflight_sw_queue__Mount": {
     "additionalProperties": false,
     "description": "外购件安装接口：按标准件库登记的接口自动开螺钉孔 + 止口/让位孔，并生成装配用坐标系 CS_<name>\n（z 沿面外法向；把外购件的接口坐标系对齐到它即可装配）。",
@@ -83135,6 +84175,30 @@
      "base"
     ],
     "title": "PartSpec",
+    "type": "object"
+   },
+   "cad_preflight_sw_queue__PlaceNote": {
+    "additionalProperties": false,
+    "properties": {
+     "part": {
+      "description": "指向哪个件：顶层实例 ID，或只有一件的图号",
+      "minLength": 1,
+      "title": "Part",
+      "type": "string"
+     },
+     "text": {
+      "description": "就地工艺或安装要求，如 此处焊接门吸、此面涂防锈油、2×M4 攻牙",
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "part",
+     "text"
+    ],
+    "title": "PlaceNote",
     "type": "object"
    },
    "cad_preflight_sw_queue__Placement": {
@@ -86197,6 +87261,18 @@
    "cad_restore_part_drawing__DrawingSpec": {
     "additionalProperties": false,
     "properties": {
+     "acceptance": {
+      "default": [],
+      "description": "装配图：装好后怎么算合格，印在装配步骤前面。写能检查的要求：活动件灵活无卡滞、间隙、承载值和依据、外观、试运行",
+      "items": {
+       "maxLength": 120,
+       "minLength": 1,
+       "type": "string"
+      },
+      "maxItems": 12,
+      "title": "Acceptance",
+      "type": "array"
+     },
      "assembly_rim": {
       "anyOf": [
        {
@@ -86282,6 +87358,16 @@
       "description": "assemblies only",
       "title": "Balloons",
       "type": "boolean"
+     },
+     "bom_remarks": {
+      "additionalProperties": {
+       "maxLength": 16,
+       "minLength": 1,
+       "type": "string"
+      },
+      "description": "装配图明细表备注，键为图号或顶层实例 ID，如 或镀锌板、参考、外协（SolidWorks）",
+      "title": "Bom Remarks",
+      "type": "object"
      },
      "bom_table": {
       "default": true,
@@ -86416,6 +87502,16 @@
       "title": "Kind",
       "type": "string"
      },
+     "location_dims": {
+      "default": [],
+      "description": "装配图：局部安装尺寸（SolidWorks），斜装件不能用",
+      "items": {
+       "$ref": "#/components/schemas/cad_restore_part_drawing__LocationDim"
+      },
+      "maxItems": 8,
+      "title": "Location Dims",
+      "type": "array"
+     },
      "model": {
       "description": "name of a part/assembly built or opened in this session",
       "title": "Model",
@@ -86491,6 +87587,16 @@
       "minimum": 0,
       "title": "Part Left Reserve Mm",
       "type": "number"
+     },
+     "place_notes": {
+      "default": [],
+      "description": "装配图：带引线的就地说明，指向某个件（SolidWorks）",
+      "items": {
+       "$ref": "#/components/schemas/cad_restore_part_drawing__PlaceNote"
+      },
+      "maxItems": 20,
+      "title": "Place Notes",
+      "type": "array"
      },
      "projection": {
       "default": "first_angle",
@@ -86863,6 +87969,73 @@
     "title": "HoleMidplaneOffset",
     "type": "object"
    },
+   "cad_restore_part_drawing__LocationDim": {
+    "additionalProperties": false,
+    "description": "总图上的局部安装尺寸：两个件外侧边之间沿装配坐标轴的距离，数值取自模型。",
+    "properties": {
+     "axis": {
+      "enum": [
+       "x",
+       "y",
+       "z"
+      ],
+      "title": "Axis",
+      "type": "string"
+     },
+     "end": {
+      "$ref": "#/components/schemas/cad_restore_part_drawing__LocationEnd"
+     },
+     "start": {
+      "$ref": "#/components/schemas/cad_restore_part_drawing__LocationEnd"
+     },
+     "view": {
+      "enum": [
+       "front",
+       "top",
+       "bottom",
+       "left",
+       "right",
+       "back"
+      ],
+      "title": "View",
+      "type": "string"
+     }
+    },
+    "required": [
+     "view",
+     "axis",
+     "start",
+     "end"
+    ],
+    "title": "LocationDim",
+    "type": "object"
+   },
+   "cad_restore_part_drawing__LocationEnd": {
+    "additionalProperties": false,
+    "properties": {
+     "part": {
+      "description": "顶层实例 ID，或 assembly 表示整个装配的外形",
+      "minLength": 1,
+      "title": "Part",
+      "type": "string"
+     },
+     "side": {
+      "description": "该件在 axis 方向的低侧或高侧边",
+      "enum": [
+       "min",
+       "max"
+      ],
+      "title": "Side",
+      "type": "string"
+     }
+    },
+    "required": [
+     "part",
+     "side"
+    ],
+    "title": "LocationEnd",
+    "type": "object"
+   },
    "cad_restore_part_drawing__OverallDeviation": {
     "additionalProperties": false,
     "properties": {
@@ -86882,6 +88055,30 @@
      "upper"
     ],
     "title": "OverallDeviation",
+    "type": "object"
+   },
+   "cad_restore_part_drawing__PlaceNote": {
+    "additionalProperties": false,
+    "properties": {
+     "part": {
+      "description": "指向哪个件：顶层实例 ID，或只有一件的图号",
+      "minLength": 1,
+      "title": "Part",
+      "type": "string"
+     },
+     "text": {
+      "description": "就地工艺或安装要求，如 此处焊接门吸、此面涂防锈油、2×M4 攻牙",
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "part",
+     "text"
+    ],
+    "title": "PlaceNote",
     "type": "object"
    },
    "cad_restore_part_drawing__ReviewedSheet": {
@@ -89343,7 +90540,7 @@
  "info": {
   "description": "与 MCP 工具一一对应；单位 mm/deg/kg；返回信封 ok/error。错误码见 /v1/interface。",
   "title": "CAD-MCP REST API",
-  "version": "1.695.0"
+  "version": "1.696.0"
  },
  "openapi": "3.1.0",
  "paths": {

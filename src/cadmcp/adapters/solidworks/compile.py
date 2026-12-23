@@ -936,6 +936,10 @@ def _finish_drawing_ops(plan, drawing_ops) -> list[NativeOp]:
                                                 "rows": list(reversed(revision_rows(plan))),
                                                 "frame_left_mm": plan.frame_left_mm},
                             "测量已完成图纸的空位并写入原生修订表"))
+    if projection := getattr(plan, "projection", ""):
+        label = "第一角画法" if projection == "first_angle" else "第三角画法"
+        ops.append(NativeOp("projection_note", {"text": f"投影：{label}", "near": [plan.sheet_size[0] - 5 - 180 - 36, 7],
+                                                "frame_left": plan.frame_left_mm}, "标题栏旁空位写投影方式"))
     # Every generated sheet must survive a read-only reopen and a printed
     # view check, including plain parts without special callouts.
     views = drawing_print_views(plan, check_broken_tube=True)
@@ -1241,6 +1245,7 @@ def compile_drawing(plan, model_file: str, sheet_templates: dict[str, str] | Non
             "Weight": plan.title_block.get("mass", ""), "DrawnBy": plan.title_block.get("designer", ""),
             "CheckedBy": plan.title_block.get("checker", ""), "Date": plan.title_block.get("date", ""),
             "Revision": plan.title_block.get("revision", ""),
+            "Projection": "第一角" if plan.projection == "first_angle" else "第三角",
             **({"SurfaceTreatment": plan.title_block["surface_treatment"]} if "surface_treatment" in plan.title_block else {}),
             **{k: str(v) for k, v in plan.title_block.items() if k not in TITLE_BLOCK_KEYS},
             **({"DesignedBy": "AI", "DrawnBy": "AI"} if plan.title_block.get("designer") == "AI" else {}),
@@ -1627,7 +1632,8 @@ def compile_drawing(plan, model_file: str, sheet_templates: dict[str, str] | Non
         for r in plan.bom:  # 标准件代号栏 = 标准号（SW 表格按行写入显示值），keys 仍按图号/文件名匹配组件
             d = bom_display(r)
             rows.append({"item": r["item"], "part_no": d[1], "qty": r["qty"], "title": d[2], "material": d[4],
-                         "keys": _match_keys(r), **({"override": True} if r.get("standard") else {})})
+                         "keys": _match_keys(r), **({"override": True} if r.get("standard") else {}),
+                         **({"remark": r["remark"]} if r.get("remark") else {})})
         segment = bom_segments(plan)[0]
         ops.append(NativeOp("bom_table", {"view": plan.views[0].type, "anchor": "above_title_block",
                                           "bottom_right": [segment["x"] + BOM_W, segment["y"]],
@@ -1645,6 +1651,14 @@ def compile_drawing(plan, model_file: str, sheet_templates: dict[str, str] | Non
              "keys": keys.get(b["item"], [b["part_no"].lower()]),
              "anchor": [v / 1000 for v in b["anchor"]], "pos": [v / 1000 for v in b["pos"]]} for b in plan.balloons]},
             "按规划实例和位置生成关联序号并回读所属组件"))
+    if plan.place_notes:
+        source = {i.id: {"source": i.source.source, "part_no": i.source.part_no} for i in assembly_instances}
+        transforms = {inst.id: inst.transform for inst in assembly_instances}
+        ops.append(NativeOp("component_notes", {"notes": [
+            {"ref": n["ref"], "view": n["view"], "instance": n["instance"], "text": "\n".join(n["lines"]),
+             "keys": _match_keys(source[n["instance"]]), "transform": transforms[n["instance"]],
+             "anchor": [v / 1000 for v in n["anchor"]], "pos": [(n["box"][0] + 1) / 1000, n["box"][3] / 1000]}
+            for n in plan.place_notes]}, "选中该件的可见边 → InsertNote → 折线引线"))
     from ...drawing_quality import OVERALL_REFS, planned_sheet_metal_dimensions
 
     if any(op.op == "overall_dimension" and op.args.get("ref") in OVERALL_REFS for op in ops):

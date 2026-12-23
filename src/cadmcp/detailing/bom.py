@@ -10,6 +10,11 @@ from .sheet_space import _balance_views, notes_col_h
 
 BOM_COLS = [("序号", 12), ("代号", 44), ("名称", 54), ("数量", 14), ("材料", 56)]  # GB/T 10609.2 明细栏（简化）
 BOM_W = sum(w for _, w in BOM_COLS)
+REMARK_COLS = [("序号", 12), ("代号", 42), ("名称", 46), ("数量", 14), ("材料", 40), ("备注", 26)]  # 有备注时用，总宽相同
+
+
+def bom_columns(rows: list[dict[str, Any]]) -> list[tuple[str, int]]:
+    return REMARK_COLS if any(r.get("remark") for r in rows) else BOM_COLS
 BOM_PAGE = (210.0, 297.0)  # 明细表续页：A4 竖放
 BOM_PAGE_ROWS = int((BOM_PAGE[1] - 5 - (5 + TITLE_BLOCK_H)) // BOM_ROW_H) - 1  # 表头在上，下方配标题栏：32 行
 

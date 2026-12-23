@@ -1,5 +1,11 @@
 # 接口 v1 变更记录
 
+## 1.696.0
+
+- `DrawingSpec` 增加装配图可选字段（实验性）：`acceptance`（整体验收要求）、`place_notes`（指到件上的引线说明）、`bom_remarks`（明细表备注）、`location_dims`（局部安装尺寸）。后三项目前只支持 SolidWorks，其他目标返回 `CAPABILITY_UNSUPPORTED`。
+- 行为变化：安装版里两件以上的装配出图不填 `acceptance` 时返回 `SPEC_INVALID`。
+- SolidWorks 工程图写自定义属性 `Projection`，并在标题栏旁注明第一角或第三角画法。
+
 ## 1.695.0
 
 - `cad_calc` 增加 `kind="part_strength"`（实验性）：登记并计算自制零件的强度，几何取自当前规格；返回 `passed`、`missing`、`show_user`。

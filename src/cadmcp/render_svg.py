@@ -1742,15 +1742,17 @@ def _title_block(s, W: float, tb: dict[str, str]) -> tuple[float, float]:
     return x0, y0
 
 
-def _draw_bom_segment(s, seg: dict[str, Any]) -> None:
+def _draw_bom_segment(s, seg: dict[str, Any], plan_rows=None) -> None:
     """明细表一段（GB/T 10609.2）：header bottom = 表头在下、序号自下而上；top = 表头在上、由上而下（续页）。"""
-    from .detailing import BOM_COLS, BOM_ROW_H, bom_display
+    from .detailing import BOM_ROW_H, bom_display
+    from .detailing.bom import bom_columns
     x0, y = seg["x"], seg["y"]
     step = BOM_ROW_H if seg["header"] == "bottom" else -BOM_ROW_H
-    lines = [[n for n, _ in BOM_COLS]] + [bom_display(r) for r in seg["rows"]] + [None] * seg.get("blank", 0)
+    columns = bom_columns(plan_rows if plan_rows is not None else seg["rows"])
+    lines = [[n for n, _ in columns]] + [[*bom_display(r), r.get("remark", "")] for r in seg["rows"]] + [None] * seg.get("blank", 0)
     for vals in lines:
         xx = x0
-        for i, (_, w) in enumerate(BOM_COLS):
+        for i, (_, w) in enumerate(columns):
             s.rect(xx, y, w, BOM_ROW_H, THIN)
             if vals is not None:
                 text = str(vals[i])
@@ -1776,7 +1778,7 @@ def render_bom_pages(plan: DrawingPlan) -> list[tuple[str, dict[str, Any]]]:
         _title_block(s, W, {"name": tb0.get("name", ""), "part_no": tb0.get("part_no", ""), "revision": tb0.get("revision", ""),
                             "sheets": sheet_label(n, seg["page"] + 1), "designer": tb0.get("designer", ""),
                             "date": tb0.get("date", "")})
-        _draw_bom_segment(s, seg)
+        _draw_bom_segment(s, seg, plan.bom)
         out.append((s.render(), {"collisions": s.collisions(), "crossings": s.crossings(),
                                  "frame_clashes": s.frame_clashes(), "outside": s.outside()}))
     return out
@@ -1938,6 +1940,16 @@ def render(plan: DrawingPlan, model: ResolvedPart | ResolvedAssembly | None = No
                     s.poly(slot, THICK, close=False)
             else:
                 s.rect(x0, y0, x1 - x0, y1 - y0)
+        for note in plan.place_notes:  # 引线说明：文字下划线接引线
+            if note["view"] != v.type:
+                continue
+            (x0_, y0_, x1_, y1_), (ex_, ey_) = note["box"], note["end"]
+            s.line(*note["anchor"], ex_, ey_, 0.18)
+            s.line(x0_, y0_, x1_, y0_, 0.18)
+            s.parts.append(f"<circle cx='{note['anchor'][0]:.2f}' cy='{s.y(note['anchor'][1]):.2f}' r='0.7' fill='{STROKE}'/>")
+            for k_, line_ in enumerate(note["lines"]):
+                s.text(x0_ + 1, y1_ - 5 * (k_ + 1) + 1, line_, 3.5)
+            rendered_refs.append(note["ref"])
         # 序号气泡（主视图）
         if plan.balloons and v.type == detailing.balloon_view_type(plan):
             anchors = []
@@ -2299,7 +2311,7 @@ def render(plan: DrawingPlan, model: ResolvedPart | ResolvedAssembly | None = No
     pages = []
     for seg in detailing.bom_segments(plan):
         if seg["page"] == 0:
-            _draw_bom_segment(s, seg)
+            _draw_bom_segment(s, seg, plan.bom)
         bom_rows += [(r["item"], r["part_no"], r["qty"]) for r in seg["rows"]]
     if plan.bom_layout == "pages":
         pages = render_bom_pages(plan)

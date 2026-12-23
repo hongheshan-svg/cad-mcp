@@ -299,6 +299,7 @@ class DrawingPlan:
     frame_left_mm: float = 5.0  # 从纸张左边到图框，含装订边
     prefer_notes_left: bool = False  # 优先在标题栏左方排技术要求，空出标题栏上方
     face_notes: list[dict[str, Any]] = field(default_factory=list)
+    place_notes: list[dict[str, Any]] = field(default_factory=list)  # 装配图引线说明，见 assembly_notes
     slot_grid: dict[str, Any] = field(default_factory=dict)
     parameterized_notes: bool = False
     required_slot_notes: dict[str, tuple[str, str]] = field(default_factory=dict)

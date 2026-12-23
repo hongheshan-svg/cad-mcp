@@ -55,7 +55,7 @@ NON_CRITICAL = {"check_body_extent", "probe_gdt_constants", "datum_tag", "gtol",
                 "overall_dimension", "model_edge_dimension", "ordinate_dimensions", "rebuild_drawing_views",
                 "section_view", "shaft_dimension", "angular_dimension", "insert_weldment", "weldment_cut_list",
                 "bom_balloons", "cut_list_properties", "weld_symbol", "center_marks", "detail_view", "view_line", "select_edges_at",
-                "record_plate_drawing", "fit_drawing_weight"}
+                "record_plate_drawing", "fit_drawing_weight", "projection_note", "component_notes"}
 
 
 def _material_catalog_file(database: str) -> Path | None:
@@ -4518,6 +4518,10 @@ class SwExecutor:
             from .trial_bom import bind_table
 
             self.readback["trial_bom_binding"] = bind_table(self, tbl, bom, cfg, rows, ci)
+        for r in data_rows():
+            w = want.get(item_of(r))
+            if w and w.get("remark"):
+                tbl.SetText(r, ci["备注"], w["remark"])
         for r in data_rows():  # 标准件：代号/名称/材料栏写规划显示值（标准号、名称规格、性能等级）
             it = item_of(r)
             w = want.get(it) if it is not None else None
@@ -4648,6 +4652,56 @@ class SwExecutor:
         if missing:
             raise OpFailed(f"Cannot create BOM balloons for these planned occurrences: {', '.join(missing)}")
         return {"placed": placed, **({"alternate": alternate} if alternate else {})}
+
+    def op_projection_note(self, text, near, frame_left):
+        """标题栏模板不一定有投影栏：在标题栏附近的空位写明第几角画法。"""
+        from . import table_layout
+        from .sheet_format import set_font
+
+        try:
+            sheet, *_ = self._qi(self.model, "DrawingDoc").GetViews()
+            space = table_layout.read(self, sheet, frame_left=frame_left * MM, include_frame=True)
+            x0, _, _, y1 = space.place([v * MM for v in near], 34 * MM, 6 * MM, label="projection note")
+        except (OpFailed, ValueError, TypeError) as exc:  # 量不出或没有空位：不写，不算出图问题
+            return {"skipped": str(exc)}
+        self.model.ClearSelection2(True)
+        note = self._qi(self.model.InsertNote(text), "Note")
+        if note is None:
+            raise OpFailed("could not insert the projection note")
+        annotation = self._qi(note.GetAnnotation(), "Annotation")
+        if not annotation.SetPosition2(x0 + 1 * MM, y1 - 1 * MM, 0.):
+            raise OpFailed("could not position the projection note")
+        set_font(self, annotation, 2.55 * MM)
+        return {}
+
+    def op_component_notes(self, notes):
+        """引线说明：挂在规划的那一件上，核对引线所属组件。"""
+        missing = []
+        for n in notes:
+            v = self.views[n["view"]]
+            target = _assembly_transform_data(n["transform"])
+            found = [dc for dc in (self._qi(c, "DrawingComponent") for c in v.RootDrawingComponent.GetChildren() or ())
+                     if set(n["keys"]) & self._comp_keys(dc.Component) and self._matches_assembly_transform(dc.Component, target)]
+            self.model.ActivateView(v.Name)
+            if len(found) != 1 or not self._select_balloon_target(v, found[0], n["anchor"]):
+                missing.append(n["instance"])
+                continue
+            note = self._qi(self.model.InsertNote(n["text"].replace("\n", "\r")), "Note")
+            if note is None:
+                missing.append(n["instance"])
+                continue
+            annotation = self._qi(note.GetAnnotation(), "Annotation")
+            name = str(found[0].Component.Name2)
+            if (annotation.IsDangling() or not any(self._balloon_entity_matches(entity, name)
+                                                   for entity in self._native_annotation_targets(annotation))):
+                raise OpFailed(f"{n['ref']}: note is not attached to {n['instance']} ({name})")
+            style = self._k("swBENT_LEADER", 3)
+            if (annotation.SetLeader3(style, annotation.GetLeaderSide(), True, False, False, False) < 0
+                    or not annotation.SetPosition2(*n["pos"], 0.)):
+                raise OpFailed(f"{n['ref']}: could not position the note")
+        self.model.ClearSelection2(True)
+        if missing:
+            raise OpFailed(f"引线说明指不到这些件（在该视图里看不见）：{'、'.join(missing)}。改 balloon_view 或去掉这条 place_notes")
 
     def _read_balloons(self, v) -> list[str]:
         items = []

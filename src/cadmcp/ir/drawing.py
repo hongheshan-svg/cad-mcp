@@ -134,12 +134,38 @@ class AssemblyStep(Strict):
     do: str = Field(min_length=1, max_length=120, description="怎么装：装到哪、靠什么定位和固定、有什么要求")
 
 
+class PlaceNote(Strict):
+    part: str = Field(min_length=1, description="指向哪个件：顶层实例 ID，或只有一件的图号")
+    text: str = Field(min_length=1, max_length=60, description="就地工艺或安装要求，如 此处焊接门吸、此面涂防锈油、2×M4 攻牙")
+
+    @field_validator("text")
+    @classmethod
+    def one_line(cls, value: str) -> str:
+        if not (value := " ".join(value.split())):
+            raise ValueError("引线说明不能为空")
+        return value
+
+
+class LocationEnd(Strict):
+    part: str = Field(min_length=1, description="顶层实例 ID，或 assembly 表示整个装配的外形")
+    side: Literal["min", "max"] = Field(description="该件在 axis 方向的低侧或高侧边")
+
+
+class LocationDim(Strict):
+    """总图上的局部安装尺寸：两个件外侧边之间沿装配坐标轴的距离，数值取自模型。"""
+    view: Literal["front", "top", "bottom", "left", "right", "back"]
+    axis: Literal["x", "y", "z"]
+    start: LocationEnd
+    end: LocationEnd
+
+
 class DrawingSpec(Strict):
     def implicit_layout_fields(self) -> set[str]:
         """Preserve the distinction between authored and planner-selected views and tolerances."""
         implicit = {"views"}
-        if not self.assembly_steps:  # 没写步骤的图纸，规格摘要与加这个字段之前相同
-            implicit.add("assembly_steps")
+        # 没写这些字段的图纸，规格摘要与加字段之前相同
+        implicit.update(name for name in ("assembly_steps", "acceptance", "place_notes", "bom_remarks", "location_dims")
+                        if not getattr(self, name))
         if self.tolerance_reference:
             implicit.update(("general_tolerance", "general_geometric_tolerance"))
         return implicit - self.model_fields_set
@@ -208,6 +234,12 @@ class DrawingSpec(Strict):
     balloons: bool = Field(True, description="assemblies only")
     assembly_steps: list[AssemblyStep] = Field([], max_length=30, description=(
         "装配图：按装配先后写步骤，印在技术要求下方，件号与明细表序号一致。每个顶层实例都要安排到某一步；需要明细表和序号"))
+    acceptance: list[Annotated[str, Field(min_length=1, max_length=120)]] = Field([], max_length=12, description=(
+        "装配图：装好后怎么算合格，印在装配步骤前面。写能检查的要求：活动件灵活无卡滞、间隙、承载值和依据、外观、试运行"))
+    place_notes: list[PlaceNote] = Field([], max_length=20, description="装配图：带引线的就地说明，指向某个件（SolidWorks）")
+    bom_remarks: dict[str, Annotated[str, Field(min_length=1, max_length=16)]] = Field(default_factory=dict, description=(
+        "装配图明细表备注，键为图号或顶层实例 ID，如 或镀锌板、参考、外协（SolidWorks）"))
+    location_dims: list[LocationDim] = Field([], max_length=8, description="装配图：局部安装尺寸（SolidWorks），斜装件不能用")
     balloon_targets_mm: dict[str, tuple[float, float, float]] = Field(default_factory=dict,
         description="装配序号引线的投影参考点，按顶层实例 ID 给装配坐标 mm。每个明细行最多指定一个实例，需明确视图。")
     balloon_children: dict[str, str | list[dict[str, tuple[str, str]]]] = Field(default_factory=dict, description=(
@@ -223,6 +255,8 @@ class DrawingSpec(Strict):
     def steps_need_item_numbers(self):
         if self.assembly_steps and not (self.bom_table and self.balloons):
             raise ValueError("assembly_steps 用明细表序号指明零件，bom_table 和 balloons 不能关")
+        if self.bom_remarks and not self.bom_table:
+            raise ValueError("bom_remarks 写在明细表里，bom_table 不能关")
         return self
 
     @field_validator("balloon_children")
