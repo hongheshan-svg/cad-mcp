@@ -7,11 +7,11 @@ import re
 
 from pydantic import Field
 
-from .drawing_delivery import Digest, Label
-from .ir.common import Strict
-from .materials import density
-from .slot_layout import Allowance, Length
-from .standards import ext_thread
+from ..drawing_delivery import Digest, Label
+from ..ir.common import Strict
+from ..materials import density
+from ..slot_layout import Allowance, Length
+from ..standards import ext_thread
 
 _COLUMNS = ("code|thread|pitch_mm|length_mm|head_diameter_mm|head_height_mm|across_flats_mm|"
             "socket_depth_mm|thread_length_mm|limit_nm|pack_size|mass_g|pack_price")

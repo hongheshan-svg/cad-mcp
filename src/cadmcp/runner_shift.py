@@ -14,7 +14,7 @@ from .cross_drill import check_cross_drill
 from .guided_axis import GuidedAxis, plan_guided_axis
 from .ir import PartSpec
 from .ir.resolve import resolve_part
-from .runner_catalog import RunnerCatalog, compare_end_margins, guide_limits, reconcile_catalog
+from .catalogs.runner import RunnerCatalog, compare_end_margins, guide_limits, reconcile_catalog
 from .runner_readback import RunnerReadback, RunnerTrialReadback, measure_station, measure_trial
 from .runner_screw import RunnerScrew, screen_runner_screw
 

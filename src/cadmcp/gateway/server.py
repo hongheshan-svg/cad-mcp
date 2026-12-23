@@ -224,8 +224,8 @@ from ..handoff_trial import HandoffTrial, Pose as HandoffPose
 from ..drawing_delivery import Digest as HandoffDigest
 from ..mate_plate import MateRequest
 from ..through_fastening import FastenCapture, FastenRequest
-from ..fastener_catalog import CatalogRequest
-from ..socket_catalog import SocketDemand
+from ..catalogs.fastener import CatalogRequest
+from ..catalogs.socket import SocketDemand
 from ..ring_plate import FlangeRequest, RingFile, RingRequest
 from ..stepped_flange import FlangeDesign, SteppedFlange
 from ..flange_fastening import FlangeFastening

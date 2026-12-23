@@ -7,7 +7,7 @@ from pydantic import Field, WithJsonSchema, model_validator
 
 from .beam_hook import socket_catalog
 from .drawing_delivery import Label
-from .fastener_catalog import Pack
+from .catalogs.fastener import Pack
 from .ir import AssemblySpec, PartSpec
 from .ir.assembly import MountingSite
 from .ir.assembly_resolve import SourceInfo, resolve_assembly

@@ -4,7 +4,7 @@ from itertools import product
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .slot_layout import Length, Position
+from ..slot_layout import Length, Position
 
 
 class RunnerCatalog(BaseModel):

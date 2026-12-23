@@ -16,7 +16,7 @@ from .drawing_scope import spec_digest
 from .guided_axis import AxisBudget, plan_guided_axis
 from .ir import PartSpec
 from .pneumatic_screen import Source
-from .rail_catalog import RailCatalog, check_rail_screw, compare_rail
+from .catalogs.rail import RailCatalog, check_rail_screw, compare_rail
 from .rail_mount import RailMount
 from .rail_parking import plan_parking
 from .selection_order import screening_only

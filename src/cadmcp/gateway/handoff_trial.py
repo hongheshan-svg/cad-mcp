@@ -21,7 +21,7 @@ def _source_bytes(policy, item):
 
 
 def read_socket_catalog(policy, request):
-    from ..socket_catalog import screen_socket_catalog
+    from ..catalogs.socket import screen_socket_catalog
 
     path = _source_path(policy, request.file, (".txt",))
     raw = _bytes(path, 128 << 10, request.sha256)
@@ -40,7 +40,7 @@ def plan(policy, request, trial):
         data = _bytes(_source_path(policy, catalog.document, (".pdf",)), 64 << 20, catalog.document_sha256)
         _check(data.startswith(b"%PDF-"), "receiver catalog is not a PDF")
         if catalog.bridge and (mount := catalog.bridge.tray_mount) and mount.catalog:
-            from ..socket_catalog import bind_sockets
+            from ..catalogs.socket import bind_sockets
 
             sockets = read_socket_catalog(policy, mount.catalog)
             try:
@@ -108,7 +108,7 @@ def plan(policy, request, trial):
                                          interference=interference, stock_search=config.bridge.stock_search,
                                          tray_mount=layout.get("tray_mount"), installed=installed)
                     if check["matched"] and cap.socket_review:
-                        from ..socket_catalog import review_socket
+                        from ..catalogs.socket import review_socket
 
                         path = _source_path(policy, cap.socket_review.file, (".json",))
                         evidence = json.loads(_bytes(path, 16 << 20, cap.socket_review.sha256))
@@ -193,7 +193,7 @@ def plan(policy, request, trial):
                 _check(_sha256(path) == sockets["sha256"], "socket catalog changed during study")
                 if "bridge_trial" in planned:
                     part, = [s for s in planned["bridge_trial"]["standard_parts"] if s["name"] == "TrayScrew"]
-                    from ..socket_catalog import catalog_lot
+                    from ..catalogs.socket import catalog_lot
 
                     sockets["trial_code"] = part["part_no"]
                     cells = planned["parallel_cells"]

@@ -8,12 +8,12 @@ from typing import Literal
 
 from pydantic import Field, ValidationError, model_validator
 
-from .drawing_delivery import Digest, Label
-from .ir.common import Strict
-from .mate_plate import plan_mate
-from .ring_plate import RingFile, _Loss, _Score, _Size
-from .selection_order import Priorities, shortlist
-from .through_fastening import FastenInput, Kit, MeasuredBolt, Seat, ThroughProcess, plan_fastening
+from ..drawing_delivery import Digest, Label
+from ..ir.common import Strict
+from ..mate_plate import plan_mate
+from ..ring_plate import RingFile, _Loss, _Score, _Size
+from ..selection_order import Priorities, shortlist
+from ..through_fastening import FastenInput, Kit, MeasuredBolt, Seat, ThroughProcess, plan_fastening
 
 
 class Pack(Strict):
@@ -266,7 +266,7 @@ def read_catalog(request, load, *, load_step=None):
     if request.redesign:
         records.update({key: read_record(ref, load(ref)) for key, ref in request.redesign.alternatives.items()})
     if request.step_models:
-        from .learn.fastener_step import measure_fastener
+        from ..learn.fastener_step import measure_fastener
 
         if load_step is None:
             raise ValueError("missing STEP reader for supplied fasteners")
@@ -474,8 +474,8 @@ def _replacement(base, records, bolt, nut):
 
 
 def plan_catalog(req, catalog, data, *, built=None, pair_observed=None, observed=None):
-    from .learn.fastener_step import fit_samples
-    from .through_fastening import plate_solids
+    from ..learn.fastener_step import fit_samples
+    from ..through_fastening import plate_solids
 
     result = _plan_catalog(req, catalog, data, built=built, pair_observed=pair_observed, observed=observed)
     if "trial" in result and req.step_models:

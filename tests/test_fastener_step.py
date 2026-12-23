@@ -5,7 +5,7 @@ from pathlib import Path
 import anyio
 import pytest
 
-from cadmcp.fastener_catalog import CatalogRequest, plan_catalog, read_catalog
+from cadmcp.catalogs.fastener import CatalogRequest, plan_catalog, read_catalog
 from cadmcp.gateway.server import init
 from cadmcp.learn.fastener_step import measure_fastener
 from test_flange_redesign import redesign

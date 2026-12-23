@@ -4,7 +4,7 @@ import pytest
 
 from cadmcp.errors import CadError
 from cadmcp.gateway.handoff_trial import read_socket_catalog
-from cadmcp.socket_catalog import SocketDemand, bind_sockets, catalog_lot, review_socket, screen_socket_catalog
+from cadmcp.catalogs.socket import SocketDemand, bind_sockets, catalog_lot, review_socket, screen_socket_catalog
 from cadmcp.post_screws import PostScrews
 from test_row_tray_mount import _mount
 
