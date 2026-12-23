@@ -83,6 +83,21 @@ def test_jaw_contact():
                                             required_hold_s=10, guaranteed_hold_s=60))
     assert not weak["retention"]["holds"]
     assert not run("jaw-contact", v_face_half_width_mm=7.5)["contacts_on_face"]
+    # 开口：V 面单爪行程差 (20.1−19.9)/(2 sin45)，加取放间隙 1
+    assert r["jaw_travel_range_mm"]["v"] == near(0.2 / (2 * s))
+    assert r["required_stroke_per_jaw_mm"] == near(0.2 / (2 * s) + 1) and r["stroke_ok"]
+    short = run("jaw-contact", gripper_stroke_per_jaw_mm=1)
+    assert not short["holds"] and not short["stroke_ok"] and short["reasons"]
+    # 爪口深 = 半宽/tan45 = 14，可用 = 9.95/sin45 − 1 = 13.07：两爪先相碰
+    deep = run("jaw-contact", v_face_half_width_mm=14)
+    assert deep["v_mouth_room_mm"] == near(9.95 / s - 1) and not deep["jaws_clear"] and not deep["holds"]
+    one_v = run("jaw-contact", jaws="v_flat", v_face_half_width_mm=14)
+    assert one_v["v_mouth_room_mm"] == near(9.95 / s + 9.95 - 1) and one_v["jaws_clear"]
+    assert one_v["jaw_travel_range_mm"]["flat"] == near(0.1)
+    flat = run("jaw-contact", shape="flat", jaws="flat_flat", torque_Nmm=0, width_min_mm=29.8, width_max_mm=30.2,
+               contact_width_mm=10)
+    assert flat["jaw_travel_range_mm"]["flat"] == near(0.2)
+    reject("jaw-contact", shape="flat", jaws="flat_flat", torque_Nmm=0)
     reject("jaw-contact", friction_basis="")
     reject("jaw-contact", jaw_force_max_N=10)
 
@@ -170,6 +185,12 @@ def test_slide_drive():
     assert r["push_min_N"] == near(math.pi * 32 ** 2 / 4 * 0.4 * 0.7)
     assert r["structure_force_N"] == near(math.pi * 32 ** 2 / 4 * 0.6)
     lift = run("slide-drive", incline_deg=90)
+    # 竖直回程：a − g < 0，重力净帮助按 0 计，只剩阻力和工艺力
+    assert lift["required_retract_N"] == near(1.5 * (5 + 20))
+    steep = run("slide-drive", incline_deg=30, move_time_s=0.3, offset_load_normal_N=50)
+    a, beta = 4.5 * 0.2 / 0.3 ** 2, math.radians(30)
+    per_mass = a + 9.81 * (0.02 * math.cos(beta) - math.sin(beta))
+    assert steep["required_retract_N"] == near(1.5 * (10 * per_mass + 0.02 * 50 + 5 + 20))
     assert lift["required_brake_N"] == near(1.5 * (10 * accel + 98.1))
     reject("slide-drive", friction_basis="")
 
@@ -194,8 +215,12 @@ def test_support_reactions():
 def test_drill_limits():
     r = run("drill-limits")
     tip = 5.1 / 2 / math.tan(math.radians(59))
-    assert r["depth_ratio"] == near(20 / 5) and r["side_wall_mm"] == near(6 - 2.55 - 0.1)
-    assert r["bottom_wall_mm"] == near(25 - 20 - tip) and r["passed"]
+    assert r["depth_ratio"] == near(20.5 / 5) and r["side_wall_mm"] == near(6 - 2.55 - 0.1)
+    assert r["bottom_wall_mm"] == near((25 - 0.2) - (20 + 0.5) - tip) and r["passed"]
+    reject("drill-limits", depth_upper_mm=None)
+    reject("drill-limits", material_lower_mm=None)
+    through = run("drill-limits", through=True, depth_mm=None, depth_upper_mm=None, material_lower_mm=None)
+    assert through["bottom_wall_mm"] is None
     assert run("drill-limits", material_mm=22)["failures"] == ["bottom_wall"]
     reject("drill-limits", through=True)
 

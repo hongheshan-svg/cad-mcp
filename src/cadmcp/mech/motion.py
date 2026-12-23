@@ -146,7 +146,10 @@ def slide_drive(q: SlideDriveInput) -> dict:
     friction = q.friction * (m * G * math.cos(beta) + q.offset_load_normal_N)
     resist = m * accel + friction + q.drag_N + q.process_force_N
     extend = q.safety_factor * (resist + along)
-    retract = q.safety_factor * max(resist - along, 0)
+    # 回程重力是帮忙项，实际负载可能远小于质量上界：凡随质量变化的项合并后，净帮助按 0 计
+    per_mass = accel + G * (q.friction * math.cos(beta) - math.sin(beta))
+    retract = q.safety_factor * (m * max(per_mass, 0) + q.friction * q.offset_load_normal_N
+                                 + q.drag_N + q.process_force_N)
     # 顺重力方向的制动：不计任何摩擦帮助
     brake = q.safety_factor * (m * accel + along) if along else q.safety_factor * m * accel
     out = dict(speed_m_s=speed, accel_m_s2=accel, gravity_component_N=along, friction_N=friction,
@@ -158,6 +161,6 @@ def slide_drive(q: SlideDriveInput) -> dict:
         pull = math.pi * (c.bore_mm ** 2 - c.rod_mm ** 2) / 4 * c.pressure_min_MPa * c.efficiency
         out.update(push_min_N=push, pull_min_N=pull, structure_force_N=area * c.pressure_max_MPa,
                    extend_sufficient=push >= extend, retract_sufficient=pull >= retract)
-    return noted(out, ["刚体直线运动，按所选运动规律", "夹持与导向件强度按 structure_force_N（最高气压、不扣效率）"],
+    return noted(out, ["刚体直线运动，按所选运动规律", "回程不把重力净帮助计入（实际负载可能小于质量上界）", "夹持与导向件强度按 structure_force_N（最高气压、不扣效率）"],
                  ["气缸实际速度由节流决定，末端冲击另用缓冲器核算", "断气/断电后的防坠与保持",
                   "导轨寿命和力矩额定", "丝杠、同步带的转矩与惯量另用 calc 方法"])

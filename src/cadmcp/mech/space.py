@@ -140,6 +140,9 @@ class DrillLimits(Strict):
     through: bool = Field(strict=True)
     point_angle_deg: float = Field(strict=True, gt=60, lt=180)
     material_mm: Pos = Field(description="沿孔轴线的材料厚度")
+    depth_upper_mm: NonNeg | None = Field(None, description="钻深上偏差，盲孔必填")
+    material_lower_mm: float | None = Field(None, strict=True, le=0, ge=-1e6,
+                                            description="料厚下偏差（≤0），盲孔必填")
     edge_distance_mm: Pos = Field(description="孔轴线到最近侧壁/邻孔壁")
     position_error_mm: NonNeg
     entry_incline_deg: float = Field(strict=True, ge=0, lt=90, description="入口面法向与孔轴夹角")
@@ -152,16 +155,21 @@ class DrillLimits(Strict):
     def depth(self):
         if self.through == (self.depth_mm is not None):
             raise ValueError("通孔不填 depth_mm，盲孔必须填")
+        tolerances = (self.depth_upper_mm, self.material_lower_mm)
+        if not self.through and None in tolerances:
+            raise ValueError("盲孔须给 depth_upper_mm 和 material_lower_mm")
+        if self.through and self.depth_upper_mm is not None:
+            raise ValueError("通孔不填 depth_upper_mm")
         return self
 
 
 def drill_limits(q: DrillLimits) -> dict:
     dia = q.diameter_mm + q.diameter_upper_mm
     tip = dia / 2 / math.tan(math.radians(q.point_angle_deg) / 2)
-    depth = q.material_mm if q.through else q.depth_mm
+    depth = q.material_mm if q.through else q.depth_mm + q.depth_upper_mm
     side = q.edge_distance_mm - dia / 2 - q.position_error_mm
     out = dict(depth_ratio=depth / q.diameter_mm, side_wall_mm=side, point_length_mm=tip,
-               bottom_wall_mm=None if q.through else q.material_mm - depth - tip)
+               bottom_wall_mm=None if q.through else q.material_mm + q.material_lower_mm - depth - tip)
     failures = []
     if out["depth_ratio"] > q.max_depth_ratio + 1e-12:
         failures.append("depth_ratio")
@@ -172,7 +180,7 @@ def drill_limits(q: DrillLimits) -> dict:
     if q.entry_incline_deg > q.max_entry_incline_deg + 1e-12:
         failures.append("entry_incline")
     return noted(dict(out, failures=failures, passed=not failures),
-                 ["单个直孔，钻尖锥角按所给值", "壁厚按孔径上偏差和位置误差取最不利"],
+                 ["单个直孔，钻尖锥角按所给值", "壁厚按孔径、钻深上限、料厚下限和位置误差取最不利"],
                  ["相交孔和断续切削", "钻头与夹头可达性", "攻丝退刀长度", "出口面倾斜与毛刺"])
 
 
