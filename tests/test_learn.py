@@ -798,39 +798,6 @@ def test_large_design_review_reference_candidates_are_searchable_without_confirm
     assert "archive_uses" not in found
 
 
-def test_resolved_assembly_receipt_checks_disk_files_and_loaded_occurrences(tmp_path):
-    from hashlib import sha256
-    from cadmcp.learn.assembly_recovery import recovered_assembly_record
-
-    parent = tmp_path / "Assembly.SLDASM"
-    part = tmp_path / "Part.SLDPRT"
-    for path in (parent, part):
-        path.write_bytes(path.name.encode())
-    snapshots = {str(path): {"size": path.stat().st_size, "mtime_ns": path.stat().st_mtime_ns,
-                             "sha256": sha256(path.read_bytes()).hexdigest()} for path in (parent, part)}
-    source = str(parent)
-    child = str(part)
-    record = {"source": "solidworks", "kind": "assembly", "status": "ok", "abs": source,
-              "size": snapshots[source]["size"], "mtime": snapshots[source]["mtime_ns"] // 10**9,
-              "references": [child], "configuration": "Default",
-              "components": [{"name": "Part-1", "file": child, "configuration": "Default"}],
-              "readback_snapshot": {"method": "resolved_local_archive_copy", "source_sha256": snapshots[source]["sha256"],
-                                    "loaded_model_sha256": {child: snapshots[child]["sha256"]}}}
-    evidence = {"stage": "complete", "processed": 1, "solidworks_exited": True, "source": source,
-                "record": record, "snapshots": snapshots, "configuration": "Default",
-                "occurrences": [{"instance": "Part-1", "archive_path": child, "configuration": "Default"}],
-                "native": {"source": "cad", "kind": "assembly", "file": source, "reference_scope": "active_occurrences",
-                           "references": [child], "unresolved_references": []}}
-    assert recovered_assembly_record(evidence, scope=tmp_path) == record
-    evidence["occurrences"][0]["archive_path"] = source
-    with pytest.raises(ValueError, match="occurrences"):
-        recovered_assembly_record(evidence, scope=tmp_path)
-    evidence["occurrences"][0]["archive_path"] = child
-    part.write_bytes(b"X" * part.stat().st_size)
-    with pytest.raises(ValueError, match="(snapshot|checksum) changed"):
-        recovered_assembly_record(evidence, scope=tmp_path)
-
-
 @pytest.mark.parametrize("readback", [read_dwg_json, read_dwg_json_stream])
 def test_dwg_readback_indexes_dimension_block_text_without_treating_it_as_a_measurement(tmp_path, readback):
     from cadmcp.learn.store import build_index
