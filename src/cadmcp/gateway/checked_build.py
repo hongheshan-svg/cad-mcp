@@ -459,4 +459,5 @@ def build_checked(svc, request, *, expected_pid=None, verify_step=None, verify_s
         built = {name: m for name, m in svc.models[session.id].items() if name in artifacts}
         shown = thumbnails.products(built)
         return dict(header, ok=True, steps=completed, artifacts=artifacts, rollback_to=checkpoint, report=summary,
-                    **({"thumbnails": shown} if shown else {}))
+                    **({"thumbnails": shown} if shown else {}),
+                    **({"show_user": text} if (text := svc.progress_text(session, list(built), shown)) else {}))

@@ -1,5 +1,10 @@
 # 接口 v1 变更记录
 
+## 1.692.0
+
+- `cad_change_begin` 增加可选入参 `breakdown`（实验性）：需求、零件表、分步计划和假定值。安装版新建会话必须传，否则返回 `SPEC_INVALID`，不建会话；续版、导入已有文件和接着画时可不传。返回 `show_user`、`breakdown_file`。
+- `cad_change_status` 和接着画的返回增加 `breakdown`（各步完成情况）。
+
 ## 1.691.0
 
 - `cad_change_begin` 增加可选入参 `existing`（实验性）：`ask`（默认）、`continue`、`new` 或某个 `change_id`。

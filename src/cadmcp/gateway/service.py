@@ -50,6 +50,7 @@ from ..materials import cad_mass_comparison, density_review, mass_balance
 from ..native_bom import part_bom_kind, property_key
 from ..view_dimensions import ViewDimensionCheck, verify_view_dimensions
 from ..interference import measured_interferences, verify_interferences
+from . import breakdown as breakdowns
 from . import release_gates, resume
 from ..ir import AssemblySpec, DrawingSpec, PartSpec, ViewSpec
 from ..design_workflow import advice
@@ -300,6 +301,7 @@ class CadService:
         self.design_root = None  # 设计项目目录，from_config 设置；None 时用工作区旁的 design/
         # 安装版要求 cad_change_begin 传 output_dir，图纸不落在本程序的工作区里
         self.require_output_dir = is_packaged()
+        self.require_breakdown = is_packaged()  # 安装版不交拆解表不能开始画
 
     @classmethod
     def from_config(cls, node_config: str | None, policy_file: str | None = None,
@@ -455,7 +457,10 @@ class CadService:
     def change_begin(self, project: str, sources: list[str] | None = None, target: str | None = None,
                      base_revision: str | None = None, *, base_delivery: str | None = None,
                      reference_map: dict[str, str] | None = None, include_references: bool = False,
-                     output_dir: str | None = None, existing: str = "ask") -> dict[str, Any]:
+                     output_dir: str | None = None, existing: str = "ask",
+                     breakdown: breakdowns.Breakdown | None = None) -> dict[str, Any]:
+        if breakdown is not None:
+            breakdowns.check(breakdown)
         picked = existing if existing.startswith("c-") else None
         if picked is None and existing not in ("ask", "continue", "new"):
             raise CadError(SPEC_INVALID, f"bad existing {existing!r}", hint='用 "ask"、"continue"、"new" 或某个 change_id')
@@ -491,18 +496,25 @@ class CadService:
                        next((r for r in wanted if r["resumable"]), None))
             if row is None:
                 raise resume.blocked(project, wanted)
-            return self._continue_session(row["change_id"])
+            resumed = self._continue_session(row["change_id"])
+            return {**resumed, **(breakdowns.save(self._session(), breakdown) if breakdown is not None else {})}
         if existing == "ask":
             acknowledged = resume.superseded(self)
             live = [r for r in rows if r["change_id"] not in acknowledged]
             if busy := [r for r in live if not r["empty"]]:
                 raise resume.blocked(project, busy)
+            if plain and breakdown is None and self.require_breakdown:
+                raise breakdowns.missing()
             # 空会话直接用回去，不再多出一个空的 项目名-2
             if plain and (spare := next((r for r in live if r["resumable"] and r["target"] == t.id), None)):
                 try:
-                    return {**self._continue_session(spare["change_id"]), "reused_empty_session": True}
+                    resumed = self._continue_session(spare["change_id"])
+                    return {**resumed, "reused_empty_session": True,
+                            **(breakdowns.save(self._session(), breakdown) if breakdown is not None else {})}
                 except CadError:
                     logging.getLogger("cadmcp").warning("空会话 %s 用不回去，另建", spare["change_id"], exc_info=True)
+        if plain and breakdown is None and self.require_breakdown:
+            raise breakdowns.missing()
         if include_references and (not sources or base_revision is not None or base_delivery is not None):
             raise CadError(SPEC_INVALID, "include_references requires a new session with sources")
         if include_references and not t.adapter.supports_source_reference_map:
@@ -582,7 +594,8 @@ class CadService:
             self.models[s.id] = restored
             self.model_checkpoints[s.id] = [deepcopy(restored)]
             self.current = t.generated_session = s.id
-        return {"ok": True, "change_id": s.id, "target": t.describe(), "workspace": str(s.root),
+        planned = breakdowns.save(s, breakdown) if breakdown is not None else {}
+        return {"ok": True, "change_id": s.id, **planned, "target": t.describe(), "workspace": str(s.root),
                 "model_dir": str(s.work), "export_dir": str(s.out),
                 **({"output_dir": str(s.output_dir)} if s.output_dir else {}),
                 "copied_sources": sorted(s.source_hashes), **({"bound_references": bound} if bound else {}),
@@ -642,7 +655,7 @@ class CadService:
         return {"ok": True, "change_id": s.id, "resumed": True, "target": t.describe(), "workspace": str(s.root),
                 "model_dir": str(s.work), "export_dir": str(s.out),
                 **({"output_dir": str(s.output_dir)} if s.output_dir else {}),
-                "models": [m.brief() for m in self.models[s.id].values()],
+                "models": [m.brief() for m in self.models[s.id].values()], **self._breakdown_progress(s),
                 **({"changed_files": changed,
                     "changed_files_note": "这些模型没有登记为可信，原文件没有动过；按每项 action 处理，处理完之前不能提交"}
                    if changed else {}),
@@ -912,9 +925,22 @@ class CadService:
                 **({"output_dir": str(s.output_dir)} if s.output_dir else {}),
                 "gates": self._gates(), "committed": s.committed,
                 **({"restored_native_models": native} if native else {}),
+                **self._breakdown_progress(s),
                 **({"unresolved_models": pending} if (pending := self._unresolved(s)) else {}),
                 **({"base_delivery": s.base_delivery} if s.base_delivery is not None else {}),
                 **({"base_revision": s.base_revision} if s.base_revision is not None else {})}
+
+    def progress_text(self, s: ChangeSession, names: list[str], shown=()) -> str:
+        """给用户看的进度和成品图；没交拆解表时只有图。"""
+        plan, models = breakdowns.load(s.root), self.models[s.id]
+        lines = [breakdowns.report(plan, models, name, models[name].kind) for name in names[-1:]] if plan else []
+        if plan and names[:-1]:
+            lines.insert(0, "✅ 已建好：" + "、".join(names[:-1]))
+        return "\n\n".join([*lines, *(row["markdown"] for row in shown if row.get("markdown"))])
+
+    def _breakdown_progress(self, s: ChangeSession) -> dict[str, Any]:
+        plan = breakdowns.load(s.root)
+        return {"breakdown": breakdowns.progress(plan, self.models[s.id])} if plan else {}
 
     def _unresolved(self, s: ChangeSession) -> list[str]:
         """恢复时没登记、之后也还没重建的模型。"""
@@ -1045,6 +1071,8 @@ class CadService:
         result["workflow_topics"] = list(advice(spec, self.library, drawing_model=model.spec if model else None).topics)
         if spec.kind != "drawing" and (shown := thumbnails.rows([self._models()[spec.name]])):
             result["thumbnails"] = shown
+        if spec.kind != "drawing" and (text := self.progress_text(s, [spec.name], result.get("thumbnails", ()))):
+            result["show_user"] = text
         if spec.kind == "drawing" and result.get("drawing_pdf_inspection"):
             from ..drawing_review import build_previews
 
@@ -5962,7 +5990,7 @@ class CadService:
             hist_file.write_text(json.dumps(revision_history, ensure_ascii=False, indent=1), encoding="utf-8")
             shown = thumbnails.products(models)
             return {"ok": True, **notices, "release": str(dest), "gates": gates, "revision_entry": entry,
-                    **({"thumbnails": shown} if shown else {}),
+                    **({"thumbnails": shown, "show_user": "\n\n".join(row["markdown"] for row in shown)} if shown else {}),
                     "drawing_signoff": {k: v for k, v in drawing_signoff.items() if k != "signatures"},
                     **({"interference": {r["name"]: r["status"] for r in interference_state.values()}}
                        if interference_state else {}),

@@ -168,6 +168,30 @@ class HomePage(QWidget):
         lay.addWidget(frame)
         self._shown_calls: Any = None
 
+        # 拆解和进度
+        self.plan_card, box = card(label("拆解和进度", "section"))
+        self.plan_work = Background(self, "读取拆解表")
+        self.plan: overview.Plan | None = None
+        self.plan_text = label("", select=True)
+        box.addWidget(self.plan_text)
+        self.plan_table = FitTable(0, 6)
+        self.plan_table.setHorizontalHeaderLabels(["零件", "作用", "关键尺寸", "材料", "数量", "状态"])
+        self.plan_table.verticalHeader().setVisible(False)
+        self.plan_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.plan_table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.plan_table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.plan_table.setWordWrap(True)
+        for column in range(6):
+            self.plan_table.horizontalHeader().setSectionResizeMode(
+                column, QHeaderView.ResizeMode.Stretch if column in (1, 2) else QHeaderView.ResizeMode.ResizeToContents)
+        box.addWidget(self.plan_table)
+        self.plan_steps = label("", select=True)
+        box.addWidget(self.plan_steps)
+        self.b_plan = button("打开拆解表", on_click=lambda: self.plan and self.plan.file and open_path(self.plan.file))
+        box.addLayout(row(self.b_plan, None))
+        self.plan_card.setVisible(False)
+        lay.addWidget(self.plan_card)
+
         # 图纸保存位置
         frame, box = card(label("图纸保存在哪里", "section"))
         self.folder_note = label("由 AI 软件指定目录。AI 开始画图后，最近的项目文件夹会列在这里。", "muted")
@@ -268,8 +292,35 @@ class HomePage(QWidget):
     def _what(call) -> str:
         return overview.tool_name(call.tool) + (f"：{call.subject}" if call.subject else "")
 
+    # ---------- 拆解和进度 ----------
+    def show_plan(self, plan: overview.Plan | None, error=None) -> None:
+        if error is not None or plan == self.plan:  # 读不出时后台任务已记日志，保留原来的显示
+            return
+        self.plan = plan
+        self.plan_card.setVisible(plan is not None)
+        if plan is None:
+            return
+        self.plan_text.setText(soft("\n".join([f"{plan.project}：{plan.request}", *(f"· {n}" for n in plan.needs)])))
+        self.plan_table.setRowCount(len(plan.items))
+        for i, cells in enumerate(plan.items):
+            for j, text in enumerate(cells):
+                item = QTableWidgetItem(text)
+                item.setToolTip(text)
+                if j == 5:
+                    item.setForeground(QColor(theme.OK if text == "已建好" else theme.MUTED))
+                self.plan_table.setItem(i, j, item)
+        self.plan_table.fit()
+        lines = [f"{'✓' if done else '○'} {text}" for text, done in plan.steps]
+        if plan.assumptions:
+            lines += ["", "AI 假定的值，请核对：", *(f"· {a}" for a in plan.assumptions)]
+        self.plan_steps.setText(soft("\n".join(lines)))
+        self.b_plan.setVisible(plan.file is not None)
+
     # ---------- 图纸位置 ----------
     def refresh_folders(self) -> None:
+        if not self.plan_work.active:
+            place = self.settings.node_config, self.settings.workspace
+            self.plan_work.run(lambda: overview.latest_plan(*place), self.show_plan)
         if not self.folder_work.active:
             node, workspace = self.settings.node_config, self.settings.workspace
             images = self.images

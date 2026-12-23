@@ -146,6 +146,42 @@ def recent_folders(node_config: str = "", workspace: str = "", limit: int = 5) -
     return [Folder(path.name, path, changed, pictures[path]) for path, changed in ordered[:limit]]
 
 
+# ---------- 拆解和进度 ----------
+@dataclass(frozen=True)
+class Plan:
+    project: str
+    request: str
+    needs: tuple[str, ...]
+    items: tuple[tuple[str, ...], ...]   # 名称、作用、关键尺寸、材料、数量、状态
+    steps: tuple[tuple[str, bool], ...]  # (内容, 做完没有)
+    assumptions: tuple[str, ...]
+    file: Path | None
+
+
+def latest_plan(node_config: str = "", workspace: str = "") -> Plan | None:
+    """最近一次开始画的拆解表和完成情况。只读；完成与否看模型目录里有没有这个模型。"""
+    from ..gateway import breakdown
+
+    root = _policy(node_config, workspace).workspace_root
+    found = sorted(root.glob(f"c-*/{breakdown.FILE}"), key=lambda p: p.stat().st_mtime, reverse=True) if root.is_dir() else []
+    for path in found[:3]:
+        if (plan := breakdown.load(path.parent)) is None:
+            continue
+        work = output_areas.work_and_out(path.parent)[0]
+        if not work.is_dir():
+            continue
+        built = {p.name[:-len(".spec.json")] for p in work.glob("*.spec.json")}
+        items = tuple((i.name, i.role, i.size, i.material, str(i.qty),
+                       "外购" if i.kind == "purchased" else "已建好" if i.model in built else "未建") for i in plan.items)
+        steps = tuple((f"第 {r['step']} 步：{r['do']}", r["done"]) for r in breakdown.progress(plan, built)["steps"])
+        output = work.parent != path.parent
+        table = (work.parent if output else path.parent / "out") / breakdown.TABLE
+        return Plan(work.parent.name if output else path.parent.name, plan.request,
+                    tuple(f"{n.need} → {n.how}" for n in plan.needs), items, steps, tuple(plan.assumptions),
+                    table if table.is_file() else None)
+    return None
+
+
 def pending_count(rows: Sequence[dict]) -> int:
     """要工程师签的审批门个数。"""
     return sum(1 for row in rows for gate in row["gates"].values()
