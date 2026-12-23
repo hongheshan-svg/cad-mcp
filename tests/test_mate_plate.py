@@ -7,6 +7,7 @@ from cadmcp.ir.assembly_resolve import apply, translate
 from cadmcp.mate_plate import MateRequest, _solid, _verify, plan_mate
 from cadmcp.ring_plate import RingInterface, _solid as ring_solid
 from test_module_board import _write
+import retired_entries as retired
 
 
 def option(t, cost=12, safety="pass", risk=1):
@@ -130,15 +131,12 @@ def test_mcp_source_binding_and_joint_preflight(svc, tmp_path):
              basis="trial", cost_basis="same", interface=port.model_dump(), minimum_web_mm=3.5,
              maximum_outer_mm=100, outer_radius_error_mm=.1, bore_radius_error_mm=.1,
              hole_radius_error_mm=.05, center_error_mm=.1, options=dict(trial=dict(offer, outer_mm=88))))
-    api = init(svc)
+    api = retired.init(svc)
 
     async def run():
         async def call(tool, **kw):
             return (await api.call_tool("cad_"+tool, kw)).structured_content
 
-        route = await call("plan_workflow", specs=[], activities=["mate-plate"])
-        assert "cad_plan_mate_plate" in route["activities"]["suggested_tools"]
-        assert "source_from_plate_mm" in str((await call("get_workflow", topics=route["topics"]))["references"])
         trial = (await call("plan_mate_plate", request=q))["trial"]
         assert trial["source_check"]["matched"]
         assert trial["assembly_drawing"]["assembly_rim"] == dict(component="Source", axis="z", diameter_mm=88)

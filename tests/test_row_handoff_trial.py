@@ -4,7 +4,6 @@ from copy import deepcopy
 import pytest
 
 from cadmcp.changeset import _sha256
-from cadmcp.handoff_trial import HandoffTrial, check_pose, plan_handoff
 from cadmcp.ir.assembly_resolve import matmul, rotate_xyz, translate
 from cadmcp.line_plan import ProcessLine
 from test_module_board import _axis_plate, _handoff, _write, board
@@ -79,128 +78,6 @@ def _stack_trial(request, root, *, transport=None, bank=None):
     return first
 
 
-def test_readback_rejects_displaced_duplicate_or_changed_native_despite_zero_clashes(tmp_path):
-    path = tmp_path/"Test.SLDASM"
-    part = tmp_path/"Jaw.SLDPRT"
-    sources = {"Pad": dict(file=part.name, configuration="A", native_sha256="b"*64)}
-    asm = dict(name="Test", components=[
-        dict(id=key, source="file:"+part.name, place=dict(offset=[x, 0, 0], rotate=[0, 0, 0]))
-        for key, x in (("left", -4.5), ("right", 4.5))])
-    snap = dict(ok=True, configuration="Main", native_sha256={str(path): "a"*64, str(part): "b"*64},
-                native=[dict(path=[], definition=str(path)+"|Main")], locations=[], suppressed=[])
-    for item in asm["components"]:
-        row = dict(path=[item["id"]], definition=str(part)+"|A")
-        snap["native"].append(row)
-        snap["locations"].append(dict(row, matrix_mm=_pose(item)))
-    clash = dict(ok=True, file=str(path), native_sha256=snap["native_sha256"], references=[str(part)],
-                 method="exact", count=0, interferences=[], unconfirmed_interferences=[])
-    assert check_pose(asm, sources, snap, clash, path)["matched"]
-    for x in (-4.48, 4.5):
-        drift = deepcopy(snap)
-        drift["locations"][0]["matrix_mm"][0][3] = x
-        assert not check_pose(asm, sources, drift, clash, path)["matched"]
-    assert not check_pose(asm, sources, snap, dict(clash, unconfirmed_interferences=[{}]), path)["matched"]
-    with pytest.raises(ValueError, match="inconsistent"):
-        check_pose(asm, sources, snap, dict(clash, native_sha256={}), path)
-    sources["Pad"]["native_sha256"] = "c"*64
-    assert not check_pose(asm, sources, snap, clash, path)["matched"]
-
-
-def test_reuse_is_a_native_workspace_filename_only():
-    from cadmcp.handoff_trial import NativePart
-
-    for name in ("../A.SLDPRT", "parts/A.SLDPRT", "B.SLDASM", "B.step"):
-        with pytest.raises(ValueError):
-            NativePart(file=name, sha256="a"*64)
-
-def test_corrupt_manifest_or_reused_part_fails_before_cad(tmp_path, monkeypatch):
-    from threading import RLock
-    from types import SimpleNamespace
-    from cadmcp.errors import CadError
-    from cadmcp.gateway import handoff_trial as gateway
-
-    work = tmp_path/"work"
-    work.mkdir()
-    part = work/"A.SLDPRT"
-    part.write_bytes(b"new version")
-    change = SimpleNamespace(root=tmp_path, work=work, target_id="sw")
-    target = SimpleNamespace(lock=RLock(), adapter=SimpleNamespace(import_step_part=lambda *_: pytest.fail("import")))
-    service = SimpleNamespace(_session=lambda: change, _target=lambda _: target, policy=None,
-                              drawing_pool=SimpleNamespace(require_document_headroom=lambda *_: pytest.fail("CAD")))
-    monkeypatch.setattr(gateway, "plan", lambda *_: dict(sources={"A": dict(file=part.name, reuse_sha256="a"*64)}))
-    with pytest.raises(CadError, match="reuse mismatch"):
-        gateway.prepare(service, None, None)
-    assert list(tmp_path.iterdir()) == [work] and part.read_bytes() == b"new version"
-    manifest = tmp_path/"handoff-witness.json"
-    manifest.write_bytes(b"{}")
-    with pytest.raises(CadError, match="digest changed"):
-        gateway.verify(service, "open", "b"*64)
-
-
-def test_external_trial_not_classified_as_standard_and_rollback_on_log_failure(tmp_path, monkeypatch):
-    from threading import RLock
-    from types import SimpleNamespace
-    from cadmcp.gateway import handoff_trial as gateway
-
-    work = tmp_path/"work"
-    work.mkdir()
-    step = tmp_path/"trial.step"
-    step.write_bytes(b"solid")
-    src = dict(step=str(step.resolve()), step_sha256=_sha256(step), file="Witness.SLDPRT",
-               title="trial", part_no="T", reuse_sha256=None)
-    monkeypatch.setattr(gateway, "plan", lambda *_: dict(sources={"Tool": dict(src)}))
-    monkeypatch.setattr(gateway, "_read", lambda b: b)
-    monkeypatch.setattr(gateway, "compare_import", lambda a, b: {"matched": a == b})
-
-    def fail_log(*args):
-        raise RuntimeError("journal")
-
-    def imported(path, dest, props):
-        assert "CADMCP_BOM_KIND" not in props
-        assert props["DrawnBy"] == "AI" and props["CADMCP_SourceSHA256"] == _sha256(step)
-        dest.write_bytes(path.read_bytes())
-
-    info = SimpleNamespace(part_no="T", title="trial", material="AL6061", native_configuration="A")
-    adapter = SimpleNamespace(import_step_part=imported, read_component_source=lambda *_: info,
-                              export_contact_step=lambda f, _, back: back.write_bytes(f.read_bytes()))
-    change = SimpleNamespace(root=tmp_path, work=work, target_id="sw", log=fail_log)
-    target = SimpleNamespace(lock=RLock(), adapter=adapter)
-    service = SimpleNamespace(_session=lambda: change, _target=lambda _: target,
-                              policy=SimpleNamespace(check_read=lambda _: None),
-                              drawing_pool=SimpleNamespace(require_document_headroom=lambda *a, **kw: None))
-    trial = SimpleNamespace(trial_material="AL6061", station=1)
-    manifest = tmp_path/"handoff-witness.json"
-    with pytest.raises(RuntimeError, match="journal"):
-        gateway.prepare(service, None, trial)
-    assert not manifest.exists() and not list(work.iterdir())
-    change.log = lambda *_: None
-    prepared = gateway.prepare(service, None, trial)
-    assert prepared["manifest_sha256"] == _sha256(manifest)
-    assert prepared["sources"]["Tool"]["native_sha256"] == _sha256(work/src["file"])
-
-
-def test_fixed_gap_is_not_a_swept_clearance_and_uses_measured_height():
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-    from cadmcp.handoff_trial import measure_pose_gaps
-
-    positions = {"Finger1": (0, 0, 4), "Finger2": (5, 0, 4), "Load1_0": (0, 0, 0),
-                 "Load2_0": (0, 0, 2), "Rest_1": (0, 0, -1)}
-    spec = dict(components=[dict(id=k, source="file:box") for k in positions])
-    trial = dict(poses=dict(crossing=spec, landing=spec), sources={"one": dict(file="box")},
-                 active=1, occupancy=["A", "A"])
-    snapshot = dict(locations=[dict(path=[k], matrix_mm=translate(*xyz)) for k, xyz in positions.items()])
-    load = lambda _: BRepPrimAPI_MakeBox(1., 1., 1.).Solid()
-    result = measure_pose_gaps(trial, "crossing", snapshot, {k: k for k in positions}, load)
-    assert not result["swept"]
-    first = result["primary_workpieces"]["Load1_0"]
-    assert first["finger_distance_mm"] == pytest.approx([3., 5.])
-    assert first["finger_low_minus_top_mm"] == pytest.approx([3., 3.])
-    assert first["rest_distance_mm"] == pytest.approx(0.)
-    assert result["primary_workpieces"]["Load2_0"]["finger_distance_mm"][0] == pytest.approx(1.)
-    result = measure_pose_gaps(trial, "landing", snapshot, {k: k for k in positions}, load)
-    assert list(result["primary_workpieces"]) == ["Load1_0"]
-
-
 def test_closest_index_bounds_cover_endpoint_reverse_and_missed_midpoint(monkeypatch):
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
     from OCP.gp import gp_Pnt
@@ -228,18 +105,3 @@ def test_closest_index_bounds_cover_endpoint_reverse_and_missed_midpoint(monkeyp
 
     monkeypatch.setattr(sweep, "_separation", failed)
     assert sweep.closest_index(moving, fixed, (-10, 10), .5)["status"] == "unresolved"
-
-
-def test_relative_paths_catch_opposing_jaws_and_clear_endpoints():
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-    from OCP.gp import gp_Pnt
-    from cadmcp.handoff_pick import _advance
-
-    def block(x, y=0):
-        return BRepPrimAPI_MakeBox(gp_Pnt(x, y, 0), 1., 1., 1.).Solid()
-
-    together = _advance(dict(left=block(0), right=block(8)), 0, dict(left=6., right=-6.), [], .1)
-    assert together["issues"][0]["relative_travel_mm"] == 12.
-    assert together["issues"][0]["status"] in ("contact", "blocked")
-    result = _advance(dict(tray=block(0, -10), pin=block(0, 1)), 1, dict(tray=20.), [], .1)
-    assert result["issues"] and result["issues"][0]["pair"] == ["tray", "pin"]

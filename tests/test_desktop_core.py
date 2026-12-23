@@ -1,5 +1,6 @@
 """托盘程序中与界面无关的部分：设置读写、各客户端接入配置、后台服务线程启停（不需要 PySide6）。"""
 import json
+import asyncio
 import socket
 import threading
 import time
@@ -97,7 +98,8 @@ def test_tray_service_exposes_the_selected_tool_profile(cfgdir, tmp_path, profil
         assert projects._mounted == (frozenset() if profile == "core" else None)
     finally:
         svc.stop(30)
-    assert len(names) == 40 if profile == "core" else len(names) > 200
+    from cadmcp.gateway import server
+    assert len(names) == (40 if profile == "core" else len(asyncio.run(server.mcp.list_tools())))
     assert ("cad_select_target" in names) == (profile == "full")
 
 def test_http_client_configs(cfgdir):

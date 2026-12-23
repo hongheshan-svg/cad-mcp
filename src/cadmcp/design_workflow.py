@@ -21,34 +21,25 @@ Activity = Literal["new-design", "process-line", "riser-stack", "riser-fastening
                "joint-preload", "joint-loads", "rotary-drive", "rotary-options", "edge-stock", "channel-plate", "radial-pockets",
                "linear-chain", "mount-shift", "dovetail", "slide-drive", "traverse-layout", "selection",
                "screw-substitution", "screw-seat", "tap-overlap", "assembly-revision", "balloon-clearance",
-               "screw-mixups", "side-locator", "ring-plate", "flange-plate", "mate-plate", "through-fastening",
-               "spanner-sleeve", "socket-catalog", "feed-buffer", "buffer-rack", "parallel-fingers",
+               "screw-mixups", "side-locator", "ring-plate", "flange-plate", "through-fastening",
+               "socket-catalog", "feed-buffer", "buffer-rack", "parallel-fingers",
                "finger-imprint", "grip-drive", "inline-mount",
-               "pusher-joint", "stepped-flange", "captive-flange", "flange-fasteners", "socket-drive", "flange-assembly",
-               "assembly-step"]
+               "pusher-joint", "stepped-flange", "flange-fasteners", "socket-drive", "assembly-step"]
 _ACTIVITIES = {
     "assembly-step": (["assembly#总装 STEP 与装配规格逐件复核"], ["cad_verify_assembly_step"]),
-    "flange-assembly": (["plate#浮动接头法兰试装与明细", "plate#法兰紧固件与内六角工具"],
-                        ["cad_plan_flange_assembly", "cad_prepare_flange_assembly", "cad_build_part",
-                         "cad_build_assembly", "cad_verify_assembly_step", "cad_build_drawing", "cad_prepare_review"]),
-    "socket-drive": (["plate#内六角共用量规复核", "design-priorities#选型比较"],
-        ["cad_check_socket_drive", "method/option-compare"]),
+    "socket-drive": (["plate#内六角共用量规复核", "design-priorities#选型比较"], ["method/option-compare"]),
     "flange-fasteners": (["plate#法兰紧固件与内六角工具", "plate#由底板和接头设计法兰",
                           "design-priorities#选型比较"],
-        ["cad_design_captive_flange", "cad_screen_flange_fasteners", "method/option-compare"]),
-    "captive-flange": (["plate#由底板和接头设计法兰", "design-priorities#选型比较"],
-                       ["cad_design_captive_flange", "cad_build_part", "cad_build_drawing",
-                        "cad_export", "cad_prepare_review"]),
+        ["method/option-compare"]),
     "stepped-flange": (["plate#双向沉孔圆法兰", "design-priorities#选型比较"],
-                       ["cad_inspect_joint_bores", "cad_rebuild_stepped_flange", "cad_build_part",
-                        "cad_build_drawing", "cad_prepare_review"]),
+        ["cad_inspect_joint_bores", "cad_build_part", "cad_build_drawing", "cad_prepare_review"]),
     "pusher-joint": (["motion#浮动工件与推件越程", "motion#换型与双端压紧", "motion#带侧向接口的杆端调整",
                       "design-priorities#选型比较"],
-        ["cad_inspect_joint_bores", "cad_check_screw_motion", "cad_check_port_seat", "cad_plan_radial_seat",
-         "cad_build_assembly", "cad_check_interference", "cad_build_drawing", "cad_prepare_review"]),
+        ["cad_inspect_joint_bores", "cad_build_assembly", "cad_check_interference", "cad_build_drawing",
+         "cad_prepare_review"]),
     "inline-mount": (["pneumatic#多站共用直通阀安装板", "design-priorities#选型比较"],
-        ["cad_plan_metering", "cad_measure_mounting_seats", "cad_trial_seat_extension", "cad_build_part",
-         "cad_build_assembly", "cad_check_seated_rotation", "cad_build_drawing", "cad_prepare_review"]),
+        ["cad_plan_metering", "cad_measure_mounting_seats", "cad_build_part", "cad_build_assembly",
+         "cad_build_drawing", "cad_prepare_review"]),
     "grip-drive": (["grip-drive", "design-priorities#选型比较"],
         ["cad_measure_mass_frame", "method/gripper-grip", "cad_build_part", "cad_build_drawing", "cad_export",
          "cad_build_assembly", "cad_read_assembly_structure", "cad_check_interference", "cad_export_bom"]),
@@ -63,17 +54,9 @@ _ACTIVITIES = {
     "feed-buffer": (["station-plan#按换批配方反算备料容量", "design-priorities#选型比较"],
         ["method/takt-buffer", "cad_preflight_sw_queue", "cad_prepare_review"]),
     "socket-catalog": (["station-plan#内六角螺钉目录与实装质量", "design-priorities#选型比较"],
-        ["cad_screen_socket_catalog", "cad_inspect_socket_step", "cad_plan_socket_group", "cad_check_socket_drive",
-         "cad_build_checked", "cad_prepare_review"]),
-    "spanner-sleeve": (["sleeve#带扳手平面的配作轴套", "design-priorities#选型比较"],
-                       ["cad_inspect_spanner_flats", "cad_plan_spanner_sleeve", "cad_preflight_sw_queue",
-                        "cad_prepare_review"]),
+        ["cad_inspect_socket_step", "cad_build_checked", "cad_prepare_review"]),
     "through-fastening": (["plate#双面穿板紧固试装", "design-priorities#选型比较"],
-        ["method/screw-length", "cad_plan_catalog_fastening", "cad_inspect_fastener_step",
-         "cad_prepare_catalog_assembly", "cad_verify_catalog_assembly", "cad_preflight_sw_queue",
-         "cad_prepare_review"]),
-    "mate-plate": (["plate#按实测通孔生成配套板", "design-priorities#选型比较"],
-                   ["cad_plan_mate_plate", "cad_preflight_sw_queue", "cad_prepare_review"]),
+        ["method/screw-length", "cad_inspect_fastener_step", "cad_preflight_sw_queue", "cad_prepare_review"]),
     "flange-plate": (["plate#四角切边等分通孔板", "design-priorities#选型比较"],
                      ["cad_plan_flange_plate", "cad_preflight_sw_queue", "cad_prepare_review"]),
     "ring-plate": (["plate#单圈等分通孔环板", "design-priorities#选型比较"],
@@ -87,9 +70,8 @@ _ACTIVITIES = {
     "pickup-plate": (["design-transfer#多规格产品与工艺原文", "design-transfer#双吸盘落点与偏置安装板",
                       "design-transfer#双吸盘偏载与候选比较",
                       "design-priorities#选型比较"],
-        ["cad_measure_mass_frame", "cad_plan_product_family", "cad_plan_face_delta", "cad_measure_face_clearance",
-         "cad_plan_opposed_ports", "method/option-compare", "cad_preflight_sw_queue", "cad_prepare_review",
-         "cad_check_drawing_set"]),
+        ["cad_measure_mass_frame", "cad_plan_product_family", "cad_measure_face_clearance", "method/option-compare",
+         "cad_preflight_sw_queue", "cad_prepare_review", "cad_check_drawing_set"]),
     "pass-guide": (["design-transfer#直通导向试件", "design-transfer#多规格产品与工艺原文"],
         ["cad_plan_product_family", "cad_plan_workflow", "cad_preflight_sw_queue"]),
     "riser-fastening": (["station-plan#双板与等高立板试排", "station-plan#双向沉孔试装",
@@ -119,8 +101,7 @@ _ACTIVITIES = {
                     "cad_verify_drawing", "cad_export_bom", "cad_prepare_review", "cad_change_commit"]),
     "learn-method": (["design-transfer#从样本提炼通用方法", "design-transfer#迁移验证"],
         ["cad_find_similar", "cad_plan_file_learning", "cad_plan_saved_learning", "cad_plan_assembly_learning",
-         "cad_plan_pair_learning", "cad_recheck_placed_solids", "cad_trial_axial_adjustment",
-         "cad_plan_learning_delta", "cad_plan_workflow", "cad_preflight_sw_queue"]),
+         "cad_plan_pair_learning", "cad_plan_learning_delta", "cad_plan_workflow", "cad_preflight_sw_queue"]),
     "screw-mixups": (["counterbore-joint#螺钉长度防错", "bom#序号圆与尺寸线净距", "design-priorities#选型比较"],
         ["cad_read_assembly_structure", "cad_check_interference", "cad_prepare_review", "cad_build_drawing",
          "cad_check_balloon_clearance", "method/option-compare"]),
@@ -177,16 +158,15 @@ _ACTIVITIES = {
     "release": (["release"], ["cad_validate", "cad_prepare_review"]),
     "batch": (["batch"], ["cad_drawing_capacity", "cad_build_checked", "cad_review_build_retries", "cad_build_history",
                           "cad_plan_trial_project", "cad_preflight_sw_queue", "cad_draw_parallel"]),
-    "edge-stock": (["edge-stock"], ["cad_plan_edge_stock", "cad_plan_counterbore_pads", "cad_validate"]),
+    "edge-stock": (["edge-stock"], ["cad_plan_edge_stock", "cad_validate"]),
     "channel-plate": (["plate#从安装孔列反求开口导向座", "counterbore-joint#已装配的盲孔连接",
                        "pneumatic-screen#按工序分段核对气缸",
                        "design-priorities#选型比较"],
-        ["cad_inspect_saved_coupler", "cad_preflight_sw_queue", "method/screw-length", "cad_validate"]),
+        ["cad_preflight_sw_queue", "method/screw-length", "cad_validate"]),
     "linear-chain": (["linear-chain"], ["method/linear-chain"]),
     "mount-shift": (["mount-shift", "assembly-interface-checks#安装面孔轴配对"],
-                    ["cad_plan_mount_shift", "cad_check_mounting_coverage", "cad_check_interference"]),
-    "radial-pockets": (["radial-pockets", "rotary-options", "linear-chain"],
-        ["method/linear-chain", "cad_plan_radial_pockets", "cad_validate", "cad_compare_rotary_payloads"]),
+        ["cad_check_mounting_coverage", "cad_check_interference"]),
+    "radial-pockets": (["radial-pockets", "rotary-options", "linear-chain"], ["method/linear-chain", "cad_validate"]),
     "bom": (["bom"], ["cad_export_bom", "cad_plan_drawing_reuse", "cad_check_drawing_set",
                       "cad_check_drawing_tree", "cad_check_drawing_tree_views"]),
     "assembly-order": (["station-plan#分组预装与直线装入"], ["method/assembly-order"]),
@@ -204,15 +184,12 @@ _ACTIVITIES = {
     "slide-support": (["motion#等高滑移与支承交接"], ["method/support-reactions"]),
     "landing-stand": (["motion#等高滑移与支承交接", "motion#落地承接架试算"], ["method/support-reactions", "cad_build_checked"]),
     "beam-hook": (["motion#落地承接架试算", "motion#可拆梁钩与工具空间"],
-        ["cad_inspect_socket_step", "cad_plan_socket_group", "cad_check_pivot_withdrawal", "cad_build_checked"]),
+        ["cad_inspect_socket_step", "cad_check_pivot_withdrawal", "cad_build_checked"]),
     "rotary-drive": (["rotary-drive", "joint-loads"],
         ["cad_measure_mass_frame", "method/rotary-drive", "cad_plan_rotary_layout"]),
-    "rotary-options": (["rotary-drive", "rotary-options"],
-        ["cad_measure_mass_frame", "method/rotary-drive", "cad_compare_rotary_options", "cad_compare_rotary_groups",
-         "cad_compare_rotary_payloads"]),
+    "rotary-options": (["rotary-drive", "rotary-options"], ["cad_measure_mass_frame", "method/rotary-drive"]),
     "pickup": (["motion", "pickup-motion"], ["method/transfer-stroke"]),
-    "ports": (["pneumatic"],
-        ["cad_check_ports", "cad_check_port_seat", "cad_check_screw_motion", "method/fitting-spacing"]),
+    "ports": (["pneumatic"], ["method/fitting-spacing"]),
     "metering": (["pneumatic#气缸双向节流与直通调速阀", "pneumatic-screen"], ["cad_plan_metering", "method/pneumatic-duties"]),
     "cylinder-duty": (["pneumatic-screen", "motion"], ["method/pneumatic-duties"]),
     "slot-adjustment": (["slot-adjustment"], ["method/slot-layout", "cad_calc"]),
@@ -243,7 +220,7 @@ _ACTIVITIES = {
         ["method/slot-adjust", "cad_inspect_fastener_step", "cad_build_checked"]),
     "slot-fastening": (["slot-adjustment", "mounting", "slot-fastening"], ["method/slot-adjust", "cad_calc"]),
     "saddle-joint": (["counterbore-joint#夹片折弯与盲孔试配", "design-priorities#选型比较"],
-        ["cad_plan_saddle_joint", "method/thread-fit", "cad_check_interference"]),
+        ["method/thread-fit", "cad_check_interference"]),
     "counterbore-joint": (["mounting", "counterbore-joint"],
         ["method/screw-length", "cad_measure_screw_geometry", "cad_check_interference"]),
     "joint-preload": (["mounting", "counterbore-joint", "joint-preload"],
@@ -372,13 +349,13 @@ def _part(a: _Advice, part: PartSpec, library: Library):
                 a.add("holes#钻尖极限与攻牙余量", path, "method/drill-limits")
                 if (feature.at is None and isinstance(base, ExtrudeBase) and base.profile.shape == "rect"
                         and not base.profile.corner_radius and all(f.feature == "hole" for f in part.features)):
-                    a.add("holes#钻削进退刀与孔间横移", path, "cad_plan_drill_route")
+                    a.add("holes#钻削进退刀与孔间横移", path)
                 if (feature.drill_point_breakthrough and feature.type == "simple" and feature.at is None
                         and feature.chamfer is None and feature.diameter_tolerance and feature.pilot_depth_tolerance
                         and isinstance(base, ExtrudeBase) and base.profile.shape == "rect"
                         and not base.profile.corner_radius and all(f.feature == "hole" for f in part.features)
                         and sum(f.drill_point_breakthrough for f in part.features) == 1):
-                    a.add("holes#钻孔避让垫板", path, "cad_plan_drill_backing")
+                    a.add("holes#钻孔避让垫板", path)
             if feature.type == "slot":
                 a.add("project-workflow#孔槽到成品轮廓的净距", path + ".type")
             if feature.tolerance or feature.diameter_tolerance:
@@ -394,7 +371,7 @@ def _part(a: _Advice, part: PartSpec, library: Library):
             _library_item(a, library, feature.item, path + ".item", installed=False)
         elif feature.feature == "pocket":
             if feature.width_tolerance:
-                a.add("plate", path + ".width_tolerance", "cad_plan_groove_options", "cad_plan_groove_joint")
+                a.add("plate", path + ".width_tolerance")
             if feature.width_tolerance or feature.floor_thickness_tolerance:
                 a.add("precision", path)
             if feature.profile.shape == "slot":
@@ -465,8 +442,8 @@ def plan_workflow(specs: list[Spec], library: Library, *, activities: list[Activ
         "ecn-configurations", "configuration-fit", "return-panel", "part-comparison", "pivot-sweep", "panel-insert", "assembly-change", "axial-restraint", "saddle-joint",
         "tube-member", "tube-shift", "pivot-context", "pivot-withdrawal", "saved-envelope", "slide-support", "landing-stand", "beam-hook",
         "new-design", "process-line", "riser-stack", "riser-fastening", "learn-method", "pass-guide", "guide-mount", "pickup-plate",
-        "channel-plate", "metering", "inline-mount", "ports", "pusher-joint", "stepped-flange", "captive-flange", "flange-fasteners", "socket-drive", "flange-assembly", "assembly-step",
-        "ring-plate", "flange-plate", "mate-plate", "through-fastening", "spanner-sleeve", "mount-search", "socket-catalog", "feed-buffer", "buffer-rack", "parallel-fingers", "finger-imprint", "grip-drive"}
+        "channel-plate", "metering", "inline-mount", "ports", "pusher-joint", "stepped-flange", "flange-fasteners", "socket-drive", "assembly-step",
+        "ring-plate", "flange-plate", "through-fastening", "mount-search", "socket-catalog", "feed-buffer", "buffer-rack", "parallel-fingers", "finger-imprint", "grip-drive"}
     if (not models and not before_specs) or len(models) != len(specs) or any(not name.strip() for name in models):
         raise CadError(SPEC_INVALID, "请提供非空规格列表，模型名和图名须唯一且非空")
     if targets is not None and (not targets or set(targets) - models.keys()):
@@ -485,7 +462,7 @@ def plan_workflow(specs: list[Spec], library: Library, *, activities: list[Activ
     if {"part-comparison", "counterbore-joint"} <= set(activities or []):
         requested.add("part-comparison#反面沉孔的引线和视向", "counterbore-joint", "cad_review_counterbore_faces")
     if {"counterbore-joint", "socket-access"} <= set(activities or []):
-        requested.add("socket-access", "counterbore-joint", "cad_plan_socket_trial")
+        requested.add("socket-access", "counterbore-joint")
 
     graph = TopologicalSorter()
     plans: dict[str, _Advice] = {}

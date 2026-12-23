@@ -172,45 +172,6 @@ def _compare(request, before, after, export_expected=False):
         raise CadError(SPEC_INVALID, str(exc)) from exc
 
 
-def review_radial_seat(policy, request):
-    import base64
-    from ..radial_seat import radial_trial
-    from ..step_change import StepChange
-    from ..learn.radial_seat import measure_ring
-
-    data = _load(policy, request.original)
-    try:
-        report = radial_trial(request)
-        ring = report["original_ring"] = measure_ring(request, data, 0.)
-        if (not ring["supported_mm2"] or
-                ring["supported_mm2"] > report["original"]["support"]["flat_area_upper_bound_mm2"]+1e-6):
-            report["reasons"].append("flat_registration")
-        elif report["change"]:
-            try:
-                trial = _compare(StepChange(**report["change"]), data, None, True)
-            except CadError as exc:
-                if exc.code != SPEC_INVALID:
-                    raise
-                report.update(replay_error=exc.message)
-                report["reasons"].append("step_replay")
-            else:
-                raw = base64.b64decode(trial["trial"]["step_base64"], validate=True)
-                report["trial_ring"] = measure_ring(request, raw, report["candidate"]["depth_mm"])
-                if not report["trial_ring"]["full_area"]:
-                    report["reasons"].append("missing_support")
-                else:
-                    report.update(replay=trial["replay"], trial=trial["trial"])
-        elif not ring["full_area"]:
-            report["reasons"].append("missing_support")
-        if report["reasons"]:
-            report["status"] = "hold"
-        return dict(ok=True, **report)
-    except ImportError as exc:
-        raise CadError(CAPABILITY_UNSUPPORTED, "STEP geometry support required") from exc
-    except (ValueError, RuntimeError, ArithmeticError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
 def compare_files(policy, request, revised, export_expected):
     if revised is None:
         if not export_expected or not (request.resizes or request.edits):

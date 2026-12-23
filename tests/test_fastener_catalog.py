@@ -11,6 +11,7 @@ from cadmcp.gateway.server import init
 from cadmcp.ir import DrawingSpec, PartSpec
 from cadmcp.ir.resolve import resolve_part
 from test_through_fastening import setup_stack
+import retired_entries as retired
 
 
 def source(path, code, text, qty, price):
@@ -113,14 +114,13 @@ def test_catalog_mcp_binding(svc, tmp_path):
     folder = tmp_path/"ws"
     folder.mkdir(exist_ok=True)
     q = example(folder)
-    api = init(svc)
+    api = retired.init(svc)
 
     async def call(name, **kwargs):
         return (await api.call_tool("cad_"+name, kwargs)).structured_content
 
     async def check():
         route = await call("plan_workflow", specs=[], activities=["through-fastening"])
-        assert "cad_plan_catalog_fastening" in route["activities"]["suggested_tools"]
         assert "corner_extra_mm" in str((await call("get_workflow", topics=route["topics"]))["references"])
         result = await call("plan_catalog_fastening", request=q)
         assert result["pair"]["selected"] == "9"

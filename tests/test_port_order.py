@@ -7,7 +7,6 @@ from cadmcp.ir.assembly_resolve import rotate_xyz, translate
 from cadmcp.port_order import PortOrder, _gap
 from test_guide_travel import box
 from test_module_board import _write
-from test_port_seat import pair
 
 pytest.importorskip("OCP")
 

@@ -98,5 +98,4 @@ def test_offline_deltas_can_run_while_cad_is_busy(monkeypatch):
     probe = FaceProbe(native_sha256="a"*64, step_sha256="b"*64, configuration="std", normal=[0, 0, 1],
                       samples=[dict(center_mm=[0, 0, 0], expected_radius_mm=3)])
     prior = ProbeReadback(ok=True, **compare(probe, [[3, 0, 0]], .01))
-    assert server.cad_plan_face_delta(probe, probe, prior, .01)["measure"] is None
     assert server.cad_measure_face_clearance("part.SLDPRT", probe, .01)["error"]["code"] == "TARGET_BUSY"

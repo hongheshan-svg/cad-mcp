@@ -70,49 +70,6 @@ def test_inputs_require_load_model_and_bounded_section_list():
             ArmStudy(**_study(**values))
 
 
-def test_section_search_replays_geometry_and_keeps_request_unchanged(monkeypatch):
-    from cadmcp import receiver_bank
-    from cadmcp.parallel_cells import _fit_section
-    from cadmcp.receiver_bridge import bridge_jobs
-
-    class Record(SimpleNamespace):
-        def model_copy(self, *, update):
-            return Record(**{**vars(self), **update})
-
-    bridge = _bridge(moments=_moments(), flexure=_study(alternatives_mm=[(36, 17), (40, 17), (40, 19)]))
-    cfg = Record(catalog=Record(bridge=bridge), max_cells=2, pitch_step_mm=4, gap_mm=1, envelope_mm=(450,450,450))
-    request = Record(project="case", revision="A", board=Record(
-        receiver_bank=True, product_row=Record(rest=Record(passage_mm=9))))
-    trial = Record(parallel=cfg)
-    calls = []
-
-    def bank(req, current, report, base, load, rows, attempt, bounds):
-        b = current.parallel.catalog.bridge
-        h = _layout(b, mass=1.2)
-        calls.append((b.arm_width_mm, b.arm_thickness_mm))
-        attempt["receiver_bank"] = dict(bridge=h, issues=["arm_deflection"] if b.arm_thickness_mm < 16 else [],
-                                        eligible=["A"])
-        return ([0]*3, [90, 520 if b.arm_width_mm == 36 else 210, 90])
-
-    monkeypatch.setattr(receiver_bank, "bank_envelope", bank)
-    option = dict(park_offset_y_mm=305)
-    _fit_section(request, trial, {}, {}, None, [], option, None, 2, 4, 1)
-    assert calls == [(36,13), (36,17), (40,17)]
-    assert option["selected_arm"] == 2 and not option["issues"]
-    assert option["arm_trials"][1]["issues"] == ["envelope_y"]
-    assert bridge.arm_thickness_mm == 13 and bridge.arm_width_mm == 36
-    tray = dict(part=dict(name="StationRest", part_no="T"), drawing=dict(title_block={}))
-    result = bridge_jobs(request, dict(jobs=[tray]), bridge, option["receiver_bank"]["bridge"])
-    assert result["jobs"][1]["part"]["parameters"]["Height"] == 134
-    assert result["jobs"][2]["part"]["parameters"] == dict(Length=40, Width=225, Thick=17)
-    assert result["assembly"]["components"][3]["place"]["offset"][2] == 162
-    cfg.envelope_mm = (40,40,40)
-    option = dict(park_offset_y_mm=305)
-    _fit_section(request, trial, {}, {}, None, [], option, None, 2, 4, 1)
-    assert not option["receiver_bank"]["eligible"] and option["selected_arm"] is None
-    assert len(option["arm_trials"]) == 4
-
-
 @pytest.mark.parametrize("sign", [-1, 1])
 def test_solid_section_integral_has_correct_orientation_and_rejects_missing_rims(sign, monkeypatch):
     pytest.importorskip("OCP")

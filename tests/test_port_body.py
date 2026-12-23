@@ -199,7 +199,7 @@ def test_depth_search_needs_shallow_connection_and_deep_isolation():
 
 def test_spec_only_plan_and_unrelated_failure():
     pytest.importorskip("OCP")
-    from cadmcp.gateway.server import cad_plan_port_body
+    from retired_entries import cad_plan_port_body
 
     r = cad_plan_port_body(PortBody.model_validate(spec()), solidworks_plan=True)
     sw = r["solidworks"]
@@ -270,7 +270,7 @@ def test_ball_limit_at_step_and_parallel_rejection():
 def test_sheet_uses_candidate_and_matches_native_digest():
     pytest.importorskip("OCP")
     from xml.etree import ElementTree as ET
-    from cadmcp.gateway.server import cad_plan_port_body
+    from retired_entries import cad_plan_port_body
     from cadmcp.port_sheet import PortSheet
 
     info = PortSheet(part_no="CROSS-A", title="独立样件")
@@ -324,7 +324,7 @@ def tapped(depth=2, lead=1.9, clearance=.2):
 
 def test_ring_interruption_is_distinct_from_communication():
     pytest.importorskip("OCP")
-    from cadmcp.gateway.server import cad_plan_port_body
+    from retired_entries import cad_plan_port_body
     from cadmcp.port_sheet import PortSheet
 
     raw = spec()
@@ -398,7 +398,7 @@ def flat_search(**changes):
 
 def test_flat_search_restores_ring_and_replays_selected_geometry():
     pytest.importorskip("OCP")
-    from cadmcp.gateway.server import cad_plan_port_body
+    from retired_entries import cad_plan_port_body
     from cadmcp.port_sheet import PortSheet
 
     raw = spec()
@@ -446,7 +446,7 @@ def test_flat_search_nearest_setting_and_invalid_constraints():
 
 def test_flat_stock_changes_are_opt_in_and_sheet_uses_selected_pair():
     pytest.importorskip("OCP")
-    from cadmcp.gateway.server import cad_plan_port_body
+    from retired_entries import cad_plan_port_body
     from cadmcp.port_sheet import PortSheet
 
     raw = spec()
@@ -495,7 +495,7 @@ def installation(**changes):
 
 def test_fitting_sweep_checks_interior_and_entire_face_tolerance():
     pytest.importorskip("OCP")
-    from cadmcp.gateway.server import cad_plan_port_body
+    from retired_entries import cad_plan_port_body
     from cadmcp.port_sheet import PortSheet
 
     req = PortBody.model_validate(spec())
@@ -542,32 +542,3 @@ def test_installation_co_motion_direction_clearance_and_stock():
 def test_installation_rejects_invalid_frames(changes):
     with pytest.raises(ValueError):
         flat_search(installation=installation(**changes))
-
-
-@pytest.mark.parametrize("roll", [0, 90])
-def test_auto_rebuild_recovers_cross_drill_and_flat(tmp_path, roll):
-    pytest.importorskip("OCP")
-    from OCP.STEPControl import STEPControl_AsIs, STEPControl_Writer
-    from cadmcp.adapters.solidworks.turned_step import replay_turned_step
-    from cadmcp.learn.port_body import reconstruct
-    from cadmcp.learn.port_envelope import extract_shaft_envelope
-    from cadmcp.port_shaft import ShaftStep
-    import hashlib
-
-    path = tmp_path/"body.step"
-    writer = STEPControl_Writer()
-    writer.Transfer(reconstruct(PortBody.model_validate(spec()))[0], STEPControl_AsIs)
-    writer.Write(str(path))
-    data = path.read_bytes()
-    source = ShaftStep(file=str(path), basis="test", origin="reconstruction",
-                       expected_sha256=hashlib.sha256(data).hexdigest(),
-                       rotate_deg=(roll, 0, 0), offset_mm=(50, -3, 11))
-    shaft = extract_shaft_envelope("trial", source, data)["shaft"]
-    result = replay_turned_step(shaft, source, data)
-    assert result["status"] == "offline_replayed" and not result["executed"]
-    assert not result["extra_solid"] and not result["missing_solid"]
-    assert len(result["profiles"]["bores"]) == 3 and len(result["profiles"]["flats"]) == 1
-    assert "禁止投产" in result["preview_svg"]
-    ops = result["operations"]
-    assert ops[2]["args"]["properties"]["Designer"] == "AI"
-    assert [op["op"] for op in ops[-2:]] == ["verify_port_body", "save_as"]

@@ -98,25 +98,6 @@ def test_receiver_timing_replaces_only_explicit_credit_preserves_floor_and_count
     assert nest["pitch_required_ms"] == 8092
 
 
-def test_exit_reconstructs_only_the_carried_group():
-    from cadmcp.handoff_pick import release_frames, same_pick_route
-    from cadmcp.ir.assembly_resolve import translate
-
-    frames = {k: translate(0, v, 10) for k, v in (("Load1_0", -277), ("Receiver", -276), ("Rest_1", 0))}
-    result = dict(status="screened", selected=0, stability=dict(loaded_acceleration_mm_s2=140), candidates=[
-        dict(park_offset_y_mm=-276, cycle=dict(withdraw_ms=3185),
-             stages=dict(withdraw=dict(travels_mm={"Load1_0": -276, "Receiver": -276})))])
-    replay = release_frames(dict(pick_sweep=result), frames)
-    assert [v[1][3] for v in replay.values()] == [-1, 0, 0]
-    assert frames["Receiver"][1][3] == -276
-    altered = deepcopy(result)
-    altered["stability"]["loaded_acceleration_mm_s2"] -= 1
-    assert not same_pick_route(result, altered)
-    altered = deepcopy(result)
-    altered["candidates"][0]["cycle"]["withdraw_ms"] += 1
-    assert not same_pick_route(result, altered)
-
-
 def test_transport_target_no_derating_or_mixed_contacts():
     from cadmcp.row_rest import RowRest
 

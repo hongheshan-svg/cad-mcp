@@ -27,7 +27,6 @@ from ..paired_span import PairedSpan
 from ..pin_relief import PinRelief
 from ..pivot_context import PivotContext, SavedPartBounds
 from ..pivot_withdrawal import PivotWithdrawal
-from ..socket_group import SocketGroup, plan_socket_group
 from ..end_clearance import EndClearance
 from ..panel_insert import PanelInsert
 from ..assembly_change import AssemblyChange
@@ -36,10 +35,8 @@ from ..tube_member import TubeMember
 from ..tube_shift import TubeShift
 from ..pair_regions import PairSnapshot, compare_pair_regions
 from ..axial_overlap import AxialJoint, LocalAxialStudy, compare_axial_overlaps, compare_local_axial_overlaps
-from ..port_joint import PortSite
 from ..calc import CalculationParameterBinding
 from ..design_workflow import Activity, parse_specs, plan_workflow
-from ..slot_layout import Allowance
 from ..arc_mate import ArcMate
 from ..pivot_joint import PivotJoint
 from ..access_revision import AccessRevision
@@ -47,23 +44,10 @@ from ..pivot_removal import PivotRemoval
 from ..slide_register import SlideRegister
 from ..register_drive import RegisterDrive
 from ..face_drive import FaceDrive
-from ..panel_fit import fit_panel_ends
-from ..mount_shift import MountShift, plan_mount_shift
-from ..port_body import PortBody
-from ..port_sheet import PortSheet, port_sheet
-from ..turned_evidence import ThreadCompanion, TurnedEvidence
-from ..turned_revision import PreviousRevision, compare_revision
-from ..port_depth import PortDepthWindow
-from ..port_flat import PortFlatSearch
-from ..port_shaft import FittingShaft, ShaftStep
-from ..drill_route import DrillRoute, plan_drill_route
-from ..drill_backing import BackingStudy
 from .native_step import NativeStepCheck
 from ..learn.step_taps import TapLocations
 from ..learn.assembly_learning import AssemblyLearning
 from ..learn.pair_learning import PairLearning, plan_pair_learning
-from ..learn.placed_pair import PlacedPair
-from ..learn.axial_trial import AxialTrial
 from ..learn.delta import StudyUnit, plan_delta
 from ..learn.file_learning import FileLearning
 from ..learn.saved_learning import SavedLearning, plan_saved
@@ -73,61 +57,33 @@ from ..step_group_manifest import StepGroupManifest
 from ..adjuster_travel import AdjusterTravel, plan_adjuster_travel
 from ..adjuster_relief import AdjusterRelief
 from ..adjustable_plate import AdjustablePlate
-from ..counterbore_joint import ScrewScreen
 from ..slot_mount import SlotMount, SlotShiftRequest
-from ..learn.seated_rotation import SeatedRotation
 from ..part_comparison import MaterialBatch, review_material_batch
 from ..learn.tap_overlap import TapAudit
 from ..socket_access import SocketAccess
 from ..learn.mate_notes import MateReview, review_mate_notes
-from ..socket_trial import CounterboreTooling, SocketTrial, plan_socket_trial
-from ..groove_joint import GrooveJoint, plan_groove_joint
-from ..groove_options import GrooveOptions, plan_groove_options
 from .mass_queue import MassQueue, collect as collect_moving_mass
 from ..rotary_layout import RotaryLayout, plan_rotary_layout
 from ..assembly_revision import AssemblyRevision, plan_assembly_revision
-from ..rotary_options import InertiaStudy, compare_rotary_options
-from ..rotary_comparison import RotaryComparison, compare_rotary_groups
-from ..rotary_payloads import PayloadStudy, compare_rotary_payloads
-from ..radial_pockets import RadialPocketStudy, plan_radial_pockets
-from ..counterbore_pads import CounterborePads, plan_counterbore_pads
 from ..edge_stock import EdgeStock, plan_edge_stock
 from ..stock_conflict import StockCheck, check_stock
 from ..learn.round_section import RoundSection
-from ..pickup_surface import PickupSurface
-from ..fork_joint import ForkJoint
 from ..errors import NATIVE_ERROR, SPEC_INVALID, TARGET_BUSY, TARGET_UNAVAILABLE, CadError
 from ..projects import mounted, register_tools
 from ..register_budget import RegisterBudget
 from ..metering import MeteringStudy, plan_metering
 from ..learn.seat_access import SeatAccess
-from ..seat_extension import SeatExtension, trial_seat_extension
-from ..seat_tail import TailRequest, plan_seat_tail
 from ..change_notice import ChangeModel, ChangeNotice, plan_changes
 from ..ecn_configurations import ConfigurationStudy
 from ..configuration_fit import NativeFit, RecordedFit
-from ..insert_design import InsertDesign, select_insert
 from ..line_plan import ProcessLine
 from ..feed_buffer import BufferStudy
 from ..drawing_delivery import Digest as HandoffDigest
-from ..mate_plate import MateRequest
-from ..through_fastening import FastenCapture
-from ..catalogs.fastener import CatalogRequest
-from ..catalogs.socket import SocketDemand
 from ..ring_plate import FlangeRequest, RingFile, RingRequest
-from ..stepped_flange import FlangeDesign, SteppedFlange
-from ..flange_fastening import FlangeFastening
-from ..flange_assembly import FlangeAssembly
 from ..assembly_step import AssemblyStep
-from ..socket_drive import SocketStudy
-from ..spanner_sleeve import SpannerSleeve
 from ..product_family import ProductFamily
-from ..face_probe import FaceProbe, ProbeReadback, Radius, probe_delta
-from ..opposed_ports import PortCoupon, plan_coupon
+from ..face_probe import FaceProbe, Radius
 from ..translation_cycle import TranslationCycle
-from ..pad_ring import PadRing, plan_pad_ring
-from ..learn.pad_stack import PadStack
-from ..learn.step_scene import Occurrence as TableOccurrence
 from ..bom_scope import SheetScope, check_bom_scope
 from ..drawing_set import DrawingSet, ReviewFile, ReviewedSheet
 from ..drawing_reuse import DrawingReuse
@@ -140,10 +96,6 @@ from ..assembly_support import AssemblySupport, check_assembly_support
 from ..assembly_split import LocatedTree, SplitCheck, check_split
 from ..assembly_identities import NamedTree, SavedInventory, audit_assembly_identities
 from ..occurrence_poses import PoseCheck, check_occurrence_poses
-from ..screw_motion import ScrewMotion
-from ..radial_seat import RadialSeat
-from ..port_seat import PortSeat
-from ..saddle_joint import SaddleJoint
 from ..annular_support import LipContact, check_annular_support
 from ..hole_check import HoleCheck
 from ..tap_layout import TapReference
@@ -153,7 +105,6 @@ from ..ir import AssemblySpec, DrawingSpec, PartSpec
 from ..ir.assembly import MountingSite
 from ..ir.plate_revision import HoleMove
 from .jobs import JobManager
-from .port_review import check_ports
 from .service import CadService
 
 INSTRUCTIONS = """\
@@ -193,43 +144,27 @@ _svc: CadService | None = None
 _service_thread: ThreadPoolExecutor | None = None
 _jobs = JobManager()
 _JOB_FREE = {"cad_job_status", "cad_job_cancel", "cad_get_workflow", "cad_plan_workflow",
-             "cad_plan_drill_backing", "cad_plan_drill_route",
-             "cad_plan_pair_learning", "cad_plan_face_delta", "cad_plan_learning_delta",
+             "cad_plan_pair_learning", "cad_plan_learning_delta",
              "cad_review_step_groups", "cad_plan_trial_project",
              "cad_plan_adjuster_travel", "cad_trial_adjuster_relief",
              "cad_plan_snapshot_assembly", "cad_build_snapshot_assembly", "cad_compare_configuration_fit",
-             "cad_plan_socket_trial", "cad_review_mate_notes",
-             "cad_plan_groove_options", "cad_plan_groove_joint",
+             "cad_review_mate_notes",
              "cad_plan_assembly_revision", "cad_plan_rotary_layout",
-             "cad_compare_rotary_options",
-             "cad_compare_rotary_groups",
-             "cad_compare_rotary_payloads",
-             "cad_plan_radial_pockets",
-             "cad_plan_panel_ends", "cad_plan_edge_stock", "cad_check_round_stock", "cad_plan_counterbore_pads",
-             "cad_inspect_saved_coupler",
+             "cad_plan_edge_stock", "cad_check_round_stock",
              "cad_get_interface", "cad_drawing_capacity", "cad_preflight_sw_queue",
-             "cad_check_bore_growth", "cad_plan_mount_shift",
-             "cad_design_hollow_insert", "cad_plan_port_body", "cad_review_port_body", "cad_review_shaft_envelope", "cad_extract_shaft_envelope",
+             "cad_check_bore_growth",
              "cad_plan_metering",
              "cad_measure_mounting_seats",
-             "cad_trial_seat_extension", "cad_check_seated_rotation",
              "cad_compare_pair_regions", "cad_compare_axial_overlaps", "cad_compare_local_axial_overlaps",
              "cad_plan_translation_cycle",
-             "cad_check_bom_scope", "cad_check_screw_motion",
-             "cad_inspect_joint_bores", "cad_plan_radial_seat", "cad_check_port_seat",
-             "cad_plan_saddle_joint",
-             "cad_plan_pad_ring", "cad_review_pad_support",
+             "cad_check_bom_scope",
+             "cad_inspect_joint_bores",
              "cad_compare_structures", "cad_check_occurrence_poses",
              "cad_check_annular_support", "cad_plan_ring_plate",
-             "cad_plan_flange_plate", "cad_rebuild_stepped_flange", "cad_design_captive_flange", "cad_screen_flange_fasteners",
-             "cad_plan_mate_plate", "cad_plan_catalog_fastening",
-             "cad_inspect_fastener_step", "cad_inspect_socket_step", "cad_plan_socket_group",
-             "cad_verify_catalog_assembly", "cad_check_socket_drive", "cad_plan_flange_assembly",
+             "cad_plan_flange_plate",
+             "cad_inspect_fastener_step", "cad_inspect_socket_step",
              "cad_verify_assembly_step",
-             "cad_inspect_spanner_flats", "cad_plan_spanner_sleeve",
-             "cad_plan_insert_cover", "cad_plan_seat_tail",
              "cad_plan_product_family",
-             "cad_screen_socket_catalog",
              # 能力库只读工具；cad_run 只执行 effect=read 的方法
              "cad_find", "cad_describe", "cad_run", "cad_read",
              # 设计项目工具不占用 CAD
@@ -417,14 +352,6 @@ def cad_plan_workflow(specs: list[dict[str, Any]], activities: list[Activity] | 
 
 @mcp.tool(annotations=RO)
 @safe
-def cad_plan_opposed_ports(request: PortCoupon) -> dict[str, Any]:
-    """两路独立公制通螺纹试片。正反面各旋入一个外螺纹接头，校核极限端隙、有效牙及平面工具空间。
-    按给定备料顺序取首个满足几何与出图规则的板厚，仅供数字接口试装，不批准吸取、密封、采购或投产。"""
-    return {"ok": True, **plan_coupon(request)}
-
-
-@mcp.tool(annotations=RO)
-@safe
 def cad_plan_product_family(request: ProductFamily) -> dict[str, Any]:
     """读取 PPTX 工艺原文和 1 至 8 款备选产品的毫米单实体 STEP，按给定姿态分别测量。需 OCP。
     transform 用 SW Transform2.ArrayData，平移 m。统一 +X 进料、+Z 向上。先传 pages 读文字，不必指定 guide。
@@ -443,7 +370,7 @@ def cad_plan_product_family(request: ProductFamily) -> dict[str, Any]:
     duty.half_turn 复核工件整体绕指定竖轴掉头，要求工装不动、两个来向均通过。
     duty.motion_study 指定不可下调的逐轴急停及工艺包络，另查联合能力倍率和加速度临界区间，不改变实际选型输入。
     options 可用 ports 登记一侧外螺纹吸盘及另一侧接头，按最大唇径筛查并列出逐孔组单杯需求。
-    目录理论吸力不能代替联合额定值。cad_plan_opposed_ports 仅生成独立接口试片。
+    目录理论吸力不能代替联合额定值。接口试片另行独立生成。
     有能力输入时按最坏联合利用率试排，同型号跨孔位优化，再按四原则比较型号。不得据此起吊或采购。
     再用 页号/形状ID/段号 绑定 operation_anchor 和 count_anchor（兼容N款规格），可从 gap_anchor、play_anchor
     提取单侧间隙下限和横向总游隙上限。guide 可按包围盒中心偏移、水平偏转和轮廓误差试算全高直通导向。
@@ -455,47 +382,6 @@ def cad_plan_product_family(request: ProductFamily) -> dict[str, Any]:
     from .station_input import product_family
 
     return {"ok": True, **product_family(svc().policy, request)}
-
-
-def _shaft_report(shaft, source, box=None):
-    from ..errors import DOC_NOT_FOUND
-    from ..learn.port_envelope import review_shaft_envelope
-    from .thread_review import _source
-
-    try:
-        data = _source(svc().policy, source.file, (".step", ".stp"), source.expected_sha256)
-        return review_shaft_envelope(shaft, source, data, box)
-    except OSError as exc:
-        raise CadError(DOC_NOT_FOUND, "cannot read shaft STEP") from exc
-
-
-def _tip_review(part, approach, profiles, insert):
-    from ..approach_sheet import approach_sheet, fit_sheet
-    from ..tip_approach import review_tip
-
-    contact = review_tip(approach, profiles, insert)
-    contact["preview_svg"] = approach_sheet(part, approach, profiles, contact)
-    if contact["fit_study"]:
-        contact["fit_study"]["preview_svg"] = fit_sheet(part, contact)
-    return contact
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_inspect_spanner_flats(source: RingFile) -> dict[str, Any]:
-    """量测圆料轴套 STEP 的一对扳手平面、对边与连续弦宽区间。仅作几何筛查。"""
-    from .station_input import spanner_sleeve
-
-    return {"ok": True, **spanner_sleeve(svc().policy, source)}
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_plan_spanner_sleeve(request: SpannerSleeve) -> dict[str, Any]:
-    """按工具、公差和可用轴向空间反算直通光孔轴套的双扁位，按四原则比选并生成试画任务。可传 built 回读实体。"""
-    from .station_input import spanner_sleeve
-
-    return {"ok": True, **spanner_sleeve(svc().policy, request)}
 
 
 @mcp.tool(annotations=RO)
@@ -534,144 +420,12 @@ def cad_inspect_fastener_step(source: RingFile, reopened: RingFile | None = None
 
 @mcp.tool(annotations=RO)
 @safe
-def cad_plan_catalog_fastening(request: CatalogRequest) -> dict[str, Any]:
-    """从本地供应商规格表核对全牙内六角圆柱头螺钉、六角螺母，按整包成本和双侧空间选型。
-    可选 redesign 在原配副承压或有效牙不足且无合格组合时，保留工况试算单端与双端法兰替换。
-    step_models 可按目录键绑定外六角件 STEP，复核外形，按完整环面收紧支承范围后重新计算。
-    每份 UTF-8 文本绑定 SHA-256 与产品代号，格式见 through-fastening 工作流。仅公称试装，
-    不确认牙型配合、真实供货、承载或采购资格。"""
-    from .station_input import ring_plate
-
-    return {"ok": True, **ring_plate(svc().policy, request)}
-
-
-@mcp.tool(annotations=RO)
-@safe
 def cad_inspect_socket_step(source: RingFile, code: str | None = None, export_step: bool = False) -> dict[str, Any]:
     """量测内六角圆柱头 STEP，识别对边、两端倒角、槽口、槽底和附加几何。以头下为原点独立复建并对比试装库。
     可指定库件编码。export_step 只返回无附加几何且回读与样件匹配的局部坐标实体。不能证明螺纹或承载。"""
     from .socket_trials import review
 
     return dict(ok=True, **review(svc(), source, code, export_step=export_step))
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_screen_socket_catalog(request: SocketDemand) -> dict[str, Any]:
-    """从本地目录摘录筛查同头型粗牙内六角螺钉，检查扳手、全牙、质量和扭矩上界，返回试装输入。未证明预紧、材料等效或采购资格。"""
-    from .handoff_trial import read_socket_catalog
-
-    return {"ok": True, **read_socket_catalog(svc().policy, request)}
-
-
-@mcp.tool(annotations=WR)
-@safe
-def cad_prepare_catalog_assembly(request: CatalogRequest) -> dict[str, Any]:
-    """当前 SW 变更内，复算优选、导入两件外六角 STEP 并复开比对。要求空闲且无打开文档。
-    临时使用独立导入和节点模板后恢复设置。返回两件 SLDPRT 的摘要、板件任务、装配和图纸规格。
-    仅作试装，须继续建模、核查装配与螺纹区重叠。未授权采购或投产。"""
-    from .hex_trial import prepare
-
-    return prepare(svc(), request)
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_verify_catalog_assembly(request: CatalogRequest, capture: FastenCapture, interference: RingFile) -> dict[str, Any]:
-    """离线复核外六角试装。capture 提供原生装配结构及四件复开导出的 STEP，interference 绑定同一装配精确干涉 JSON。
-    核对实体、模型摘要、构型、逐孔位姿、干涉对象及体积。matched 只表示与预测相符，螺纹重叠仍待审。"""
-    from .hex_trial import verify
-
-    return verify(svc(), request, capture, interference)
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_plan_mate_plate(request: MateRequest) -> dict[str, Any]:
-    """按产品毫米 STEP 端面及通行要求反算配套板孔径和板幅，验贯通、支承、叠高并按四原则选板厚。
-    source 提供绝对路径、sha256 与外法向。built 可核对导出的本地实体。另给独立 ring 和
-    assembly_no 可生成双件试装。仅供复核，不证明强度或批准生产。"""
-    from .station_input import ring_plate
-
-    return {"ok": True, **ring_plate(svc().policy, request)}
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_rebuild_stepped_flange(request: SteppedFlange) -> dict[str, Any]:
-    """从法兰 STEP 反算参数并校核余壁。joint.fit 按最坏偏差试改两孔及台阶深度，built 核对本版坐标系。仅供试装。"""
-    return _flange_trial(request)
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_design_captive_flange(request: FlangeDesign) -> dict[str, Any]:
-    """由底板和带头接头 STEP、装配中心及偏差要求设计圆法兰。不接收旧法兰，built 仅复核输出。"""
-    return _flange_trial(request)
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_plan_flange_assembly(request: FlangeAssembly) -> dict[str, Any]:
-    """复算法兰四孔紧固，回读七实体并核对装配、图纸、明细和引线。只读试装，保留干涉。"""
-    from .flange_assembly import plan
-    return plan(svc(), request)
-
-
-@mcp.tool(annotations=WR)
-@safe
-def cad_prepare_flange_assembly(request: FlangeAssembly) -> dict[str, Any]:
-    """在空闲 SW 变更内复算并导入底板、接头及共用螺钉，复开三件后写入工作区。法兰、装配和图纸仍须分别构建。"""
-    from .flange_assembly import prepare
-    return prepare(svc(), request)
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_screen_flange_fasteners(request: FlangeFastening) -> dict[str, Any]:
-    """检查四孔紧固和内六角，测算接头浮动时的工具空间，可反算夹头直径与外露长度并逐孔复验。仅供诊断。"""
-    return _flange_trial(request)
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_check_socket_drive(request: SocketStudy) -> dict[str, Any]:
-    """对比内六角螺钉 STEP，检查对边误差、绕轴转角、偏心和直段，反算共用量规宽度范围。"""
-    return _flange_trial(request)
-
-
-def _flange_trial(request):
-    from .station_input import _bytes, _source_path
-    from ..stepped_flange import plan_flange
-
-    def load(item):
-        return _bytes(_source_path(svc().policy, item.file, (".step", ".stp")), 8 << 20, item.sha256)
-
-    try:
-        if isinstance(request, SocketStudy):
-            from ..socket_drive import study_socket_drive
-
-            return dict(ok=True, **study_socket_drive(request, load))
-        if isinstance(request, FlangeFastening):
-            from ..flange_fastening import screen_fastening
-
-            q = request.design
-            return dict(ok=True, **screen_fastening(request, load(q.joint.plate), load(q.joint.insert), load,
-                                                    load(q.built) if q.built else None))
-        if isinstance(request, FlangeDesign):
-            from ..design_flange import design_flange
-
-            return dict(ok=True, **design_flange(request, load(request.joint.plate), load(request.joint.insert),
-                                                 load(request.built) if request.built else None))
-        return dict(ok=True, **plan_flange(
-            request, load(request.source), load(request.built) if request.built else None,
-            plate=load(request.joint.plate) if request.joint else None,
-            insert=load(request.joint.insert) if request.joint else None))
-    except ImportError as exc:
-        from ..errors import CAPABILITY_UNSUPPORTED
-        raise CadError(CAPABILITY_UNSUPPORTED, "requires offline geometry support") from exc
-    except (ValueError, RuntimeError, ArithmeticError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
 
 
 @mcp.tool(annotations=RO)
@@ -695,278 +449,6 @@ def cad_plan_ring_plate(request: RingRequest) -> dict[str, Any]:
     from .station_input import ring_plate
 
     return {"ok": True, **ring_plate(svc().policy, request)}
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_design_hollow_insert(request: InsertDesign) -> dict[str, Any]:
-    """按一至三段外径及直孔或轴通过要求设计中空套件，可选单端扩口。无需参考模型。
-    尺寸单位 mm。bore_mm 和 passage 二选一。按固定轴向站位核算偏心与最薄径向壁厚。seat 可复核装入方向和承托环。
-    单段直套可用 end_chamfer 指定两端内外四处 45° 倒角尺寸及最大退让量，最薄壁要求也适用于剩余平环。
-    pilot_search 在两段五倒角定位套上按游隙、余壁、支承与安装间隙反算颈径，和 outer_choices 互斥。
-    seat.shoulder 可核算肩根圆角与座孔入口 45° 倒角的避让，pilot 追加径向游隙及有效配合长度限制。
-    两段带法兰定位套用 locator_chamfer 和 seat 核算五处 45° 倒角、剩余直段及支承环。
-    axial_stack 在固定外径及低 X 端的单段直套中按装配总高极限及最短直段筛选给定长度。
-    axial_stack.offers 可改用逐项总长公差和报价，先筛两侧总高余量及最短直段，再比较单价、制造及安装排序。
-    outer_choices 可给出含原方案的外径组合及同口径单价，满足约束后按单价和改动段数择优。
-    不可行时仅返回约束诊断。可行时离线回放 SW 零件指令并规划复核工程图。未验证强度及变形。"""
-    from ..adapters.solidworks.hollow_insert import compile_insert
-    from ..errors import CAPABILITY_UNSUPPORTED
-    from ..hollow_insert import hollow_solid
-
-    try:
-        request, result, profiles = select_insert(request)
-        if request.seat:
-            from ..insert_seat import verify_seat
-
-            verify_seat(request, result["seat_review"])
-        if profiles:
-            insert = hollow_solid(profiles)
-            if request.seat:
-                from ..insert_seat_sheet import seat_sheet
-
-                result["seat_review"]["preview_svg"] = seat_sheet(request, result, profiles)
-            if request.approach:
-                result["tip_approach"] = _tip_review(request.part, request.approach, profiles, insert)
-            result["solidworks"] = compile_insert(request, profiles, insert, stack_review=result.get("stack_review"),
-                                                  pilot_selection=result.get("pilot_selection"))
-        return dict(ok=True, **result)
-    except ImportError as exc:
-        raise CadError(CAPABILITY_UNSUPPORTED, "requires offline STEP geometry support") from exc
-    except (ValueError, ArithmeticError, RuntimeError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_extract_shaft_envelope(obstacle: str, source: ShaftStep, solidworks_plan: bool = False,
-                               drawing: PortSheet | None = None,
-                               drawing_evidence: TurnedEvidence | None = None,
-                               insertion_neighbor: ShaftStep | None = None,
-                               thread_companion: ThreadCompanion | None = None,
-                               previous_revision: PreviousRevision | None = None) -> dict[str, Any]:
-    """从装配零位沿 X 的单实体 STEP 提取同轴外圆柱和锥段。整件差集无残余才返回试算轴包络。solidworks_plan 可离线回放车削、铣平、钻孔及同轴圆边倒圆，双向差集通过后返回指令。drawing 可按回放实体生成 A3 双剖面复核图。drawing_evidence 可按 A4 采购图核对材料、版次和指定标注。insertion_neighbor 在回放件局部坐标内检查固定邻件 STEP 与移动件外径扫掠体。thread_companion 复核配作图及简化螺纹区。previous_revision 比较同端对齐的旧版 STEP 和采购图，禁止自动替换。"""
-    from ..errors import CAPABILITY_UNSUPPORTED, DOC_NOT_FOUND
-    from ..learn.port_envelope import extract_shaft_envelope
-    from .thread_review import _source
-
-    try:
-        data = _source(svc().policy, source.file, (".step", ".stp"), source.expected_sha256)
-        if drawing_evidence and not drawing:
-            raise ValueError("drawing_evidence requires drawing")
-        if insertion_neighbor and not (drawing_evidence and drawing_evidence.mating_land
-                                       and drawing_evidence.mating_land.insertion_profile):
-            raise ValueError("insertion_neighbor requires mating_land.insertion_profile")
-        if thread_companion and not (insertion_neighbor and drawing_evidence.external_thread):
-            raise ValueError("thread_companion requires insertion_neighbor and external_thread")
-        if previous_revision and not (drawing_evidence and drawing_evidence.external_thread):
-            raise ValueError("previous_revision requires drawing_evidence.external_thread")
-        report = extract_shaft_envelope(obstacle, source, data)
-        if solidworks_plan or drawing:
-            from ..adapters.solidworks.turned_step import replay_turned_step
-
-            plan = replay_turned_step(report["shaft"], source, data)
-            if solidworks_plan:
-                report["solidworks"] = plan
-            if drawing:
-                from ..turned_sheet import turned_sheet
-
-                pdf = (_source(svc().policy, drawing_evidence.file, (".pdf",), drawing_evidence.expected_sha256)
-                       if drawing_evidence else None)
-                neighbor = None
-                if insertion_neighbor:
-                    neighbor = (insertion_neighbor, _source(svc().policy, insertion_neighbor.file,
-                                                          (".step", ".stp"), insertion_neighbor.expected_sha256))
-                companion = None
-                if thread_companion:
-                    companion = (thread_companion, _source(svc().policy, thread_companion.file,
-                                                          (".pdf",), thread_companion.expected_sha256))
-                report["drawing"] = turned_sheet(drawing, source, plan, drawing_evidence, pdf, neighbor, companion,
-                                                 native_layout=solidworks_plan)
-                land = drawing_evidence.mating_land if drawing_evidence else None
-                if land and land.hollow_insert and report["drawing"]["status"] == "review_only":
-                    from ..hollow_insert import hollow_solid, insert_profiles
-
-                    profiles = insert_profiles(land)
-                    insert = hollow_solid(profiles)
-                    report["drawing"]["mating_fit"]["hollow_insert"] = profiles
-                    if approach := land.hollow_insert.approach:
-                        report["drawing"]["mating_fit"]["tip_approach"] = _tip_review(
-                            land.part, approach, profiles, insert)
-                    if solidworks_plan:
-                        from ..adapters.solidworks.hollow_insert import compile_insert
-
-                        plan["insert_part"] = compile_insert(land, profiles, insert)
-                if previous_revision:
-                    prev = previous_revision
-                    old_data = _source(svc().policy, prev.source.file, (".step", ".stp"), prev.source.expected_sha256)
-                    old_pdf = _source(svc().policy, prev.purchase.file, (".pdf",), prev.purchase.expected_sha256)
-                    old_report = extract_shaft_envelope(obstacle, prev.source, old_data)
-                    old_plan = replay_turned_step(old_report["shaft"], prev.source, old_data)
-                    report["drawing"]["revision_review"] = compare_revision(
-                        prev, old_data, old_pdf, old_report, old_plan, source, data, report, drawing, drawing_evidence, pdf,
-                        neighbor=neighbor, plan=plan)
-                if solidworks_plan:
-                    from ..adapters.solidworks.turned_drawing import compile_turned_review
-
-                    plan["drawing"] = compile_turned_review(plan, report["drawing"], drawing, drawing_evidence)
-        return dict(ok=True, **report)
-    except ImportError as exc:
-        raise CadError(CAPABILITY_UNSUPPORTED, "requires offline STEP geometry support") from exc
-    except OSError as exc:
-        raise CadError(DOC_NOT_FOUND, "cannot read shaft STEP") from exc
-    except (ValueError, OverflowError, RuntimeError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_review_shaft_envelope(shaft: FittingShaft, source: ShaftStep) -> dict[str, Any]:
-    """只读核对随动轴 STEP 在装配零位是否完全落入分段外包络。返回突出实体体积与范围，不推断来源真实性。"""
-    from ..errors import CAPABILITY_UNSUPPORTED
-
-    try:
-        return dict(ok=True, **_shaft_report(shaft, source))
-    except ImportError as exc:
-        raise CadError(CAPABILITY_UNSUPPORTED, "requires offline STEP geometry support") from exc
-    except (ValueError, OverflowError, RuntimeError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_plan_port_body(request: PortBody, depth: PortDepthWindow | None = None,
-                       solidworks_plan: bool = False, drawing: PortSheet | None = None,
-                       flat: PortFlatSearch | None = None, shaft_step: ShaftStep | None = None) -> dict[str, Any]:
-    """按参数生成车削交叉孔复核件，无需参考文件。depth 可搜索指定孔末段直壁长度。
-    flat 可单独试选径向孔铣平面距，检查座面外径、名义及正负偏差样点。仅提供 flat.stock_diameters_mm 时可改车削外径。
-    flat.installation 可按零位零件坐标复核轴向行程内的连杆与接头包围盒。axial_tip 可补充固定工件端部外包络，fitting_shaft 可补充随动轴外包络。
-    shaft_step 可对照随动轴单实体 STEP，实体超出外包络或邻件盒时停止出图。
-    ports[].tap 可选，检查攻牙余量、交叉孔对牙区的切入和隔离余壁。
-    drawing 给出图号和标题时按候选输出 A3 剖面与孔表。仅考虑该段长度偏差和钻尖全角。其他尺寸固定，未验证螺纹、外壁、承压和密封。"""
-    from ..errors import CAPABILITY_UNSUPPORTED
-    from ..learn.port_body import plan_ports
-
-    try:
-        verification = None
-        if shaft_step:
-            installation = flat.installation if flat else None
-            shaft = installation.fitting_shaft if installation else None
-            if not shaft:
-                raise ValueError("shaft_step requires flat.installation.fitting_shaft")
-            verification = _shaft_report(shaft, shaft_step, installation.fitting_neighbours_mm[shaft.obstacle])
-        if verification and verification["issues"]:
-            report = dict(issues=verification["issues"], candidate=None, production_release=False,
-                          scope="shaft_step_review", flat_search=None)
-            body = None
-        else:
-            report, body = plan_ports(request, depth, flat=flat)
-        if verification:
-            report["shaft_step"] = verification
-        candidate = PortBody.model_validate(report["candidate"]) if report["candidate"] else request
-        if drawing:
-            report["drawing"] = port_sheet(candidate, report, drawing, body)
-        if solidworks_plan:
-            from ..adapters.solidworks.port_body import replay_candidate
-
-            if report["issues"]:
-                plan = dict(status="withheld", reasons=report["issues"], operations=[], executed=False)
-            else:
-                plan = replay_candidate(candidate, body)
-            report["solidworks"] = plan
-        return dict(ok=True, **report)
-    except ImportError as exc:
-        raise CadError(CAPABILITY_UNSUPPORTED, "requires offline geometry support") from exc
-    except (ValueError, OverflowError, RuntimeError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_review_port_body(file: str, expected_sha256: str, request: PortBody,
-                         solidworks_plan: bool = False, drawing: PortSheet | None = None) -> dict[str, Any]:
-    """按中心 X 轴圆料、铣平面和分段钻孔重建 STEP 名义几何，核对指定连通、隔离和钻尖余壁。
-    直段长度不含钻尖。坐标单位 mm。按光孔对照 STEP。可选 ports[].tap 复核攻牙包络，不推断牙型、公差、密封性或流量。
-    solidworks_plan 可离线生成并回放 SW 特征指令，不连接 CAD。drawing 可输出 A3 剖面与孔表。"""
-    from ..errors import CAPABILITY_UNSUPPORTED, DOC_NOT_FOUND
-    from ..learn.port_body import review_ports
-    from .thread_review import _source
-
-    try:
-        data = _source(svc().policy, file, (".step", ".stp"), expected_sha256)
-        report = review_ports(request, data)
-        if drawing:
-            report["drawing"] = port_sheet(request, report, drawing)
-        if solidworks_plan:
-            from ..adapters.solidworks.port_body import prepare_port_plan
-
-            report["solidworks"] = prepare_port_plan(request, expected_sha256, data, report)
-        return dict(ok=True, sha256=expected_sha256, **report)
-    except ImportError as exc:
-        raise CadError(CAPABILITY_UNSUPPORTED, "requires offline STEP geometry support") from exc
-    except OSError as exc:
-        raise CadError(DOC_NOT_FOUND, "cannot read port body STEP") from exc
-    except (ValueError, OverflowError, RuntimeError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_plan_drill_backing(part: PartSpec, drawing: DrawingSpec, request: BackingStudy) -> dict[str, Any]:
-    """按矩形工件唯一的钻尖穿出孔组和图样板厚公差，反算贴合式通孔避让垫板。仅覆盖该组钻削。
-    以垫板最薄处为轴向净空，假设下方障碍不伸入避让孔。按最大许可出口和偏心核径向间隙。
-    按风险、总成本、制造及安装难度比较候选。workpiece 和 built 可给出工件和垫板原位导出 STEP
-    的绝对路径和 sha256，核对工件钻尖出口、垫板双向差集、逐孔避让和名义重叠体积。
-    assembly 还需当前变更内两份原生零件文件名及摘要，生成固定工件、可编辑偏移坐标系定位垫板的试装
-    和带明细表、序号的工程图规格。用 cad_check_native_step 复核两件，再查夹紧、排屑和实际空间，禁止直接投产。"""
-    from .station_input import drill_backing
-
-    return {"ok": True, **drill_backing(svc(), part, drawing, request)}
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_plan_drill_route(part: PartSpec, group: str, request: DrillRoute) -> dict[str, Any]:
-    """矩形板同一进刀面的圆孔组，复算钻尖极限并检查固定装夹下的进退刀和连续横移。
-    入口面为零，沿外法向为正。平面按零件 XYZ 去掉法向轴，保留其余两轴正向。夹具和支承按矩形最高包络，
-    刀柄各段从最小起距向外按最大直径延伸。nodes_mm 的 0 为起终点，余按孔实例顺序编号。
-    反算在这些节点间走直线、原路可回退的最小共用抬刀高度。仅首次到孔钻削。给 trial_prefix 且主选降低抬刀时，
-    返回夹具与横移净空对照包络试装规格，供精确干涉复验。
-    水平单板上方进刀且直接三点承托时，可传 loads 和各方案 contacts，压点和支点按同名 bounds 核对。
-    按每孔正反向载荷、接触误差及承压限值反算各压点共用设定力范围。可同时传 loads.side 和各 contacts.edges，
-    在 bounds 覆盖 StopA、StopB、StopX、PushX、PushY，复核横向力、扭矩和附加倾覆。fixture_drawing 按工件名和摘要
-    生成主选方案的量规、装配和试装图规格。gauge_drawings 按量规型号和单套用量生成配套图规格。
-    各方案可同时给 arm，按负 Y 侧直推导向滑台的悬臂试算调压范围、回程及截面并生成 arm_drawing。
-    压点同排，同名 bounds 覆盖闭合压臂，Drive_加压点名覆盖后端安装区和驱动。
-    grid_n 仅为竖向范围，驱动可达档见 arm.feasible_commands_n。
-    各方案同时给 arm.mount 可按双钉直压盲螺纹座查完整牙、钻尖余壁、工具间距及偏载预紧窗口，生成 seat_drawing。
-    每方案一种螺钉和一种工艺，费用计入总价。仅试装，不含真实螺钉、防松验证和导向副。
-    各方案同给 unload 可试算回 home 后直线停刀、竖直开夹、工件先升再沿正 Y 直出的高度窗口。
-    三挡两推均可沿外法向直退时，各方案同给 unload.edge_release，按全程扫掠和保持位置复算。
-    侧挡同名 bounds 仅含随动件，固定座另列。fixture_trial.unload_poses 给出开夹、抬升、退出三套备选试装规格。
-    仅验所给包络，另核侧向松开、夹爪和机架、实际行程、失压保持与联锁。
-    另核侧向限位、扭矩、挠度、排屑和机床，禁止直接下机。"""
-    try:
-        if request.fixture_drawing:
-            from ..changeset import _sha256
-            ref = request.fixture_drawing.workpiece
-            session = svc()._session()
-            path = svc()._work_file(ref.file, session=session)
-            if path.parent != session.work or _sha256(path) != ref.sha256:
-                raise ValueError("fixture workpiece digest or location changed")
-        return {"ok": True, **plan_drill_route(part, group, request)}
-    except ValueError as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_plan_mount_shift(request: MountShift) -> dict[str, Any]:
-    """按平行安装面的厚度变化更新试装副本的背面实例、孔入口与贯穿孔深度。未执行 CAD，须另查贴合和干涉。"""
-    try:
-        return plan_mount_shift(request)
-    except ValueError as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
 
 
 @mcp.tool(annotations=RO)
@@ -1032,81 +514,6 @@ def cad_audit_tap_overlaps(request: TapAudit) -> dict[str, Any]:
 
 @mcp.tool(annotations=RO)
 @safe
-def cad_plan_panel_ends(parts: list[PartSpec], assembly: AssemblySpec,
-                        adjustable: dict[str, Literal["left", "right"]],
-                        clearance_mm: Allowance, tolerance_stack_mm: Allowance,
-                        max_trim_mm: Allowance, min_wall_mm: Allowance) -> dict[str, Any]:
-    """按相邻包络缩短固定封板，保持装配孔位和缺口圆角位置。adjustable 按实例 ID 指定局部 X 左或右端。
-    板长用 Length，首孔距左边用 HoleX，左侧缺口宽用 NotchWidth。净空、总偏差、最大缩边和孔边余量单位为 mm。
-    输出沿用输入名称及图号，仅限独立试验副本。覆盖、受力、公差依据和原生干涉另核。"""
-    try:
-        models, result, report = fit_panel_ends(
-            parts, assembly, adjustable=adjustable, clearance_mm=clearance_mm,
-            tolerance_stack_mm=tolerance_stack_mm, max_trim_mm=max_trim_mm, min_wall_mm=min_wall_mm)
-    except ValueError as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-    return dict(ok=True, requires_review=True, native_executed=False, **report,
-                parts=[p.model_dump(mode="json", exclude_none=True) for p in models],
-                assembly=result.model_dump(mode="json", exclude_none=True))
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_plan_counterbore_pads(request: CounterborePads) -> dict[str, Any]:
-    """为居中矩形板沿 X 的单排顶面沉孔在两侧局部加宽，保持孔系及端部。可保留四角等距倒角。
-    给出余壁与误差预算、单侧增高上限、每孔允许的轴向半跨、根部半径及网格步距，单位 mm。
-    先按余壁求增高，再核算含圆角的最短合格平台。trial 仅供独立建模，须复核工位、强度、工艺和安装。"""
-    try:
-        return dict(ok=True, **plan_counterbore_pads(request))
-    except ValueError as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_inspect_saved_coupler(file: str, source_sha256: HandoffDigest,
-                              joint: ForkJoint | None = None) -> dict[str, Any]:
-    """只读检查 SW 零件保存的显示采样，按局部 Z 轴推断同轴双六角挡肩的试验包络，不启动 CAD。
-    输入绝对路径和原件摘要。可给同一基准的 fork_joint 核对颈部、窗口、挡肩。外接圆直径向上取至 0.001 mm。
-    仅用于筛查低估风险，须复核当前构型、原生实体、位姿与公差。不能据此消除型号冲突或放行。"""
-    from .station_input import inspect_saved_coupler
-
-    try:
-        return {"ok": True, **inspect_saved_coupler(svc().policy, file, source_sha256, joint)}
-    except ValueError as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_check_pickup_surface(request: PickupSurface) -> dict[str, Any]:
-    """用同配置产品 STEP 和两工位的双杯配准复核纯平移。查各件几何差异反例和杯口完整圆盘至平面内外边界的余量。
-    在共面、同径、对称改距前提下筛查新座板孔距。原位和最近候选另查两站唇缘射线。未发现反例不能证明对称。
-    可选 seat_trial 按两头相同的座板生成新制 STEP 试件，双孔沿本地 X 排列，沿 -Y 伸出。仅检查孔位与实体改动。
-    可选 vacuum 按起点头的水平搬运位姿、产品实体质量和工况核对各孔距的单杯偏载、压差和失源时段。最近几何候选不代表选型通过。
-    vacuum.total_reference.alternative 可复核旧总重是否可能重复计入另一规格的主体，不把对照件加入搬运质量。
-    vacuum.reselection 按两端完整支承面、偏载和摩擦假设重筛目录与孔距。单列对照质量和分时动作，给定压差下反算孔距范围内的理想直径下界与可容外径上界。仅供试验。
-    redesign 逐档核对新制座板，through_pilot 允许同规格两端共用贯穿底孔。联合重选时只按原工况筛选试件，不用降载或分时对照替代。
-    不验证座板、动态干涉、实际吸附、承载或运动安全。"""
-    from .station_input import _part_export
-    from ..learn.pickup_surface import check_surface
-    from ..learn.step_pair import _read
-    try:
-        policy = svc().policy
-        solids = {k: _read(_part_export(policy, ref)) for k, ref in request.products.items()}
-        seat = _read(_part_export(policy, request.seat_trial.seat)) if request.seat_trial else None
-        ref = request.vacuum.total_reference if request.vacuum else None
-        alternate = _read(_part_export(policy, ref.alternative.source)) if ref and ref.alternative else None
-        return {"ok": True, **check_surface(request, solids, seat=seat, alternate=alternate)}
-    except ImportError as exc:
-        from ..errors import CAPABILITY_UNSUPPORTED
-        raise CadError(CAPABILITY_UNSUPPORTED, "cup checks require offline geometry support") from exc
-    except (ValueError, ArithmeticError, RuntimeError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-@mcp.tool(annotations=RO)
-@safe
 def cad_check_round_stock(request: StockCheck, section: RoundSection | None = None) -> dict[str, Any]:
     """核对圆管、棒料及工序。section 可按 STEP 摘要和外圆柱面在三处核对指定内外径。局部截面不确定采购形式。"""
     result = check_stock(request)
@@ -1143,41 +550,6 @@ def cad_plan_edge_stock(request: EdgeStock) -> dict[str, Any]:
 
 @mcp.tool(annotations=RO)
 @safe
-def cad_plan_radial_pockets(request: RadialPocketStudy) -> dict[str, Any]:
-    """试筛均布梯形单腔或带中肋的矩形双腔。按圆角与厚度链复核切除惯量及条带比，可核对轮缘、相邻腔和圆孔投影余壁。整盘和中肋刚度需另核。"""
-    try:
-        return plan_radial_pockets(request)
-    except ValueError as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_compare_rotary_payloads(request: PayloadStudy) -> dict[str, Any]:
-    """按工位枚举互斥装载状态，对同位增载的两套回转装配分别检查惯量降幅和候选质心偏轴距离。仅供试算。"""
-    return compare_rotary_payloads(request)
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_compare_rotary_groups(request: RotaryComparison) -> dict[str, Any]:
-    """同轴同安装位逐一配对两套随动件，按候选减基线给出质量和惯量变化。指定降幅时另算相同惯量预算，负值为缺口。仅供试算。"""
-    return compare_rotary_groups(request)
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_compare_rotary_options(request: InertiaStudy) -> dict[str, Any]:
-    """同材料、同位姿、同毛坯的减重试算。按整组惯量降幅和径向重心位移筛选，优先追加去料最少的方案。
-    trial 是从 0 起的候选下标。不会验证毛坯、接口、刚度、强度、动平衡或加工成本，须复建复验。"""
-    try:
-        return compare_rotary_options(request)
-    except ValueError as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-@mcp.tool(annotations=RO)
-@safe
 def cad_plan_assembly_revision(request: AssemblyRevision) -> dict[str, Any]:
     """按独立实例清单替换同一装配规格内所有直接引用。阵列按实际展开名核对。
     返回新图号试装规格，不改原档。须复核子装配、实际文件、构型、基准、干涉与明细。"""
@@ -1194,49 +566,6 @@ def cad_plan_rotary_layout(request: RotaryLayout) -> dict[str, Any]:
     返回可供 cad_build_assembly 试装的 assembly 规格，须另验零件来源、安装、干涉与运动净距。"""
     try:
         return plan_rotary_layout(request)
-    except ValueError as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_plan_groove_joint(request: GrooveJoint, seat: DrawingJob, post: DrawingJob,
-                          screws: ScrewScreen | None = None,
-                          tooling: CounterboreTooling | None = None) -> dict[str, Any]:
-    """按贯穿直槽、反面沉孔及柱端盲螺纹孔组推算固定装配和安装位，输入两份零件出图任务。
-    post_width_axis 为柱宽局部轴，width_direction 指该轴对底座槽宽轴的正负方向。由图纸读取带符号偏差。
-    可选 screws 提供同族候选与误差依据，安装位和盲孔牙深取自两件。攻牙及底孔误差须分别覆盖图示偏差。配合或候选筛选失败时 assembly 为空。
-    post_cross_webs 逐对复核立柱盲孔和正交通孔。指定 min_cross_web_mm 后，无法判定的孔对阻止装配。cross_position 按孔组径向偏移及基准转换核对净距下界。
-    可选 tooling 针对共同沉孔通道，联合检查螺钉随动和固定螺钉时工具单独退出。
-    tooling.neighbors 可提供邻件外廓盒，逐孔筛查工具包络后比价。
-    tooling.alternate_follow_mm 可另比较最多八个行程，follow_comparison 不改变原试装。
-    仅作试装规划，另验原生干涉、孔壁、紧固、工艺和载荷。"""
-    try:
-        return plan_groove_joint(request, seat, post, screws=screws, tooling=tooling)
-    except ValueError as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_plan_groove_options(request: GrooveOptions) -> dict[str, Any]:
-    """按 groove_fit 输入以 step_mm 分配所需收紧量。默认冻结柱宽、固定最大槽宽。
-    allow_outer_limit_change 允许收紧最大槽宽来限制总间隙。同步允许 allow_post_change 时也可提高最小柱宽。
-    require_original_post 和 require_original_groove 分别要求兼容原柱和原槽。先筛互换要求和最小可加工公差带。
-    配对报价按四个成品极限尺寸匹配，人民币分计价。
-    可行组合报价齐全时按批量总价排序，否则优先保留两件中较低的公差带保留比例。仅供试算。"""
-    try:
-        return plan_groove_options(request)
-    except ValueError as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_plan_socket_trial(request: SocketTrial) -> dict[str, Any]:
-    """联合筛选平底沉孔螺钉和单柄六角工具，输出公称光杆与直入工具的试装规格。仅检查共同沉孔通道。"""
-    try:
-        return plan_socket_trial(request)
     except ValueError as exc:
         raise CadError(SPEC_INVALID, str(exc)) from exc
 
@@ -1738,16 +1067,6 @@ def cad_measure_screw_geometry(file: str, configuration: str | None = None) -> d
 
 @mcp.tool(annotations=RO)
 @safe
-def cad_plan_face_delta(probe: FaceProbe, prior: FaceProbe, readback: ProbeReadback,
-                        tolerance_mm: Radius) -> dict[str, Any]:
-    """仅规划平面差异测量。传入本次探测请求、上次原始请求和成对保存的 cad_measure_face_clearance 结果。
-    原件及 STEP 摘要、构型、法向、坐标与预期半径一致时按本次公差复核旧读数。
-    measure 为需交回 cad_measure_face_clearance 的测点，空值表示无新增测点。未查验当前文件或历史来源。"""
-    return {"ok": True, **probe_delta(probe, prior, readback, tolerance_mm)}
-
-
-@mcp.tool(annotations=RO)
-@safe
 def cad_measure_face_clearance(file: str, probe: FaceProbe, tolerance_mm: Radius) -> dict[str, Any]:
     """只读复开工作区已关闭的 SW 单实体，核对零件坐标中平面各点到最近边界的距离。
     probe 取自 pickup.native_probes。比较传入的 STEP 预期半径，核对原生摘要、构型和每点偏差。
@@ -1761,35 +1080,6 @@ def cad_measure_mass_frame(file: str, configuration: str | None = None) -> dict[
     """只读复开已关闭的工作区单实体零件，核对重心和体积。返回零件坐标系重心 mm 与质心惯量对角项 kg·m²。
     以均匀密度计算惯量，多构型须明确指定，不证明实际材料或质量分布。"""
     return svc().measure_mass_frame(file, configuration)
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_trial_axial_adjustment(request: AxialTrial) -> dict[str, Any]:
-    """按装配快照试调一个实体，保留同一零件内的其他实体。只读，不启动 CAD。
-    用原生实例全路径和装配系包围盒 body_bounds_mm 唯一定位。origin_mm、单位 axis 均在装配系。
-    offsets_mm 是相对原位的非零轴向位移，自动加原位。可选 signed_lead_mm 为绕正轴每转的有符号位移，
-    缺省仅平移。按全转动圆柱包络与 screen_distance_mm 筛选邻件，exports 给本地构型 STEP。
-    缺件见 missing_exports。按 poses 顺序查 samples。可选 ring 将虚拟圆环置于指定偏移处的实体轴向中点。
-    按 outside_mm 输入顺序选首个满足静态留量且制图规则无警告的方案，readback 可对照生成的 STEP。
-    ring.withdrawals_mm 给从该试算位向两侧抽出的有符号行程，逐侧核对完整环形扫掠及新进入的邻件。
-    fork 可独立按六角对边试算开口检具直线退出与定轴摆角，offset_mm 要选已试位置。
-    fork.outside_margin_mm 可逐方向延长退出行程，直至开口端越过全装配投影并留余量。仅核对本次装配范围。
-    fork.alternate_leads_mm 追加导程假设，null 表示纯平移。cover_flats_only 按实际两对边的完整跨度核对短开口端。
-    不同假设允许不同进退方向，未证明扭矩、螺纹联动或手柄可操作性。
-    静态试算不能证明连续无干涉、可调、可锁紧或可生产。"""
-    from .station_input import trial_axial_adjustment
-    return dict(ok=True, **trial_axial_adjustment(svc().policy, request))
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_recheck_placed_solids(request: PlacedPair) -> dict[str, Any]:
-    """按已核装配快照复算两件静态重叠。工作区提供两份 SW 零件副本，instance 为原生完整实例路径。
-    同一 SW 会话逐件只读打开，核实构型和实体包围盒，按两种顺序求交。可选 export 对齐 STEP 体积顺序。
-    重叠体积不一致见 volume_disagreement。原生实体下标从 0 开始，STEP 序号从 1 开始，不明确则留空。
-    未复现装配级切除或变形。无正体积不代表间隙合格，也不能消除已有共享内部点冲突。"""
-    return svc().recheck_placed_solids(request)
 
 
 @mcp.tool(annotations=RO)
@@ -1864,18 +1154,6 @@ def cad_change_writeback(confirm: bool = False) -> dict[str, Any]:
 
 @mcp.tool(annotations=RO)
 @safe
-def cad_trial_seat_extension(request: SeatExtension) -> dict[str, Any]:
-    """按居中孔排与开口气缸座反算新毛坯后缘，联选支承条。只读，单位 mm。
-    孔排对应座局部 -Y，开口 +X，保持前端和孔坐标不动。逐站限制后缘增量，保留槽宽冲突。
-    仅适用于背缘至槽底为完整平面的新座。试算按少改座、少用支承条材料排序，未验强度及成本。"""
-    try:
-        return {"ok": True, **trial_seat_extension(request)}
-    except ValueError as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-@mcp.tool(annotations=RO)
-@safe
 def cad_measure_mounting_seats(source: RingFile, access: SeatAccess | None = None) -> dict[str, Any]:
     """从单实体 STEP 识别两端有平座的连续圆通孔，量夹厚、轴向外形和两侧有效搭边。只读。
     access 可按实测座面、同坐标邻件与分段工具包络查直进直退全行程，单列径向余隙风险。
@@ -1897,17 +1175,6 @@ def cad_plan_metering(request: MeteringStudy) -> dict[str, Any]:
         return {"ok": True, **plan_metering(request)}
     except ValueError as exc:
         raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_check_ports(assembly: str, required: list[PortSite]) -> dict[str, Any]:
-    """只读核对已保存的 SolidWorks 装配中平面气口及带端部倒角的接头。
-    body、fitting 指顶层实例。入口与 inward 用缸体局部坐标，seat_mm、stem_axis 用接头局部坐标。
-    两轴均指向孔内。尺寸为 mm，bore_mm、land_mm、stem_mm、tip_mm、shoulder_mm 为直径。
-    roll_axis 指穿过缸体原点的局部轴。至少两个接口同意同一修正才返回试算姿态，不改模型。
-    保留全部干涉与 hold。光面重叠相符不代表螺纹、密封、接线、运动和安装可用。"""
-    return check_ports(svc(), assembly, required)
 
 
 @mcp.tool(annotations=RO)
@@ -1970,32 +1237,6 @@ def cad_check_counterbore_shoulders(assembly: str, required: list[MountingSite])
     shoulders_matched 核对环面，walls_matched 核对完整孔壁或声明的偏心圆槽轮廓。计划外开口或无法测量时保留 hold。
     不验证螺钉接触、承载、装配加工或工具通道，不改变已有安装位及发布检查。"""
     return svc().check_counterbore_shoulders(assembly, required)
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_plan_seat_tail(request: TailRequest) -> dict[str, Any]:
-    """反面沉孔跨过底槽侧边时，试算将尾端两侧凸边全宽铣至槽底。只读，单位 mm。
-    从尾端向内量孔心、最近受保护支承边界，给定孔缘及支承余量和长度步距 pitch_mm。
-    沉孔原深从未铣低的外缘计，孔肩和对面的贴合面保持不变。可填螺钉头及垫片最大总高。
-    仅适合同一排等径等深孔。结果保留 hold，须另核强度、公差、头部与装拆空间。"""
-    return {"ok": True, **plan_seat_tail(request)}
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_plan_insert_cover(assembly: AssemblySpec, parts: list[PartSpec], insert: str, cover: str,
-                          contact_face: Literal["top", "bottom"], opening: tuple[float, float, float],
-                          params: dict[str, Any]) -> dict[str, Any]:
-    """只读试算平底孔嵌件与矩形平板 U 口的自由态重叠。装配用 part: 引用，声明 insert_sites。
-    insert 和 cover 填实例名，contact_face 是封板局部接触面，opening 是装配坐标系预期开口单位方向。
-    params 按 insert_fit 给四组名义尺寸及上下偏差，可另给整组六个封板参数交叉检查。
-    贴底、朝向、位置或尺寸不符时返回 hold。planned 仅供几何复核，不代表密封合格或允许投产。"""
-    from ..insert_cover_plan import plan_insert_cover
-    try:
-        return {"ok": True, **plan_insert_cover(assembly, parts, insert, cover, contact_face, opening, params)}
-    except ValueError as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
 
 
 @mcp.tool(annotations=RO)
@@ -2066,74 +1307,6 @@ def cad_check_annular_support(request: LipContact) -> dict[str, Any]:
     try:
         return {"ok": True, **check_annular_support(request)}
     except ValueError as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_check_port_seat(request: PortSeat) -> dict[str, Any]:
-    """以装配姿态复核接头肩面与宿主安装平面。center_mm 为孔轴与该平面交点，outward 指向外侧。
-    从公称杆径圆柱的邻接面测轴向肩隙及实际共面面积。仅适用于直圆柱接平肩。投影面积和公称区交叠都不能证明贴合。
-    neighbors 可筛查在特定转角、所有插入深度均受固定邻件阻挡的情况。找不到证据也不能判为可安装。"""
-    from .step_change import _load
-    from ..learn.port_seat import port_contact
-
-    policy = svc().policy
-    try:
-        return dict(ok=True, **port_contact(request, _load(policy, request.host), _load(policy, request.fitting),
-                                            lambda ref: _load(policy, ref)))
-    except ImportError as exc:
-        from ..errors import CAPABILITY_UNSUPPORTED
-        raise CadError(CAPABILITY_UNSUPPORTED, "STEP geometry support required") from exc
-    except (ValueError, RuntimeError, ArithmeticError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_plan_saddle_joint(request: SaddleJoint) -> dict[str, Any]:
-    """按夹片通孔、接收件直底孔和安装姿态，核算螺钉头靠近折弯处的支承、干涉和伸入量。
-    outward 从接收件指向螺钉头。按外包圆柱试算，候选横移同时改变两件孔位。可输出单孔对新毛坯试件。
-    collars 在原孔位核对阶梯垫圈、装反风险和间隙闭合后的孔深，输出试件规格及 STEP。
-    不能确认螺纹、预紧力、变形或整机安全。"""
-    from .step_change import _load
-    from ..learn.saddle_joint import inspect_joint
-
-    policy = svc().policy
-    try:
-        return dict(ok=True, **inspect_joint(request, lambda ref: _load(policy, ref)))
-    except ImportError as exc:
-        from ..errors import CAPABILITY_UNSUPPORTED
-        raise CadError(CAPABILITY_UNSUPPORTED, "STEP geometry support required") from exc
-    except (ValueError, RuntimeError, ArithmeticError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_plan_radial_seat(request: RadialSeat) -> dict[str, Any]:
-    """圆杆径向接头的居中环形肩面。axis_center_mm 为孔轴与杆轴交点，outward 沿孔轴指向外侧。
-    按给定尺寸筛选平面宽度、刀径和剩余名义深度，尝试在原始 STEP 上重放最浅候选。
-    未测量原杆参数。需另验实际座面、刀具路径、螺纹、强度与密封。"""
-    from .step_change import review_radial_seat
-
-    return review_radial_seat(svc().policy, request)
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_check_screw_motion(request: ScrewMotion) -> dict[str, Any]:
-    """按装配位姿复核整圈旋拧中随动点是否穿入固定实体。点来自独立 STEP 顶点或 SW 保存显示记录。
-    给 solid_clearance_mm 则对一对完整 STEP 按螺旋弦长与进给上界细分。clear 仅说明这对实体的给定路径满足净距。
-    points_only 未发现所选点穿入，unresolved 仍有未证区间。须另验其他障碍、管路和工具。"""
-    try:
-        from .station_input import check_screw_motion
-
-        return dict(ok=True, **check_screw_motion(svc().policy, request))
-    except ImportError as exc:
-        from ..errors import CAPABILITY_UNSUPPORTED
-        raise CadError(CAPABILITY_UNSUPPORTED, "screw motion requires offline geometry support") from exc
-    except (ValueError, RuntimeError, ArithmeticError) as exc:
         raise CadError(SPEC_INVALID, str(exc)) from exc
 
 
@@ -2309,32 +1482,6 @@ def cad_read_sw_part_bounds(request: SavedPartBounds) -> dict[str, Any]:
     from .step_change import read_sw_part_bounds
 
     return read_sw_part_bounds(svc().policy, request)
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_plan_socket_group(request: SocketGroup, export_step: bool = False) -> dict[str, Any]:
-    """从正交板件的装配位姿配对直通孔和贯穿螺纹孔，反算共用头下长度。按偏差、送入方向和工具包络推算顺序。
-    未装紧固件的装配只建一份，copies 用于整批计量。给出 trial_code 与试装材料可生成 cad_build_checked 步骤。
-    reviews 可按编码绑定 STEP 和安全成本证据。export_step 复开简板试件，核对全体相交和螺钉位置。
-    工具包络仅作筛查，不能证明承载、防松或真实安装。"""
-    from .socket_trials import review
-
-    service = svc()
-    try:
-        samples = {k: review(service, r.source, k) for k, r in request.reviews.items() if r.source}
-        result = plan_socket_group(request, service.library, samples)
-        if export_step and result["trial_steps"]:
-            from ..learn.socket_group import export_group
-
-            result["trial_step"] = export_group(request, result, service.library)
-        return dict(ok=True, **result)
-    except ImportError as exc:
-        from ..errors import CAPABILITY_UNSUPPORTED
-
-        raise CadError(CAPABILITY_UNSUPPORTED, "STEP geometry support required") from exc
-    except (ValueError, RuntimeError, ArithmeticError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
 
 
 @mcp.tool(annotations=RO)
@@ -2702,66 +1849,6 @@ def cad_check_bom_scope(request: SheetScope) -> dict[str, Any]:
 
 @mcp.tool(annotations=RO)
 @safe
-def cad_review_pad_support(request: PadRing, file: str, table: TableOccurrence,
-                           stack: PadStack | None = None) -> dict[str, Any]:
-    """按实际单实体转盘 STEP 底面裁剪辅助件背面，逐个检查通孔对盲孔及转盘贯通孔遮挡。
-    file 为允许读取的绝对路径，table 包含 id、文件名、sha256 和世界坐标 3×4 刚体 pose。需 OCP。
-    可选 stack 用同一载具 STEP 的各实例位姿，按贴合、通牙和平端销假设复核遮挡孔的轴向余量。
-    stack.locator_review 可查一圆孔一短槽的完整直壁、槽向及固定姿态下的销距和横向误差。
-    同时提供 limits 和 bolt_fit 可联合检查销、螺杆和头部在逐件微调与固定工装下的平移余量。
-    补充 stack.driver_access 可查头部下沉量及批头、夹持器沿 +Z 进出各载具的空间。
-    stack.driver_obstacles 可登记与载具 STEP 同目录的周边零件及当前位姿。
-    也可用 stack.driver_catalog 替代单把工具，筛选覆盖全部螺钉的最低增量成本组合。"""
-    from ..errors import CAPABILITY_UNSUPPORTED, DOC_NOT_FOUND
-    from ..learn.pad_support import review_support
-    from .thread_review import _source
-
-    try:
-        if Path(file).name != table.file:
-            raise ValueError("table filename mismatch")
-        data = _source(svc().policy, file, (".step", ".stp"), table.sha256)
-        if stack:
-            from ..learn.pad_stack import review_stack
-
-            carrier = stack.carriers[0]
-            if Path(stack.carrier_file).name != carrier.file:
-                raise ValueError("carrier filename mismatch")
-            source = _source(svc().policy, stack.carrier_file, (".step", ".stp"), carrier.sha256)
-            obstacles = {}
-            for item in stack.driver_obstacles:
-                key = (item.file, item.sha256)
-                if key in obstacles:
-                    continue
-                path = Path(stack.carrier_file).with_name(item.file)
-                obstacles[key] = _source(svc().policy, str(path), (".step", ".stp"), item.sha256)
-                if sum(map(len, obstacles.values())) > 48*1024**2:
-                    raise ValueError("split oversized driver obstacle sources")
-        report = review_support(request, table, data)
-        if stack:
-            review_stack(report, table, data, stack, source, obstacles)
-        return {"ok": True, **report}
-    except ImportError as exc:
-        raise CadError(CAPABILITY_UNSUPPORTED, "requires offline STEP geometry support") from exc
-    except OSError as exc:
-        raise CadError(DOC_NOT_FOUND, "cannot read table STEP") from exc
-    except (ValueError, OverflowError, IndexError, KeyError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_plan_pad_ring(request: PadRing) -> dict[str, Any]:
-    """绕世界 Z 轴整圈复核径向安装的双斜面辅助件。局部 X 径向向外，Y 向上，Z 沿负切向。
-    按毛坯包络求固定障碍净距下界，单独计算固定冠顶点在平面内避开孔口的投影角段。
-    不证明实际滚轮接触、载荷、支承开孔或其他未列入的障碍。"""
-    try:
-        return {"ok": True, **plan_pad_ring(request)}
-    except ValueError as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-@mcp.tool(annotations=RO)
-@safe
 def cad_plan_translation_cycle(request: TranslationCycle) -> dict[str, Any]:
     """从 cad_read_assembly_structure(solid_bounds=True) 保存的完整快照复核多组分段直线平移。
     groups 包括全部活动零件，按刚性随动关系分组。每段给各组相对保存位的累计位移，不旋转。
@@ -2857,16 +1944,6 @@ def cad_get_conventions(category: Literal["drawing", "sheet", "notes", "title_bl
     常用技术要求原文、标题栏固定值、设计惯例（材料、热处理、倒角圆角、编号格式）、学到的标准件/外购件。
     drawing_defaults 中的未注公差和标题栏字段在 cad_build_drawing 时自动套用（spec 写了的以 spec 为准）。"""
     return svc().get_conventions(category)
-
-
-@mcp.tool(annotations=RO)
-@safe
-def cad_check_seated_rotation(file: str, request: SeatedRotation) -> dict[str, Any]:
-    """核对毫米装配 STEP 中绕固定轴的落座转角。只读。按摘要、实体总数及各实体两角点绑定。
-    shaft 与 seat 在 shoulder_mm 处名义贴合，axis 从导向段指向肩部。分查导向和肩部，
-    attachments 和 shaft 同转，neighbors 和 seat 固定。对正负半角间的整个区间核查净距。
-    未选实体列入 ignored。重叠量只对应实测姿态，间隙不足不一定干涉，不验轴向窜动和受力。"""
-    return svc().check_seated_rotation(file, request)
 
 
 def _trial_part_plan(job):

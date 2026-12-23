@@ -8,7 +8,6 @@ import pytest
 from cadmcp.beam_hook import BeamHook, plan_beam_hook
 from cadmcp.gateway import server
 from cadmcp.gateway.checked_build import CheckedBuild
-from cadmcp.learn.beam_hook import export_trial
 from test_beam_hook import setup_case
 
 
@@ -57,17 +56,3 @@ def test_no_installation_on_contact(kwargs, hold):
 def test_incompatible_stack(kwargs):
     with pytest.raises(ValueError):
         plan(**kwargs)
-
-
-@pytest.mark.parametrize("offset", [True, False])
-def test_shifted_screw_or_reversed_axis_cannot_hide_inside_pilot(offset):
-    pytest.importorskip("OCP")
-    request = BeamHook.model_validate(case())
-    steps = plan_beam_hook(request)["trial_steps"]
-    mount = steps[4]["spec"]["components"][-1]["place"]
-    if offset:
-        mount["offset"][0] += .05
-    else:
-        mount["rotate"][0] *= -1
-    with pytest.raises(ValueError, match="off station"):
-        export_trial(request, steps)

@@ -7091,48 +7091,6 @@ class CadService:
                 raise CadError(CHECKS_NOT_PASSED, "file or active configuration mismatch")
         return dict(ok=True, mass_frame=frame.model_dump(), uniform_density_assumed=True, production_release=False)
 
-    def recheck_placed_solids(self, request):
-        from ..learn.placed_pair import assess_pair, bind_export, resolve_pair
-        from .station_input import _file_state, _installed_snapshot, _part_export
-
-        session = self._session()
-        target = self._target(session.target_id)
-        adapter = target.adapter
-        measure = getattr(adapter, "measure_placed_pair", None)
-        if not callable(measure):
-            raise CadError(CAPABILITY_UNSUPPORTED, "target cannot place temporary part bodies")
-        paths = [self._work_file(m.file, session=session) for m in request.members]
-        checked = {}
-        try:
-            with target.lock:
-                snapshot = _installed_snapshot(self.policy, request, checked=checked, max_files=4096)
-                members = resolve_pair(request, snapshot)
-
-                def verify():
-                    if any(path.suffix.lower() != ".sldprt" or _sha256(path) != member["sha256"]
-                           for path, member in zip(paths, members, strict=True)):
-                        raise CadError(CHECKS_NOT_PASSED, "working part differs from captured occurrence")
-                    if any(_file_state(path) != state for path, (state, _) in checked.items()):
-                        raise CadError(CHECKS_NOT_PASSED, "native reference changed during measurement")
-
-                verify()
-                with ExitStack() as pin_stack:
-                    pin = getattr(adapter, "single_project", None)
-                    if callable(pin) and getattr(adapter, "_project_pid", None) is None:
-                        pid = pin_stack.enter_context(pin())
-                        pin_stack.enter_context(adapter.project_memory(pid))
-                    result = measure(paths, members, lambda: self.drawing_pool.require_document_headroom(adapter))
-                # Avoid loading the STEP kernel while native bodies are still resident.
-                placed = [bind_export(member, source.export, lambda ref: _part_export(self.policy, ref))
-                          if source.export else None
-                          for source, member in zip(request.members, members, strict=True)]
-                verify()
-                return dict(ok=True, structure_sha256=request.structure_sha256,
-                            assembly_sha256=request.assembly_sha256, configuration=request.configuration,
-                            **assess_pair(members, result, placed))
-        except (ValueError, KeyError, TypeError, IndexError, ArithmeticError, OSError, AttributeError) as exc:
-            raise CadError(CHECKS_NOT_PASSED, f"placed part check failed: {exc}") from exc
-
     def compare_part_properties(self, original: str, replica: str, original_configuration: str | None = None,
                                 replica_configuration: str | None = None) -> dict[str, Any]:
         from ..part_comparison import PartReading, compare_parts

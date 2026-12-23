@@ -4,7 +4,6 @@ from pydantic import ValidationError
 
 from cadmcp.gateway.server import init
 from cadmcp.linear_chain import LinearChain, plan_linear_chain
-from cadmcp.radial_pockets import RadialPocketStudy, plan_radial_pockets
 import retired_entries as retired
 
 
@@ -93,44 +92,3 @@ def test_chain_mcp(svc):
         r = await server.call_tool("cad_plan_linear_chain", {"request":chain()})
         assert r.structured_content == solve(chain())
     anyio.run(check)
-
-
-def test_limits_screen_shallow_and_thin_independently():
-    section = dict(inner_mm=92, outer_mm=150, inner_width_mm=44, outer_width_mm=46, corner_radius_mm=6, web_mm=7)
-    raw = dict(basis="nominal baseline", plate_mm=22, count=6, density_kg_m3=7850,
-               min_extra_removed_kg_m2=.00265, max_radial_ratio=.4, max_transverse_ratio=.72,
-               baseline=dict(section, inner_mm=80, inner_width_mm=18, web_mm=6), options=[section])
-    assert plan_radial_pockets(RadialPocketStudy.model_validate(raw))["trial"] == 0
-    raw["limits"] = dict(grade_1804_2000="m", plate=dict(mode="general"),
-                         depth=dict(mode="general"), web=dict(mode="general"))
-    r = plan_radial_pockets(RadialPocketStudy.model_validate(raw))
-    assert r["trial"] is None and r["options"][0]["reasons"] == ["removed_inertia"]
-    assert "confirm_closed_chain_controls" in r["pending"]
-    raw["limits"]["gross_slope_kg_m2_per_mm"] = .0103
-    net = plan_radial_pockets(RadialPocketStudy.model_validate(raw))["options"][0]
-    assert net["reasons"] == ["net_inertia"]
-    worst = net["worst_net_case"]
-    assert worst["net_reduction_kg_m2"] == pytest.approx(.000799015736830, abs=1e-12)
-    assert worst["plate_mm"] == 22.2 and worst["web_mm"] == pytest.approx(7.2)
-    raw["limits"].pop("gross_slope_kg_m2_per_mm")
-    raw["limits"]["web"]["mode"] = "reference"
-    r = plan_radial_pockets(RadialPocketStudy.model_validate(raw))
-    assert r["options"][0]["reasons"] == ["transverse_strip", "removed_inertia"]
-    with pytest.raises(ValidationError):
-        RadialPocketStudy.model_validate(dict(raw,web_plus_mm=.1))
-
-
-def test_inertia_extreme_uses_one_feasible_set_of_dimensions():
-    from cadmcp.radial_pockets import _worst_net
-
-    dims = solve(chain())["dimensions"]
-    # The shallowest depth and the thickest plate cannot coexist with this web.
-    high = _worst_net(dims, 22, 15.5, 0, 1, 2)
-    assert high["plate_mm"] == 22.2
-    assert high["depth_mm"] == pytest.approx(15.5)
-    assert high["web_mm"] == pytest.approx(6.7)
-    assert high["net_reduction_kg_m2"] == pytest.approx(-.4)
-    middle = _worst_net(dims, 22, 15.5, 0, 1, .5)
-    assert middle["plate_mm"] == pytest.approx(22.0)
-    assert middle["depth_mm"] == pytest.approx(15.3)
-    assert middle["net_reduction_kg_m2"] == pytest.approx(-.2)

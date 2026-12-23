@@ -30,29 +30,3 @@ def test_invalid_wall(stations, reason):
 def test_reference_volume_is_independent():
     with pytest.raises(ValueError, match="volume_mismatch"):
         land(volume=500)
-
-
-def test_replay_and_hollow_contact():
-    pytest.importorskip("OCP")
-    from cadmcp.adapters.solidworks.hollow_insert import compile_insert
-    from cadmcp.learn.insertion_neighbor import _swept_od
-    from cadmcp.learn.port_body import _turned
-    from cadmcp.learn.revision_trials import _trials
-
-    item = land()
-    profiles = insert_profiles(item)
-    shape = hollow_solid(profiles)
-    result = compile_insert(item, profiles, shape)
-    assert result["status"] == "offline_replayed" and not result["executed"]
-    assert not result["production_release"]
-    assert [op["args"]["cut"] for op in result["operations"] if op["op"] == "revolve"] == [False, True]
-    assert result["operations"][-1]["args"]["ext"] == ".SLDPRT"
-    rod = _turned((0, 0, 0), (1, 0, 0), [(-5, 1), (-4, 1)])
-    for radius, risk in ((1.9, False), (2.1, True)):
-        pin = _turned((0, 0, 0), (1, 0, 0), [(0, radius), (4, radius)])
-        result = _trials(pin, rod, rod, _swept_od(item.insertion_profile, 0),
-                         dict(zone_x_mm=[0, 1], axial_overlap_mm=1), "from_high_x", [], shape)
-        trial, = result["samples"]
-        assert trial["fixed_insert_od_risk"]
-        assert trial["fixed_hollow_risk"] is risk
-        assert trial["fixed_hollow_overlap_mm3"] == pytest.approx(4*math.pi*max(0, radius**2-4))

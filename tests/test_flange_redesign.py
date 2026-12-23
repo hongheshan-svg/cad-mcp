@@ -13,6 +13,7 @@ from cadmcp.ir import DrawingSpec, PartSpec
 from cadmcp.ir.resolve import resolve_part
 from test_fastener_catalog import example, run, source
 from test_through_preload import process, state
+import retired_entries as retired
 
 
 def redesign(tmp_path):
@@ -133,7 +134,7 @@ def test_mcp_checks_redesign_source_before_using_it(tmp_path, svc):
     folder = tmp_path/"ws"
     folder.mkdir(exist_ok=True)
     q = redesign(folder)
-    api = init(svc)
+    api = retired.init(svc)
 
     async def check():
         route = await api.call_tool("cad_plan_workflow", dict(specs=[], activities=["through-fastening"]))

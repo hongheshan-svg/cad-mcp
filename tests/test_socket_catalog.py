@@ -3,7 +3,6 @@ from hashlib import sha256
 import pytest
 
 from cadmcp.errors import CadError
-from cadmcp.gateway.handoff_trial import read_socket_catalog
 from cadmcp.catalogs.socket import SocketDemand, bind_sockets, catalog_lot, review_socket, screen_socket_catalog
 from cadmcp.post_screws import PostScrews
 from test_row_tray_mount import _mount
@@ -49,19 +48,6 @@ def test_socket_filters_and_packs_before_comparing():
 def test_socket_rejects_mixed_or_malformed_evidence(before, after):
     with pytest.raises(ValueError):
         screen_socket_catalog(demand(), sample().replace(before, after).encode())
-
-
-def test_digest_and_access_policy(tmp_path):
-    from types import SimpleNamespace
-    path = tmp_path/"source.txt"
-    path.write_bytes(sample().encode())
-    calls = []
-    policy = SimpleNamespace(check_read=calls.append)
-    request = demand(file=str(path))
-    assert read_socket_catalog(policy, request)["status"] == "screened" and calls == [path.resolve()]
-    path.write_bytes(sample().replace("A8", "B8").encode())
-    with pytest.raises(CadError, match="digest"):
-        read_socket_catalog(policy, request)
 
 
 def test_catalog_binding_preserves_project_limits():

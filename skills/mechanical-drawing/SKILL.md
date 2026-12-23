@@ -13,7 +13,7 @@ description: 用 cad MCP 完成非标自动化设备零件和装配的建模、�
 
 无需客户端安装此技能。MCP 客户端先调 `cad_plan_workflow`，无规格时传 `specs=[]`，`activities` 选 `new-design` 或 `learn-method`。把返回的 `topics` 交给 `cad_get_workflow`，有规格后再按对象规划。
 
-学习历史案例时先对照已学单元。跨目录原文件用 `cad_plan_file_learning` 按内容、构型和依赖查已核成果，SW 保存索引用 `cad_plan_saved_learning` 按指定对照查增减行与尺寸差异，SW 装配快照用 `cad_plan_assembly_learning` 核对文件、构型、数量和局部位姿，另查整组移动影响的相邻件。静态求交矛盾用 `cad_recheck_placed_solids` 复核。单个实体轴向调位用 `cad_trial_axial_adjustment` 查相邻件和回转空间，需要装拆时再查沿轴抽出与六角对边的侧向进退。其余设计问题用 `cad_plan_learning_delta`。同一案例或单元只学一次，变型只学差异及受影响的关联项。保留出处，重复件不增加支持度。独立验证每个新项目的安全、成本、制造与安装条件。
+学习历史案例时先对照已学单元。跨目录原文件用 `cad_plan_file_learning` 按内容、构型和依赖查已核成果，SW 保存索引用 `cad_plan_saved_learning` 按指定对照查增减行与尺寸差异，SW 装配快照用 `cad_plan_assembly_learning` 核对文件、构型、数量和局部位姿，另查整组移动影响的相邻件。其余设计问题用 `cad_plan_learning_delta`。同一案例或单元只学一次，变型只学差异及受影响的关联项。保留出处，重复件不增加支持度。独立验证每个新项目的安全、成本、制造与安装条件。
 
 先确认对象、实际特征、配套关系和本次交付物。只读下表命中的专题和必要章节。一个任务可以组合多项，改动后重新判断影响范围。文件名或项目号不能决定检查范围。信息不足时列出待核项，不能把未知当作不适用。专题只帮助选择做法，始终保留平台校验和项目规定的验收项。
 

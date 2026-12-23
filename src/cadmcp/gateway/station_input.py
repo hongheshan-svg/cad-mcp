@@ -26,16 +26,6 @@ def _bytes(file, limit, digest):
     return data
 
 
-def check_screw_motion(policy, request):
-    from ..learn.screw_motion import check_motion
-    from .step_change import _load
-
-    moving = request.moving
-    data = (_bytes(_source_path(policy, moving.file, (".sldprt",)), 128 << 20, moving.sha256)
-            if request.configuration else _load(policy, moving))
-    return check_motion(request, data, _load(policy, request.obstacle))
-
-
 def _mate_capture(policy, capture, *, gauges=False):
     exports = {"plate": capture.plate, "ring": capture.ring}
     if gauges:
@@ -175,31 +165,6 @@ def file_learning(policy, request):
         raise CadError(SPEC_INVALID, str(exc)) from exc
 
 
-def trial_axial_adjustment(policy, request):
-    from ..learn.axial_trial import axial_trial
-
-    checked = {}
-    remaining = 64 << 20
-
-    def load(ref):
-        nonlocal remaining
-        data = _part_export(policy, ref)
-        remaining -= len(data)
-        _check(remaining >= 0, "split STEP inputs at 64 MiB")
-        return data
-
-    try:
-        snapshot = _installed_snapshot(policy, request, checked=checked, max_files=4096)
-        result = axial_trial(request, snapshot, load)
-        for path, (state, _) in checked.items():
-            _check(_file_state(path) == state, "native reference changed during axial trial")
-        return dict(result, native_files_checked=len(checked))
-    except OSError as exc:
-        raise CadError(DOC_NOT_FOUND, "cannot read assembly or native reference") from exc
-    except (ValueError, KeyError, AttributeError, IndexError, TypeError, ArithmeticError, RuntimeError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
 def translation_cycle(policy, request, *, imprint=None):
     from ..translation_cycle import plan_translation_cycle
 
@@ -245,19 +210,6 @@ def hex_key(policy, request):
     from ..hex_key import plan_hex_key
 
     return _installed_joint(policy, request, plan_hex_key)
-
-
-def inspect_saved_coupler(policy, file, digest, joint):
-    from ..adapters.solidworks.saved_faces import saved_face_samples
-    from ..learn.coupler_profile import coupler_profile
-
-    if joint and joint.identity:
-        _check(joint.identity.source_sha256 == digest, "coupler identity digest differs")
-    try:
-        raw = _bytes(_source_path(policy, file, (".sldprt",)), 16 << 20, digest)
-    except OSError as exc:
-        raise CadError(DOC_NOT_FOUND, "cannot read coupler source") from exc
-    return {"source_sha256": digest, **coupler_profile(saved_face_samples(raw), joint)}
 
 
 def _installed_joint(policy, request, review):
@@ -328,54 +280,6 @@ def parallel_jaws(policy, request):
         raise CadError(CAPABILITY_UNSUPPORTED, "STEP inspection requires Open CASCADE") from exc
     except (ValueError, RuntimeError, KeyError, TypeError, IndexError) as exc:
         raise CadError(CHECKS_NOT_PASSED, str(exc)) from exc
-
-
-def spanner_sleeve(policy, request):
-    from ..learn.fastener_step import measure_opposed
-    from ..learn.step_shoulders import _LIMIT
-    from ..ring_plate import RingFile
-    from ..spanner_sleeve import plan_sleeve
-
-    try:
-        ref = request if isinstance(request, RingFile) else request.built
-        data = _bytes(_source_path(policy, ref.file, (".step", ".stp")), _LIMIT, ref.sha256) if ref else None
-        if isinstance(request, RingFile):
-            return measure_opposed(data)
-        return plan_sleeve(request, data)
-    except OSError as exc:
-        raise CadError(DOC_NOT_FOUND, "cannot read sleeve STEP") from exc
-    except ImportError as exc:
-        from ..errors import CAPABILITY_UNSUPPORTED
-        raise CadError(CAPABILITY_UNSUPPORTED, "sleeve STEP requires offline geometry support") from exc
-    except (ValueError, RuntimeError, ArithmeticError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-def drill_backing(service, part, drawing, request):
-    from ..drill_backing import plan_backing
-    from ..learn.step_pair import _read
-    from ..learn.step_shoulders import _LIMIT
-
-    def load(ref):
-        return _bytes(_source_path(service.policy, ref.file, (".step", ".stp")), _LIMIT, ref.sha256)
-
-    try:
-        if fit := request.assembly:
-            session = service._session()
-            for item in (fit.workpiece, fit.backing):
-                path = service._work_file(item.file, session=session)
-                _check(path.parent == session.work and _sha256(path) == item.sha256,
-                       "drill setup native source changed")
-        shape = _read(load(request.built)) if request.built else None
-        data = load(request.workpiece) if request.workpiece else None
-        return plan_backing(part, drawing, request, shape, data)
-    except ImportError as exc:
-        from ..errors import CAPABILITY_UNSUPPORTED
-        raise CadError(CAPABILITY_UNSUPPORTED, "drill backing requires offline STEP geometry support") from exc
-    except OSError as exc:
-        raise CadError(DOC_NOT_FOUND, "cannot read backing or workpiece STEP") from exc
-    except (ValueError, RuntimeError, ArithmeticError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
 
 
 def mounting_seats(policy, source, access=None):

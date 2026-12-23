@@ -208,7 +208,7 @@ def test_mounting_seats_do_not_imply_pneumatic_duty_or_port_pairing(library):
     assert not {"pneumatic", "pneumatic-screen", "motion"} & set(result["topics"])
     result = plan_workflow([PartSpec(**BASE_PLATE)], library, activities=["ports"])
     assert "pneumatic" in result["topics"] and "pneumatic-screen" not in result["topics"]
-    tools = ["cad_check_ports", "cad_check_port_seat", "cad_check_screw_motion", "method/fitting-spacing"]
+    tools = ["method/fitting-spacing"]
     assert recommended(result["activities"]) == tools
     assert not set(tools).intersection(recommended(row))
     before_specs = plan_workflow([], library, activities=["ports"])

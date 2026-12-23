@@ -9,6 +9,7 @@ from cadmcp.catalogs.fastener import CatalogRequest, plan_catalog, read_catalog
 from cadmcp.gateway.server import init
 from cadmcp.learn.fastener_step import measure_fastener
 from test_flange_redesign import redesign
+import retired_entries as retired
 
 
 def hex_step(folder, name, *, bolt=False, land=12.2, drive=10, rod=5, bore=4.1, height=None,
@@ -185,7 +186,7 @@ def test_mcp_step_independent_measurement_and_bound_catalog(tmp_path, svc):
     q = redesign(folder)
     ref = hex_step(folder, "nut", reverse=True)
     q["step_models"] = dict(n2=dict(ref, basis="test", bore_range_mm=[4, 4.2]))
-    api = init(svc)
+    api = retired.init(svc)
 
     async def check():
         route = await api.call_tool("cad_plan_workflow", dict(specs=[], activities=["through-fastening"]))
