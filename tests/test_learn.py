@@ -9,10 +9,11 @@ import yaml
 
 from cadmcp.cli import main
 from cadmcp.errors import CHECKS_NOT_PASSED, CadError
+from cadmcp.geom.step_text import read_step
 from cadmcp.ir import DrawingSpec, PartSpec
 from cadmcp.learn import textmine as tm
 from cadmcp.learn.dwg import read_dwg_json, read_dwg_json_stream
-from cadmcp.learn.offline import read_dxf, read_iges, read_pdf, read_step
+from cadmcp.learn.offline import read_dxf, read_iges, read_pdf
 from cadmcp.learn.records import classify, compare_mass_field, drawing_path_key, from_native, new_record, sheet_name
 from cadmcp.learn.scan import discover, scan
 from cadmcp.learn.store import Learned

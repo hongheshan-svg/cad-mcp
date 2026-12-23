@@ -10,7 +10,7 @@ import math
 import re
 
 from ..ir.assembly_resolve import identity, invert_rigid, matmul
-from .offline import _STEP_NUMBER
+from ..geom.step_text import _STEP_NUMBER
 from .step_structure import _STRING, step_occurrences
 
 _MAX_RECORDS = 600_000

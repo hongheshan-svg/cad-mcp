@@ -12,7 +12,7 @@ from collections import defaultdict
 from io import BytesIO
 from pathlib import Path
 
-from .offline import _STEP_ENTITY, _step_statements
+from ..geom.step_text import _STEP_ENTITY, _step_statements
 
 MAX_STEP_BYTES = 128 * 1024**2
 MAX_TREE_BYTES = 3 * 1024**3

@@ -137,7 +137,7 @@ def test_optional_usage_label_keeps_positional_references():
 
 @pytest.mark.parametrize("attached", [True, False])
 def test_index_does_not_guess_bom_from_product_order(tmp_path, attached):
-    from cadmcp.learn.offline import read_step
+    from cadmcp.geom.step_text import read_step
     from cadmcp.learn.records import new_record
 
     p = tmp_path / "multi.stp"
