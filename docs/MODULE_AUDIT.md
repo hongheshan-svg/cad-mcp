@@ -29,3 +29,24 @@ full-only 按文件名前缀最多的是 row、jaw、drill、socket、pickup、t
 full 目录 367 个工具里，core 之外的 327 个有 319 个写在技能专题文档（`skills/mechanical-drawing/references/`）里。
 如果只认 `SKILL.md` 和 `main-flow.md`（只提到 14 个 core 外工具），另有约 585 个模块、9.7 万行只靠专题文档挂着。
 删这一批等于下线对应专题和工具，需要用户决定，本次没有动。
+
+## 精简结果
+
+现在 1187 个模块 267327 行（基线 1193 / 268363），full 目录 366 个工具。
+
+- 删除：`adapters/solidworks/body_clearance`、`adapters/solidworks/survey_mirror`、`interference_policy`、`relief`、
+  `learn/sleeve_occurrences`、`learn/assembly_recovery`、`learn/head_seat`，以及工具 `cad_derive_gusset`（含 `gusset.py`、服务方法）。
+- 迁移：STEP 文本扫描 `learn/offline.read_step` → `geom/step_text.py`；五个 `*_catalog.py` → `catalogs/`。
+
+## 拿不准、没有删
+
+| 项 | 原因 |
+|---|---|
+| `learn/dwg.py`（268 行） | 只有测试调用，但 `learn/store.py` 消费它产出的 `dwg_drawing` 记录，技能文档提到 DWG 导入 |
+| `gateway/project_retention.py`（68） | 代码里没有调用者，但 `docs/WINDOWS_TEST.md` 写明由本机控制器手动调用 |
+| `virtual_sharp.py`（50） | 技能文档 `bom.md` 要求直接调用 |
+| `cad_build_lead_pin_trial` | 个案试建，技能文档没提；但 `clevis_design` 的结果指向它，`WINDOWS_TEST.md` 有步骤 |
+| `cad_compare_pair_regions` | core 目录的 `cad_check_interference` 说明指向它 |
+| `cad_move_plate_holes`、`cad_doc_structure`、`cad_export_release`、`cad_get_interface`、`cad_select_target` | 技能文档没提，但是通用能力 |
+| `adapters/freecad/*` | 适配器冻结且 STEP 复核在用；脚本按裸名互相 import，静态分析看不见 |
+| 顶层约 530 个模块的进一步分包 | 改动面大，会和并行改动冲突 |
