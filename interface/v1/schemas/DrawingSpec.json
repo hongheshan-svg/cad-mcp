@@ -38,14 +38,14 @@
    "additionalProperties": false,
    "properties": {
     "do": {
-     "description": "怎么装：装到哪、靠什么定位和固定、有什么要求",
+     "description": "装到哪、怎么定位和固定",
      "maxLength": 120,
      "minLength": 1,
      "title": "Do",
      "type": "string"
     },
     "parts": {
-     "description": "本步装上的零件：顶层实例 ID，或图号（该图号的全部件数）",
+     "description": "顶层实例 ID，或图号（全部件数）",
      "items": {
       "minLength": 1,
       "type": "string"
@@ -302,7 +302,7 @@
   },
   "LocationDim": {
    "additionalProperties": false,
-   "description": "总图上的局部安装尺寸：两个件外侧边之间沿装配坐标轴的距离，数值取自模型。",
+   "description": "两件外侧边沿 axis 的距离。",
    "properties": {
     "axis": {
      "enum": [
@@ -345,13 +345,12 @@
    "additionalProperties": false,
    "properties": {
     "part": {
-     "description": "顶层实例 ID，或 assembly 表示整个装配的外形",
+     "description": "顶层实例 ID，或 assembly（总外形）",
      "minLength": 1,
      "title": "Part",
      "type": "string"
     },
     "side": {
-     "description": "该件在 axis 方向的低侧或高侧边",
      "enum": [
       "min",
       "max"
@@ -392,13 +391,13 @@
    "additionalProperties": false,
    "properties": {
     "part": {
-     "description": "指向哪个件：顶层实例 ID，或只有一件的图号",
+     "description": "顶层实例 ID，或只有一件的图号",
      "minLength": 1,
      "title": "Part",
      "type": "string"
     },
     "text": {
-     "description": "就地工艺或安装要求，如 此处焊接门吸、此面涂防锈油、2×M4 攻牙",
+     "description": "如 此面涂防锈油",
      "maxLength": 60,
      "minLength": 1,
      "title": "Text",
@@ -557,7 +556,7 @@
  "properties": {
   "acceptance": {
    "default": [],
-   "description": "装配图：装好后怎么算合格，印在装配步骤前面。写能检查的要求：活动件灵活无卡滞、间隙、承载值和依据、外观、试运行",
+   "description": "装配图整体验收：活动、间隙、承载值和依据、外观、试运行",
    "items": {
     "maxLength": 120,
     "minLength": 1,
@@ -581,7 +580,7 @@
   },
   "assembly_steps": {
    "default": [],
-   "description": "装配图：按装配先后写步骤，印在技术要求下方，件号与明细表序号一致。每个顶层实例都要安排到某一步；需要明细表和序号",
+   "description": "装配图：按先后写装配步骤，每个顶层实例都要安排到；需要明细表和序号",
    "items": {
     "$ref": "#/$defs/AssemblyStep"
    },
@@ -659,7 +658,7 @@
     "minLength": 1,
     "type": "string"
    },
-   "description": "装配图明细表备注，键为图号或顶层实例 ID，如 或镀锌板、参考、外协（SolidWorks）",
+   "description": "明细表备注，键为图号或实例 ID，如 或镀锌板（SolidWorks）",
    "title": "Bom Remarks",
    "type": "object"
   },
@@ -798,7 +797,7 @@
   },
   "location_dims": {
    "default": [],
-   "description": "装配图：局部安装尺寸（SolidWorks），斜装件不能用",
+   "description": "局部安装尺寸（SolidWorks），不能用于斜装件",
    "items": {
     "$ref": "#/$defs/LocationDim"
    },
@@ -884,7 +883,7 @@
   },
   "place_notes": {
    "default": [],
-   "description": "装配图：带引线的就地说明，指向某个件（SolidWorks）",
+   "description": "引线说明，指到件上（SolidWorks）",
    "items": {
     "$ref": "#/$defs/PlaceNote"
    },

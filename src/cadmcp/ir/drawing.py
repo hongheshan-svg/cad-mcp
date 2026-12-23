@@ -130,13 +130,13 @@ class AssemblyRim(Strict):
 
 class AssemblyStep(Strict):
     parts: list[Annotated[str, Field(min_length=1)]] = Field(
-        min_length=1, description="本步装上的零件：顶层实例 ID，或图号（该图号的全部件数）")
-    do: str = Field(min_length=1, max_length=120, description="怎么装：装到哪、靠什么定位和固定、有什么要求")
+        min_length=1, description="顶层实例 ID，或图号（全部件数）")
+    do: str = Field(min_length=1, max_length=120, description="装到哪、怎么定位和固定")
 
 
 class PlaceNote(Strict):
-    part: str = Field(min_length=1, description="指向哪个件：顶层实例 ID，或只有一件的图号")
-    text: str = Field(min_length=1, max_length=60, description="就地工艺或安装要求，如 此处焊接门吸、此面涂防锈油、2×M4 攻牙")
+    part: str = Field(min_length=1, description="顶层实例 ID，或只有一件的图号")
+    text: str = Field(min_length=1, max_length=60, description="如 此面涂防锈油")
 
     @field_validator("text")
     @classmethod
@@ -147,12 +147,12 @@ class PlaceNote(Strict):
 
 
 class LocationEnd(Strict):
-    part: str = Field(min_length=1, description="顶层实例 ID，或 assembly 表示整个装配的外形")
-    side: Literal["min", "max"] = Field(description="该件在 axis 方向的低侧或高侧边")
+    part: str = Field(min_length=1, description="顶层实例 ID，或 assembly（总外形）")
+    side: Literal["min", "max"]
 
 
 class LocationDim(Strict):
-    """总图上的局部安装尺寸：两个件外侧边之间沿装配坐标轴的距离，数值取自模型。"""
+    """两件外侧边沿 axis 的距离。"""
     view: Literal["front", "top", "bottom", "left", "right", "back"]
     axis: Literal["x", "y", "z"]
     start: LocationEnd
@@ -233,13 +233,13 @@ class DrawingSpec(Strict):
     bom_table: bool = Field(True, description="assemblies only")
     balloons: bool = Field(True, description="assemblies only")
     assembly_steps: list[AssemblyStep] = Field([], max_length=30, description=(
-        "装配图：按装配先后写步骤，印在技术要求下方，件号与明细表序号一致。每个顶层实例都要安排到某一步；需要明细表和序号"))
+        "装配图：按先后写装配步骤，每个顶层实例都要安排到；需要明细表和序号"))
     acceptance: list[Annotated[str, Field(min_length=1, max_length=120)]] = Field([], max_length=12, description=(
-        "装配图：装好后怎么算合格，印在装配步骤前面。写能检查的要求：活动件灵活无卡滞、间隙、承载值和依据、外观、试运行"))
-    place_notes: list[PlaceNote] = Field([], max_length=20, description="装配图：带引线的就地说明，指向某个件（SolidWorks）")
+        "装配图整体验收：活动、间隙、承载值和依据、外观、试运行"))
+    place_notes: list[PlaceNote] = Field([], max_length=20, description="引线说明，指到件上（SolidWorks）")
     bom_remarks: dict[str, Annotated[str, Field(min_length=1, max_length=16)]] = Field(default_factory=dict, description=(
-        "装配图明细表备注，键为图号或顶层实例 ID，如 或镀锌板、参考、外协（SolidWorks）"))
-    location_dims: list[LocationDim] = Field([], max_length=8, description="装配图：局部安装尺寸（SolidWorks），斜装件不能用")
+        "明细表备注，键为图号或实例 ID，如 或镀锌板（SolidWorks）"))
+    location_dims: list[LocationDim] = Field([], max_length=8, description="局部安装尺寸（SolidWorks），不能用于斜装件")
     balloon_targets_mm: dict[str, tuple[float, float, float]] = Field(default_factory=dict,
         description="装配序号引线的投影参考点，按顶层实例 ID 给装配坐标 mm。每个明细行最多指定一个实例，需明确视图。")
     balloon_children: dict[str, str | list[dict[str, tuple[str, str]]]] = Field(default_factory=dict, description=(

@@ -96,7 +96,7 @@ cad_change_begin 必须传 output_dir，图纸保存到那里：填 AI 软件当
 分步实现一次只做一步：建本步零件 → 本步装配 → cad_validate 和 cad_check_interference → cad_checkpoint → 向用户报告（完成了什么、检查结果、遗留问题、下一步），接着做下一步（用户要求逐步确认时才停）。本步有 error 先修好。新对话或中断后先用 cad_change_status 看未完成的会话，用 cad_change_begin(existing="continue") 接着原来的画，不要另起重画。单个零件不用分步。细则见 cad_get_workflow(topics=["main-flow#分步实现"])。
 
 每个自制零件建完要用 cad_calc(kind="part_strength") 核算强度（写清最不利受力，拿不准就按会伤人算）；没算或没通过不能发布，没通过就改设计，不要改小载荷来凑。
-外购件要写 selection：气缸、丝杠、同步带、螺栓先用 cad_calc 算再选，其他方法用 cad_find 查；型号参数以厂家样本为准，没查到就写未核，不要编型号。
+外购件要写 selection：气缸、丝杠、同步带、螺栓先用 cad_calc 算再选；型号参数以厂家样本为准，没查到就写未核，不要编型号。
 
 通用机械设计技能随 MCP 提供，无需客户端另装。只有产品与流程时用 cad_plan_workflow(specs=[], activities=["new-design"])；从历史样本提炼方法用 learn-method。将 topics 交给 cad_get_workflow。有规格后按实际特征重新规划。逐项复核 pending，专题选择不改变工程校验。
 
@@ -619,7 +619,7 @@ def cad_change_begin(project: str, sources: list[str] | None = None, target: str
                      breakdown: Breakdown | None = None) -> dict[str, Any]:
     """开启隔离变更会话。必须传 output_dir，图纸保存到那里：填 AI 软件当前项目文件夹的绝对路径，没有就问用户存哪里。
     返回的 model_dir（原生模型、工程图、规格）和 export_dir（PDF、STEP、BOM）是实际目录，发布版本在 output_dir/发布/ 下；
-    新画必须传 breakdown（拆解表），单个零件也要：没有它不能开始建模。返回的 show_user 要先原样发给用户，再开始画。
+    新画必须传 breakdown（拆解表），单个零件也要。返回的 show_user 先原样发给用户，再开始画。
     返回 naming 时，新零件和装配的图号（part_no）、文件名（name）必须照它取，project_name 是图纸标题栏的项目名称。
     已有的同名项目文件夹不会被覆盖，会改用 项目名-2 等。续版不传时沿用上一版的 output_dir。
     existing 决定同一项目（项目名 + output_dir；没传 output_dir 时按 target）有没提交的会话时怎么办：
@@ -875,7 +875,7 @@ def cad_build_assembly(spec: AssemblySpec, background: bool = False) -> dict[str
 @safe
 def cad_build_drawing(spec: DrawingSpec, background: bool = False) -> dict[str, Any]:
     """按出图 spec 生成工程图：自动选图幅比例、视图、总体尺寸、孔坐标与孔标注、技术要求、标题栏、明细表，并做出图检查。
-    装配图必须填 assembly_steps（按先后写每步装哪几件、怎么装），印在图上，件号对应明细表序号。
+    装配图必须填 assembly_steps 和 acceptance。
     装配图：明细表放不下时标题栏左边续排或 A4 续页（preview_pages）；序号自动选分得最开的视图。
     SolidWorks 新建装配图保存重开后校验首次 PDF 的纸幅、计划视图、明细表排版及可识别的单元格内容。
     SolidWorks 会测量可识别的原生左内框并据此排版，测量与实际使用的边距见 drawing_frame_inspection。
@@ -1781,15 +1781,14 @@ def cad_calc(kind: Literal["cylinder", "screw_drive", "belt_drive", "bolt", "slo
     明确要求极限下仍凸出或留正间隙时，分别启用 require_positive_projection、require_positive_clearance。
     同心 U 口封板可追加 mouth_width_mm、mouth_inset_mm、lip_radius_mm、cover_thickness_mm、back_round_mm、
     end_round_mm 六项，计算自由态重叠体积和名义形心。仅适用直壁范围、零偏心、封板贴座，不能推断压紧力或密封。
-    part_strength: 零件强度核算，每个自制零件建完都要做，没做或没通过不能发布。params 填 model、status、load、injury、calcs。
-    status: calculated 用公式算；unloaded 不受力；engineer 公式不适用，交工程师核。injury 写断了会不会伤人，拿不准填 true。
-    calcs 每项 {name, kind, inputs, criteria}。kind: beam_cantilever、beam_simple（load_N、length_mm，截面 width_mm+thickness_mm 或 diameter_mm）、
+    part_strength: 自制零件强度。params: model、status、load、injury（断了会伤人，拿不准填 true）、calcs。
+    status: calculated 用公式算；unloaded 不受力；engineer 形状复杂、公式不适用，交工程师核。
+    calcs 每项 {name, kind, inputs, criteria}。kind: beam_cantilever、beam_simple（load_N、length_mm，width_mm+thickness_mm 或 diameter_mm）、
     shaft_combined（diameter_mm、bending_Nm、torque_Nm）、pin_joint（force_N、diameter_mm、bearing_length_mm、shear_planes）、
     column_buckling（force_N、length_mm、end_factor、截面）、plate_circular_clamped、plate_circular_simple（pressure_MPa、diameter_mm、thickness_mm）。
-    几何量绑定模型 {"part": model, "path": "bbox.x"}（或 base.*、features.<名>.*、parameters.<名>、thickness），其余填
-    {"value", "unit", "origin": "assumed|calculated", "basis"}。库内没有的 E_MPa、poisson、yield_MPa 也这样给。
-    criteria 如 {"result": "stress_MPa", "op": "<=", "safety_factor": {"value": 2.0, "origin": "assumed", "basis": "…"}}，材料没有库内屈服强度时改给 limit。
-    对屈服的安全系数不低于 2，会伤人的不低于 4。形状复杂时按最弱截面偏保守简化，简化不了用 engineer，不要硬套。
+    几何量绑定 {"part": model, "path": "bbox.x"}（或 base.*、features.<名>.*、parameters.<名>、thickness），其余填
+    {"value", "unit", "origin": "assumed|calculated", "basis"}，库内没有的 E_MPa、poisson、yield_MPa 也这样给。
+    criteria 如 {"result": "stress_MPa", "op": "<=", "safety_factor": {同上}}，库内没有屈服强度时改给 limit。安全系数不低于 2，会伤人的不低于 4。
     parameter_bindings 可按数值输入名指定登记模型和参数名，例如 stroke_mm 对应 {"model":"Lift", "parameter":"Stroke"}。
     groove_fit 可绑定两张工程图的尺寸计划。model 为图名，parameter 为 @dim:PressSeat.width:nominal
     或 @dim:overall_y:nominal，槽与柱各需同时绑定 nominal、lower、upper。另查原生复开证据。
@@ -2316,7 +2315,7 @@ def cad_get_structure(name: str, path: str = "", depth: int = 1, offset: int = 0
 @safe
 def cad_job_status(job_id: str | None = None) -> dict[str, Any]:
     """查询后台任务（background=true 提交的调用）：status = queued/running/done/failed/cancelled，
-    还没做完时最多等 20 秒再返回，不用自己隔几秒查一次。不传 job_id 列出最近任务。cancel_requested 表示已请求，cancel_effective 表示已确认取消。
+    没做完时最多等 20 秒再返回。不传 job_id 列出最近任务。cancel_requested 已请求，cancel_effective 已确认取消。
     cad_draw_parallel 在安全边界停止后保留已完成工作，先核对 result.error.details，再按原参数设 resume=true 续画。"""
     worker = _service_thread
     if job_id is not None and worker is not None:  # 等一会儿再回，免得 AI 每几秒问一次，白白占用对话额度

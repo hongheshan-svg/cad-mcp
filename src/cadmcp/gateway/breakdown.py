@@ -40,8 +40,8 @@ class Item(Strict):
     role: Text = Field(description="作用")
     size: Text = Field(description="关键尺寸或型号")
     material: str = ""
-    load: str = Field("", description="自制零件必填：最不利时受什么力、多大、怎么来的；不受力写明原因")
-    selection: str = Field("", description="外购件必填选型依据：工况要求、算出或查到的需要值、这款的能力和余量、比较过什么；没核厂家样本的写明未核")
+    load: str = Field("", description="自制零件必填：最不利受力多大、怎么来的；不受力写原因")
+    selection: str = Field("", description="外购件必填选型依据：需要值怎么来的、这款的能力和余量、比较过什么；没核样本的写未核")
     qty: int = Field(1, ge=1)
 
 
@@ -54,8 +54,8 @@ class Step(Strict):
 class Priorities(Strict):
     """四项原则，按先后：前面的不满足，不拿后面的抵。"""
     safety: Text = Field(description="安全第一：夹伤、锐边、倾倒、坠落、断裂等风险和对策；没查的写未核")
-    cost: Text = Field(description="成本第二：为什么用这种材料、毛坯和加工方式，有没有更省的")
-    manufacture: Text = Field(description="易于制造：怎么加工出来，刀具进不进得去，内角能不能做，怎么检验")
+    cost: Text = Field(description="成本第二：材料、毛坯和加工方式为什么这样选，有没有更省的")
+    manufacture: Text = Field(description="易于制造：怎么加工和检验，刀具进不进得去，内角能不能做")
     installation: Text = Field(description="易于安装：怎么定位和固定，工具够不够得着，能不能拆")
 
 
@@ -67,7 +67,7 @@ class Breakdown(Strict):
     needs: list[Need] = Field(min_length=1)
     items: list[Item] = Field(min_length=1)
     steps: list[Step] = Field(min_length=1)
-    priorities: Priorities = Field(description="四项原则逐条写本设计怎么做到，写具体，不写口号")
+    priorities: Priorities = Field(description="逐条写本设计怎么做到，不写口号")
     assumptions: list[Text] = Field(description="用户没给、由你假定的尺寸和条件；没有就传 []")
 
     def problems(self) -> list[str]:
