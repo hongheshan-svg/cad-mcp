@@ -42,6 +42,7 @@
 - `custom` 承担力、扭矩、载荷的工序要给 `custom.calcs`，行程给 `custom.motions`（和 `action_points`，格式同模板），没给列为须人确认。计算由程序做，不要自己填结果：
   - `calcs[]`：`name`、`kind`（梁 `beam_cantilever`/`beam_simple`，圆板 `plate_circular_*`，轴 `shaft_combined`，销和螺栓剪切挤压 `pin_joint`，压杆 `column_buckling`，以及 `cylinder`、`screw_drive`、`belt_drive`、`bolt`、`guide_unit`、`gripper_grip`、`strap_clamp`）、`inputs`、`criteria`（`result`、`op`、`limit`，应力也可给 `safety_factor`）。
   - 板厚、直径、跨度等几何量写 `{"part": 零件名, "path": "base.thickness"}`（或 `features.<名>.…`、`parameters.<名>`、`bbox.x`），行程写 `{"motion": 运动名}`；手填的会列为未与模型关联。载荷、许用值带来源。库里没有材料 E、屈服时要自己带来源给。
+  - 每个力、扭矩、质量工艺量都要有载荷不小于它的计算（`calc_load_too_small`）；几处相同结构分担时写 `share`（分担数和依据）。强度类计算要有应力或安全系数判据（`pin_joint` 剪切、挤压都要）。行程量命名含 `stroke`/`travel`/行程，运动行程须不小于它。
   - `covers` 引用 `derived.<计算名>.<结果>`、`derived.<运动名>.travel_mm` 或 `check.<计算名>.<结果>`。判据不过是 `calc_failed`，改结构或工况，不要放宽许用值。校核过的 custom 仍须工程师复核。
 - 每道工序的每个功能都要有机构 `serves`；`interfaces` 写 `<实例>.<接口名>`，`output` 配 `mounting`。
 - 在 `serves[].covers` 声明机构的哪项能力承担本工序的哪个工艺量（`quantity`）或验收项（`acceptance`）。`capability` 写 `input.`、`derived.`、`selected.`、`check.` 开头的引用且须带单位，行程引 `input.stroke_mm`（`selected.cyl.stroke` 没有单位）。没声明列为未决，能力不足报错。

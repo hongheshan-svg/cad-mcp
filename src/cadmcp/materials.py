@@ -32,12 +32,27 @@ MATERIALS: dict[str, dict] = {
 
 
 # 力学性能（假设值，取自本仓库已有模板/校核的同一取值，使用时在结果里标“库内假设值”须人确认）：
-# 钢 E=206000；Q235 屈服 235（four-post-support）；45# 屈服保守 300（strap-clamp）；6061-T6 E=69000（夹持校核）。
+# 钢 E=206000；45# 屈服保守 300（strap-clamp）；6061-T6 E=69000（夹持校核）。Q235 屈服按厚度分档，见 yield_strength。
 MECHANICAL: dict[str, dict] = {
-    "Q235": {"E_MPa": 206000.0, "yield_MPa": 235.0},
+    "Q235": {"E_MPa": 206000.0},
     "45#": {"E_MPa": 206000.0, "yield_MPa": 300.0},
     "AL6061-T6": {"E_MPa": 69000.0},
 }
+
+
+# GB/T 700 Q235 屈服强度下限按厚度（或直径）分档：(上限 mm, MPa)。超过 100 mm 不在此取值。
+_Q235_YIELD = ((16, 235.0), (40, 225.0), (100, 215.0))
+
+
+def yield_strength(name: str | None, thickness_mm: float | None) -> tuple[float, str] | None:
+    """(屈服强度 MPa, 来源说明)；库内没有返回 None。"""
+    if name == "Q235":
+        if thickness_mm is None:
+            return 215.0, "GB/T 700 Q235，零件厚度未能确定，取 215"
+        found = next((v for limit, v in _Q235_YIELD if thickness_mm <= limit), None)
+        return None if found is None else (found, f"GB/T 700 Q235，厚度 {thickness_mm:g} mm 档")
+    value = MECHANICAL.get(name, {}).get("yield_MPa")
+    return None if value is None else (value, f"{name} 库内假设值")
 
 
 # 热处理经验硬度（中小截面；TODO(核对手册)）：process → 硬度；local_induction = 表面高频淬火 (硬度, 淬硬层深)

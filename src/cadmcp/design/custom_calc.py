@@ -207,6 +207,28 @@ for _name, _function, _geometry, _text, _note in (
 _INPUT_UNITS = {"carried_kg": "kg", "speed_mm_s": "mm/s", "yield_MPa": "MPa"}
 
 
+# 工艺载荷的量纲；自身质量（导杆、带轮、带）不算载荷
+_DIMENSIONS = {"N": "force", "N·m": "torque", "kg": "mass"}
+_SELF_MASS = {"rod_kg", "pulley_kg", "belt_kg"}
+# 强度类计算须有的判据：每组里至少一个（结果, 方向）
+_STRENGTH = {kind: (("stress_MPa", "<="),) for kind in
+             ("beam_cantilever", "beam_simple", "plate_circular_clamped", "plate_circular_simple")}
+_STRENGTH["shaft_combined"] = (("stress_MPa", "<="),)
+_STRENGTH["column_buckling"] = (("safety_factor", ">="), ("critical_load_N", ">="))
+_PIN = (("shear_MPa", "<=", "剪切"), ("bearing_MPa", "<=", "挤压"))
+
+
+def _missing_strength(kind: str, criteria: list) -> str | None:
+    given = {(c.result, c.op) for c in criteria}
+    if kind == "pin_joint":
+        absent = [f"{label}（{result} {op}）" for result, op, label in _PIN if (result, op) not in given]
+        return "缺" + "、".join(absent) + "判据" if absent else None
+    wanted = _STRENGTH.get(kind)
+    if wanted and not given & set(wanted):
+        return "没有强度判据（需要 " + " 或 ".join(f"{r} {op}" for r, op in wanted) + "）"
+    return None
+
+
 def input_unit(name: str) -> str:
     return _INPUT_UNITS.get(name) or unit_of(name)
 
@@ -270,6 +292,12 @@ class _Model:
                         "（可用 base.*、features.<名>.*、parameters.<名>、bbox.x|y|z、thickness）")
         return float(node)
 
+    def thickness(self, name: str | None, bound: set[str]) -> float | None:
+        """取材料性能的零件厚度；有一个取不到就算取不到（按最不利处理）。"""
+        names = {name} if name else bound
+        values = [self.parts[n][1].thickness for n in names]
+        return None if not values or None in values else max(values)
+
     def material(self, name: str | None, bound: set[str]) -> str | None:
         if name is not None:
             if name not in self.parts:
@@ -304,15 +332,22 @@ def _one(item: Any, model: _Model) -> dict[str, Any]:
         if name in kind.geometry:
             unlinked.append(f"{item.name}.{name}")
     material = model.material(item.material, bound)
-    known = materials.MECHANICAL.get(material, {})
+    young = materials.MECHANICAL.get(material, {}).get("E_MPa")
+    strength = materials.yield_strength(material, model.thickness(item.material, bound))
     library: list[str] = []
-    for name, key in (("E_MPa", "E_MPa"), ("yield_MPa", "yield_MPa")):
+    for name, found in (("E_MPa", None if young is None else (young, f"{material} 库内假设值")),
+                        ("yield_MPa", strength)):
         if name in kind.inputs and name not in params:
-            if key not in known:
-                raise _fail(f"{where}: 材料 {material or '未能确定（用 material 指定零件）'} 没有库内 {key}，"
+            if found is None:
+                raise _fail(f"{where}: 材料 {material or '未能确定（用 material 指定零件）'} 没有库内 {name}，"
                             f"请在 inputs.{name} 给带来源的值")
-            params[name] = known[key]
-            library.append(f"{name}={known[key]:g}（{material} 库内假设值）")
+            params[name] = found[0]
+            library.append(f"{name}={found[0]:g}（{found[1]}）")
+    share = 1.0
+    if item.share is not None:
+        if isinstance(item.share.value, str) or item.share.value < 1 or item.share.unit:
+            raise _fail(f"{where}.share: 应是不小于 1 的无单位数")
+        share = item.share.value
     try:
         results = kind.run(params)
     except CadError as exc:
@@ -333,13 +368,13 @@ def _one(item: Any, model: _Model) -> dict[str, Any]:
                 raise _fail(f"{at}.limit: 应是数值")
             limit = _quantity(rule.limit.value, rule.limit.unit, unit, at + ".limit")
         else:
-            if unit != "MPa" or "yield_MPa" not in known:
+            if unit != "MPa" or strength is None:
                 raise _fail(f"{at}: 只有应力结果且材料 {material or '未定'} 有库内屈服强度时才能只给安全系数，请直接给 limit")
             factor = rule.safety_factor.value
             if isinstance(factor, str) or factor < 1 or rule.safety_factor.unit:
                 raise _fail(f"{at}.safety_factor: 应是不小于 1 的无单位数")
-            limit = known["yield_MPa"] / factor
-            library.append(f"许用 {limit:.6g} MPa = {material} 库内假设屈服 {known['yield_MPa']:g} / {factor:g}")
+            limit = strength[0] / factor
+            library.append(f"许用 {limit:.6g} MPa = 屈服 {strength[0]:g}（{strength[1]}） / {factor:g}")
         actual = results[rule.result]
         margin = actual - limit if rule.op == ">=" else limit - actual
         checks.append(dict(name=f"{item.name}.{rule.result}", actual=round(actual, 6), op=rule.op,
@@ -348,7 +383,17 @@ def _one(item: Any, model: _Model) -> dict[str, Any]:
     if results.pop("pass", True) is False:
         checks.append(dict(name=f"{item.name}.pass", actual=0.0, op=">=", limit=1.0, margin=-1.0, unit="",
                            passed=False))
-    return dict(results=results, checks=checks, unlinked=unlinked, warnings=warnings,
+    loads = [(_DIMENSIONS[input_unit(n)], params[n]) for n in params
+             if input_unit(n) in _DIMENSIONS and n not in _SELF_MASS]
+    if item.kind.startswith("plate_"):
+        loads.append(("force", params["pressure_MPa"] * math.pi * params["diameter_mm"] ** 2 / 4))
+    weak = _missing_strength(item.kind, item.criteria)
+    shared = None
+    if item.share is not None:
+        shared = f"{item.name} 按分担数 {share:g} 放大载荷比较（{item.share.basis}）"
+    return dict(results=results, checks=checks, unlinked=unlinked, warnings=warnings, shared=shared,
+                weak=weak and f"{item.name}（{item.kind}）{weak}",
+                loads=[dict(calc=item.name, dimension=d, value=v, share=share) for d, v in loads],
                 summary=f"{item.name}（{item.kind}：{kind.note}）"
                         + "；绑定 " + ("、".join(bindings) or "无")
                         + (("；" + "、".join(library)) if library else "")
@@ -358,7 +403,7 @@ def _one(item: Any, model: _Model) -> dict[str, Any]:
 def evaluate_custom(spec: Any, parts: list[dict], motions: dict[str, Any]) -> dict[str, Any]:
     """执行一个 custom 实例的全部计算。返回展开结果里与校核有关的部分。"""
     derived = {f"{name}.travel_mm": row["travel_mm"] for name, row in motions.items()}
-    checks, unlinked, report = [], [], []
+    checks, unlinked, report, loads, weak, shared = [], [], [], [], [], []
     if spec.calcs:
         model = _Model(parts, motions)
         for item in spec.calcs:
@@ -368,5 +413,9 @@ def evaluate_custom(spec: Any, parts: list[dict], motions: dict[str, Any]) -> di
             derived.update({f"{item.name}.{k}": float(v) for k, v in out["results"].items()})
             checks += out["checks"]
             unlinked += out["unlinked"]
+            loads += out["loads"]
+            weak += [out["weak"]] if out["weak"] else []
+            shared += [out["shared"]] if out["shared"] else []
             report.append(out["summary"] + "".join(f"；注意：{w}" for w in out["warnings"]))
-    return dict(derived=derived, checks=checks, unlinked=unlinked, calculations=report)
+    return dict(derived=derived, checks=checks, unlinked=unlinked, calculations=report, loads=loads,
+                weak=weak, shared=shared)

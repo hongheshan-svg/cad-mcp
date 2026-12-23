@@ -5,7 +5,7 @@ import pytest
 
 import design_flow as flow
 
-from cadmcp.design import check, machine
+from cadmcp.design import check, confirm
 from cadmcp.design.custom_calc import KINDS, evaluate_custom
 from cadmcp.design.expand import expand_instance
 from cadmcp.design.model import Concept, Instance
@@ -208,7 +208,7 @@ def concept_findings(instance, quantities=("force", "stroke")):
 
 def test_missing_calculation_or_motion_is_pending(templates):
     found = concept_findings(arm(calcs=[], motions=[], action_points=[]))
-    assert "没有 calcs" in found["custom_unchecked"]["message"] and "没有 motions" in found["custom_unchecked"]["message"]
+    assert "没有同类载荷的计算" in found["custom_unchecked"]["message"] and "没有 motions" in found["custom_unchecked"]["message"]
     assert found["custom_unchecked"]["level"] == "pending" and "capability_unresolved" in found
     assert "custom_unchecked" not in concept_findings(arm())
 
@@ -233,3 +233,83 @@ def test_requirements_to_checked_concept_then_thinner_plate_fails(env):
     assert put("concept", design(arm(8)), first["digest"])["ok"]
     failed = findings("calc_failed")
     assert failed and failed[0]["level"] == "error" and failed[0]["fix"]
+
+
+def small_calc(load=1, **extra):
+    """与工艺无关的小载荷梁计算。"""
+    row = calc_of("beam_simple", dict(load_N=v(load, "N"), length_mm=bind("base.profile.width"),
+                                      width_mm=bind("base.profile.height"), thickness_mm=bind("base.thickness")))
+    return dict(row, **extra)
+
+
+def test_unrelated_or_small_load_does_not_clear(templates):
+    mass = calc_of("cylinder", dict(load_kg=v(1, "kg")), [("output_N", ">=", 1, "N")])
+    for calcs in ([small_calc()], [mass]):
+        found = concept_findings(arm(calcs=calcs))
+        assert found["calc_load_too_small"]["level"] == "error" and "120 N" in found["calc_load_too_small"]["message"]
+        assert "不小于工艺值" in found["calc_load_too_small"]["fix"]
+    # 没有同类载荷：扭矩算不了力
+    shaft = calc_of("shaft_combined", dict(diameter_mm=v(20, "mm"), torque_Nm=v(500, "N·m")))
+    found = concept_findings(arm(calcs=[shaft]))
+    assert "没有同类载荷" in found["custom_unchecked"]["message"] and "calc_load_too_small" not in found
+    # 质量按重力换算：13 kg ≈ 127.5 N 够 120 N
+    found = concept_findings(arm(calcs=[calc_of("cylinder", dict(load_kg=v(13, "kg")),
+                                                [("output_N", ">=", 1, "N")])]))
+    assert not {"calc_load_too_small", "custom_unchecked"} & found.keys()
+
+
+def test_share_counts_and_must_be_confirmed(templates):
+    found = concept_findings(arm(calcs=[small_calc(30, share=v(4))]))
+    assert "calc_load_too_small" not in found and "分担数 4" in found["calc_load_shared"]["message"]
+    assert confirm.classify(found["calc_load_shared"]) == "confirm"
+    assert "calc_load_too_small" in concept_findings(arm(calcs=[small_calc(30, share=v(3))]))
+    with pytest.raises(CadError):
+        expanded(arm(calcs=[small_calc(30, share=v(0.5))]))
+
+
+def test_stroke_against_motion(templates):
+    short = [{"name": "push", "from": "base.CS_In", "to": "base.CS_Out", "states": {"in": 0}, "default": "in"}]
+    base = carriage()
+    base["references"][1]["origin"] = [0, 0, 20]  # 行程 30 < 40
+    found = concept_findings(arm(parts=[base, arm_part()], motions=short), quantities=("stroke",))
+    assert found["motion_stroke_too_small"]["level"] == "error"
+    from cadmcp.design.model import Requirements
+    req = requirements()
+    req["processes"][1]["quantities"] = dict(part_length=dict(value=40, unit="mm", **ASSUMED))
+    out = check.Findings()
+    item = Concept.model_validate(design(arm(parts=[base, arm_part()], motions=short))).instances[1]
+    check._custom_unchecked(out, {p.id: p for p in Requirements.model_validate(req).processes}, item,
+                            expand_instance(item), "x")
+    rows = {f["code"]: f for f in out}
+    assert "无法判定" in rows["custom_unchecked"]["message"] and "motion_stroke_too_small" not in rows
+
+
+def test_strength_criteria_required(templates):
+    only_load = small_calc(120)
+    only_load["criteria"] = [dict(result="load_N", op=">=", limit=v(1, "N"))]
+    found = concept_findings(arm(calcs=[only_load]))
+    assert "没有强度判据" in found["calc_strength_missing"]["message"]
+    assert confirm.classify(found["calc_strength_missing"]) == "confirm"
+    pin = calc_of("pin_joint", dict(force_N=v(200, "N"), diameter_mm=v(8, "mm"), bearing_length_mm=v(10, "mm"),
+                                    shear_planes=v(1)), [("shear_MPa", "<=", 80, "MPa")])
+    message = concept_findings(arm(calcs=[pin]))["calc_strength_missing"]["message"]
+    assert "挤压" in message and "缺剪切" not in message
+    assert "calc_strength_missing" not in concept_findings(arm())
+
+
+@pytest.mark.parametrize("thickness,strength", [(12, 235), (16, 235), (20, 225), (50, 215)])
+def test_q235_yield_by_thickness(thickness, strength):
+    part = dict(arm_part(thickness), material="Q235")
+    out = expanded(arm(parts=[carriage(), part]))
+    limit = next(c["limit"] for c in out["checks"] if c["name"] == "arm.stress_MPa")
+    assert limit == pytest.approx(strength / 2)
+
+
+def test_q235_unknown_thickness_uses_215():
+    calcs = arm()["custom"]["calcs"]
+    for name, value in (("length_mm", 150), ("width_mm", 40), ("thickness_mm", 12)):
+        calcs[0]["inputs"][name] = v(value, "mm")
+    calcs[0]["material"] = None
+    out = expanded(arm(parts=[dict(carriage(), material="Q235"), dict(arm_part(), material="Q235")], calcs=calcs, motions=[],
+                       action_points=[]))
+    assert "未能确定" in out["calculations"][0]

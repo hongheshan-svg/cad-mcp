@@ -182,6 +182,12 @@ class Calc(Strict):
     inputs: dict[str, CalcValue | Bind] = Field(min_length=1, description="几何量尽量绑定模型，其余给带来源的值")
     criteria: list[Criterion] = Field(min_length=1, max_length=16)
     material: str | None = Field(None, description="取材料性能的零件名；缺省取绑定到的零件")
+    share: CalcValue | None = Field(None, description=(
+        "载荷分担数（≥1，无单位，带来源）：几处相同结构分担工艺载荷时，按 计算载荷×分担数 与工艺量比较"))
+
+    @model_serializer(mode="wrap")
+    def _sparse(self, handler):
+        return {k: v for k, v in handler(self).items() if k != "share" or v is not None}
 
 
 class Custom(Strict):

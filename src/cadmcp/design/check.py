@@ -10,6 +10,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from ..calc import G
 from ..errors import CadError
 from ..registry import catalog as registry
 from ..registry import modules
@@ -618,23 +619,60 @@ def _covers(out: Findings, req: Any, concept: Any, expansions: dict[str, Any]) -
                 f"未检查：验收项 {'、'.join(rest)} 与机构没有对应关系", "工程师人工复核")
 
 
-# 按单位判断工艺量类别：力、扭矩、载荷须有计算；行程须有运动
-_LOAD_UNITS = {"N", "kN", "kgf", "N·m", "kgf·cm", "g", "kg"}
+# 按单位判断工艺量类别：力、扭矩、质量须有不小于它的计算载荷；长度、角度对照运动行程
+_LOAD_UNITS = {"N": "N", "kN": "N", "kgf": "N", "N·m": "N·m", "kgf·cm": "N·m", "g": "kg", "kg": "kg"}
+_DIMENSION = {"N": "force", "N·m": "torque", "kg": "mass"}
 _TRAVEL_UNITS = {"mm", "cm", "m", "°", "deg"}
+_STROKE_NAME = re.compile(r"stroke|travel|行程", re.I)  # 长度量只有这样命名才认定是行程
 
 
-def _custom_unchecked(out: Findings, processes: dict, item: Any, path: str) -> None:
+def _covering_load(loads: list, dimension: str) -> list[tuple[float, str]]:
+    """能与该量纲比较的计算载荷 (折算值×分担数, 计算名)；力和质量按重力换算。"""
+    factors = {"force": {"force": 1.0, "mass": G}, "mass": {"mass": 1.0, "force": 1 / G},
+               "torque": {"torque": 1.0}}[dimension]
+    return [(row["value"] * factors[row["dimension"]] * row["share"], row["calc"])
+            for row in loads if row["dimension"] in factors]
+
+
+def _custom_unchecked(out: Findings, processes: dict, item: Any, expanded: dict[str, Any], path: str) -> None:
     missing = []
+    travels = [row["travel_mm"] for row in expanded.get("motions", {}).values()]
     for ident in dict.fromkeys(s.process for s in item.serves):
         for name, q in (processes[ident].quantities if ident in processes else {}).items():
-            unit = workbook.unit_name(q.unit)
-            if unit in _LOAD_UNITS and not item.custom.calcs:
-                missing.append(f"{ident}.{name}（{q.value:g} {q.unit}）没有 calcs")
-            elif unit in _TRAVEL_UNITS and not item.custom.motions:
-                missing.append(f"{ident}.{name}（{q.value:g} {q.unit}）没有 motions")
+            unit, label = workbook.unit_name(q.unit), f"{ident}.{name}（要求 {q.value:g} {q.unit}）"
+            if base := _LOAD_UNITS.get(unit):
+                demand = abs(workbook.convert(q.value, unit, base))
+                found = _covering_load(expanded.get("loads", []), _DIMENSION[base])
+                if not found:
+                    missing.append(f"{label}没有同类载荷的计算")
+                    continue
+                largest, calc_name = max(found)
+                if largest < demand * (1 - 1e-9):
+                    out.add("error", "calc_load_too_small", f"{path}.custom.calcs",
+                            f"{item.id} 的 {label}大于现有计算载荷，最大为 {calc_name} 的 {largest:.6g} {base}",
+                            "把计算载荷改到不小于工艺值；确由几处相同结构分担时在该计算上写 share（分担数和依据）")
+            elif unit in _TRAVEL_UNITS:
+                demand = workbook.convert(q.value, unit, "mm")
+                if not travels:
+                    missing.append(f"{label}没有 motions")
+                elif demand is None:
+                    missing.append(f"{label}是角度量，直线运动无法核对")
+                elif max(travels) < demand * (1 - 1e-9):
+                    said = f"{label}大于运动最大行程 {max(travels):g} mm"
+                    if _STROKE_NAME.search(name):
+                        out.add("error", "motion_stroke_too_small", f"{path}.custom.motions", f"{item.id} 的 {said}",
+                                "加大运动两端基准的距离到不小于工艺行程")
+                    else:
+                        missing.append(said + "，该量是否行程无法判定")
     if missing:
         out.add("pending", "custom_unchecked", path, f"{item.id} 承担的工艺量没有校核：" + "；".join(missing),
                 "在 custom.calcs、custom.motions 补计算和运动，或工程师人工复核")
+    if weak := expanded.get("weak"):
+        out.add("pending", "calc_strength_missing", f"{path}.custom.calcs",
+                f"{item.id} 计算了但没有强度判据：" + "；".join(weak), "在 criteria 补应力或安全系数判据")
+    if shared := expanded.get("shared"):
+        out.add("pending", "calc_load_shared", f"{path}.custom.calcs",
+                f"{item.id} 的载荷按分担计：" + "；".join(shared), "工程师确认分担数和受力均匀的依据")
 
 
 def _custom_results(out: Findings, item: Any, expanded: dict[str, Any], path: str) -> None:
@@ -654,7 +692,7 @@ def _custom_results(out: Findings, item: Any, expanded: dict[str, Any], path: st
                 f"{item.id} 的计算（基本式，仍须工程师复核工况和绑定是否对应）：" + " | ".join(calculations),
                 "工程师核对载荷、约束条件、绑定尺寸和材料取值")
     for i, row in enumerate(item.custom.calcs):
-        rows = [*row.inputs.items(), *((f"criteria[{k}]", c.limit or c.safety_factor)
+        rows = [*row.inputs.items(), ("share", row.share), *((f"criteria[{k}]", c.limit or c.safety_factor)
                                        for k, c in enumerate(row.criteria))]
         for name, value in rows:
             if getattr(value, "origin", None) == "assumed":
@@ -701,7 +739,6 @@ def _concept(out: Findings, req: Any, concept: Any, anchors: set[str], expansion
         if item.template == "custom":
             out.add("warning", "custom_mechanism", path, f"{item.id} 是自定义机构，未经模板校核：{item.custom.note}",
                     "工程师逐项复核受力、干涉和装配")
-            _custom_unchecked(out, processes, item, path)
         else:
             entry = templates.get(item.template)
             if entry is None or entry.status == "retired":
@@ -734,6 +771,7 @@ def _concept(out: Findings, req: Any, concept: Any, anchors: set[str], expansion
         expansions[item.id] = expanded
         if item.template == "custom":
             _custom_results(out, item, expanded, path)
+            _custom_unchecked(out, processes, item, expanded, path)
         ports.update({f"{item.id}.{p['name']}": p["kind"] for p in expanded["ports"]})
         many.update(f"{item.id}.{p['name']}" for p in expanded["ports"] if p.get("capacity") == "many")
         specs = expanded["parts"] + ([expanded["assembly"]] if expanded["assembly"] else [])
