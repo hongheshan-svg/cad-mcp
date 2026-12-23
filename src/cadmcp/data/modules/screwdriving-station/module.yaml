@@ -1,0 +1,112 @@
+entry:
+  id: module/screwdriving-station
+  title: 竖直拧紧模组（外购电批/拧紧轴 + 导向滑台 + 反力安装板）
+  summary: 电批和滑台是外购件，外形、扭矩、行程、滑架孔位和许用力矩由调用方按样本给出；生成滑台背板、反力安装板和抱紧座，校核反力矩、下压力、行程（含螺钉长度）、滑台力矩和安装板变形。
+  applies_when: ["screw_is_preloaded", "screw_axis_vertical"]
+  excludes_when: ["needs_auto_feed", "needs_torque_traceability and not tool_has_torque_monitor"]
+  stages: [concept, detail]
+  functions: [screwdrive]
+  tags: [拧紧, 锁螺丝, 电批, 拧紧轴, 滑台, 反力]
+  related: [card/interference-access]
+  source: src/cadmcp/data/modules/screwdriving-station/sizing.py（静力学、梁与矩形截面扭转基本式）
+inputs:
+  - {name: tool_model, type: string, description: 电批/拧紧轴订货型号}
+  - {name: tool_source, type: string, description: 电批和滑台参数的出处（厂家样本名称与页码或图号）}
+  - {name: torque_Nm, type: number, unit: N·m, min: 0.05, max: 30, description: 要求拧紧扭矩（出处写进验收记录）}
+  - {name: tool_max_torque_Nm, type: number, unit: N·m, min: 0.05, max: 100, description: 样本给出的最大扭矩}
+  - {name: tool_body_d_mm, type: number, unit: mm, min: 16, max: 80, description: 电批抱紧段外径}
+  - {name: tool_body_fit, type: string, choices: [h7, h8, h9, js9], description: 样本给出的抱紧段外径公差带}
+  - {name: tool_body_len_mm, type: number, unit: mm, min: 50, max: 400, description: 抱紧段起到尾部的本体长度}
+  - {name: tool_bit_d_mm, type: number, unit: mm, min: 3, max: 40, description: 批头/套筒外径}
+  - {name: tool_bit_len_mm, type: number, unit: mm, min: 15, max: 150, description: 批头端到本体前端的长度}
+  - {name: tool_mass_kg, type: number, unit: kg, min: 0.1, max: 10, description: 电批质量（含批头）}
+  - {name: screw_len_mm, type: number, unit: mm, min: 2, max: 100, description: 被拧螺钉的公称长度}
+  - {name: screw_head_h_mm, type: number, unit: mm, min: 0.5, max: 20, description: 螺钉头高}
+  - {name: approach_gap_mm, type: number, unit: mm, min: 3, max: 100, description: 缩回时批头高出待拧螺钉头顶的间隙}
+  - {name: down_force_min_N, type: number, unit: N, min: 1, max: 1000, description: 拧紧需要的最小下压力（防批头脱出/跳齿）}
+  - {name: down_force_max_N, type: number, unit: N, min: 2, max: 2000, description: 工件和螺钉允许的最大下压力}
+  - {name: slide_stroke_mm, type: number, unit: mm, min: 10, max: 300, description: 导向滑台行程}
+  - {name: slide_body_w_mm, type: number, unit: mm, min: 20, max: 200, description: 滑台本体宽}
+  - {name: slide_body_d_mm, type: number, unit: mm, min: 10, max: 150, description: 滑台本体厚（安装面到滑架背面）}
+  - {name: slide_body_len_mm, type: number, unit: mm, min: 50, max: 600, description: 滑台本体长}
+  - {name: carriage_w_mm, type: number, unit: mm, min: 20, max: 200, description: 滑架宽}
+  - {name: carriage_t_mm, type: number, unit: mm, min: 5, max: 60, description: 滑架厚}
+  - {name: carriage_len_mm, type: number, unit: mm, min: 20, max: 250, description: 滑架长}
+  - {name: carriage_pitch_x_mm, type: number, unit: mm, min: 10, max: 180, description: 滑架面螺孔横向孔距}
+  - {name: carriage_pitch_z_mm, type: number, unit: mm, min: 10, max: 200, description: 滑架面螺孔竖向孔距（以滑架中心对称）}
+  - {name: carriage_screw, type: string, choices: [M3, M4, M5, M6], description: 滑架面螺孔规格（4 个）}
+  - {name: carriage_thread_depth_mm, type: number, unit: mm, min: 4, max: 20, description: 滑架螺孔有效深度}
+  - {name: slide_screw, type: string, choices: [M4, M5, M6, M8], description: 滑台本体安装螺孔规格（背面 4 个）}
+  - {name: slide_pitch_x_mm, type: number, unit: mm, min: 10, max: 180, description: 本体安装孔横向孔距}
+  - {name: slide_pitch_z_mm, type: number, unit: mm, min: 20, max: 500, description: 本体安装孔竖向孔距}
+  - {name: slide_thread_depth_mm, type: number, unit: mm, min: 5, max: 25, description: 本体螺孔有效深度}
+  - {name: slide_thrust_N, type: number, unit: N, min: 0, max: 2000, description: 工作气压下滑台向下的出力（仅靠自重时填 0）}
+  - {name: slide_lift_N, type: number, unit: N, min: 0, max: 2000, description: 滑台回程（向上）出力}
+  - {name: slide_mass_kg, type: number, unit: kg, min: 0.1, max: 30, description: 滑台本体质量}
+  - {name: carriage_mass_kg, type: number, unit: kg, min: 0.05, max: 15, description: 滑架质量}
+  - {name: allow_pitch_moment_Nm, type: number, unit: N·m, min: 0.5, max: 500, description: 样本给出的滑架俯仰许用力矩}
+  - {name: allow_travel_moment_Nm, type: number, unit: N·m, min: 0.5, max: 500, description: 样本给出的绕行程轴许用力矩（承受反力矩）}
+  - {name: max_tip_shift_mm, type: number, unit: mm, min: 0.02, max: 2, description: 下压力下批头端允许的弹性偏移}
+  - {name: max_twist_deg, type: number, unit: °, min: 0.05, max: 3, description: 反力矩下安装板允许扭转角}
+  - {name: safety_factor, type: number, min: 1.5, max: 5, required: false, default: 2, description: 力矩与螺钉安全系数（经验取值）}
+  - {name: clamp_screw, type: string, choices: [M4, M5, M6], required: false, default: M5, description: 抱紧与连接抱紧座的螺钉规格}
+  - {name: clamp_screw_torque_Nm, type: number, unit: N·m, min: 0.3, max: 6, required: false, default: 1.5, description: 抱紧座顶紧螺钉的拧紧力矩（须不压伤电批本体，假设值）}
+  - {name: clamp_friction, type: number, min: 0.05, max: 0.3, required: false, default: 0.12, description: 抱紧面摩擦系数（假设值，须确认）}
+  - {name: screw_is_preloaded, type: boolean, description: 螺钉是否已预先放入孔位（本结构不含自动供料）}
+  - {name: screw_axis_vertical, type: boolean, description: 拧紧轴线是否竖直向下}
+  - {name: needs_auto_feed, type: boolean, description: 是否需要自动送钉（吹送/吸附）}
+  - {name: needs_torque_traceability, type: boolean, description: 是否要求每颗扭矩-角度记录}
+  - {name: tool_has_torque_monitor, type: boolean, description: 所选电批/拧紧轴是否带扭矩监控输出}
+ports:
+  - name: base_face
+    kind: mounting
+    ref: back.MP_Bottom
+    description: 滑台背板后面，固定到机架立柱
+    holes: {component: back, feature: Fix, screw: M6}
+    surface_mm: ["${screwdriver_back_w}", "${screwdriver_back_h}"]
+motions:
+  - name: feed
+    kind: linear
+    from: slide.CS_Up
+    to: slide.CS_Down
+    states: {retracted: 0, driven: "${feed_ratio}", extended: 1}
+    default: retracted
+action_points:
+  - {name: screwdrive, ref: tool.MP_End0, normal: [0, 0, -1], moves_with: feed, function: screwdrive}
+select:
+  - name: screwdriver
+    func: "sizing:screwdriver"
+    args: {torque_Nm: torque_Nm, down_force_min_N: down_force_min_N, down_force_max_N: down_force_max_N, screw_len_mm: screw_len_mm, screw_head_h_mm: screw_head_h_mm, approach_gap_mm: approach_gap_mm, tool_body_d_mm: tool_body_d_mm, tool_body_len_mm: tool_body_len_mm, tool_bit_d_mm: tool_bit_d_mm, tool_bit_len_mm: tool_bit_len_mm, tool_mass_kg: tool_mass_kg, slide_stroke_mm: slide_stroke_mm, slide_body_w_mm: slide_body_w_mm, slide_body_d_mm: slide_body_d_mm, slide_body_len_mm: slide_body_len_mm, carriage_w_mm: carriage_w_mm, carriage_t_mm: carriage_t_mm, carriage_len_mm: carriage_len_mm, carriage_pitch_x_mm: carriage_pitch_x_mm, carriage_pitch_z_mm: carriage_pitch_z_mm, carriage_screw: carriage_screw, carriage_thread_depth_mm: carriage_thread_depth_mm, slide_screw: slide_screw, slide_pitch_x_mm: slide_pitch_x_mm, slide_pitch_z_mm: slide_pitch_z_mm, slide_thread_depth_mm: slide_thread_depth_mm, slide_thrust_N: slide_thrust_N, slide_lift_N: slide_lift_N, carriage_mass_kg: carriage_mass_kg, slide_mass_kg: slide_mass_kg, allow_pitch_moment_Nm: allow_pitch_moment_Nm, allow_travel_moment_Nm: allow_travel_moment_Nm, safety_factor: safety_factor, clamp_screw: clamp_screw, clamp_screw_torque_Nm: clamp_screw_torque_Nm, clamp_friction: clamp_friction, max_tip_shift_mm: max_tip_shift_mm, max_twist_deg: max_twist_deg, prefix: prefix}
+derived:
+  - {name: feed_ratio, expr: screwdriver_travel / slide_stroke_mm, description: 拧到底位置的运动比例}
+checks:
+  - {name: 电批最大扭矩不小于要求扭矩, left: tool_max_torque_Nm, op: ">=", right: torque_Nm, unit: N·m}
+  - {name: 抱紧座握持力矩不小于反力矩乘安全系数, left: screwdriver_clamp_hold_Nm, op: ">=", right: torque_Nm * safety_factor, unit: N·m}
+  - {name: 滑架绕行程轴力矩（反力矩）, left: torque_Nm * safety_factor, op: "<=", right: allow_travel_moment_Nm, unit: N·m}
+  - {name: 滑架俯仰力矩（下压力偏置）, left: screwdriver_pitch_moment_Nm * safety_factor, op: "<=", right: allow_pitch_moment_Nm, unit: N·m}
+  - {name: 安装板到滑架螺钉拉力, left: screwdriver_attach_bolt_N, op: "<=", right: screwdriver_attach_allow_N, unit: N}
+  - {name: 批头端弹性偏移, left: screwdriver_tip_shift_mm, op: "<=", right: max_tip_shift_mm, unit: mm}
+  - {name: 安装板扭转角, left: screwdriver_twist_deg, op: "<=", right: max_twist_deg, unit: °}
+  - {name: 滑台行程含螺钉长度和接近间隙, left: slide_stroke_mm, op: ">=", right: screwdriver_travel + 2, unit: mm}
+acceptance:
+  - 缩回时批头高出待拧螺钉头顶 ${approach_gap_mm} mm，下行 ${screwdriver_travel} mm 能拧到位
+  - 下压力实测 ${screwdriver_down_force_N} N，在 ${down_force_min_N}–${down_force_max_N} N 内
+  - 以 ${torque_Nm} N·m 拧紧时电批在抱紧座内不转动，滑架无可感晃动
+  - 批头与工件螺钉对中，偏移不大于 ${max_tip_shift_mm} mm（另含滑台间隙，须实测）
+assumptions:
+  - 电批和滑台参数出处：${tool_source}。本模板不核实样本数值，须由人核对
+  - 螺钉须预先放入孔位；不含自动供料、吸钉和扭矩-角度记录
+  - 抱紧靠前面一颗螺钉顶紧：拧紧力矩 ${clamp_screw_torque_Nm} N·m、扭矩系数 0.2、摩擦系数 ${clamp_friction} 均为假设值，须试拧确认；螺钉端与电批间垫铜垫（未建模）
+  - 抱紧段公差带 ${tool_body_fit} 取自样本
+  - 抱紧座和安装板为 6061-T6，弹性模量 69000、剪切模量 26000 MPa；安装板与抱紧座质量按 0.4 kg 预估计入下压力
+  - 偏移只算安装板弹性变形，滑台间隙、电批主轴跳动和机架刚度未计入
+  - 滑台占位为本体和滑架两个方块（缩回位置），气口、磁性开关、限位缓冲未建模
+  - 电批线缆、气管和防护未建模
+hardware:
+  - {code: "${screwdriver_carr_screw_code}", component: adapter, feature: Carriage}
+  - {code: "${screwdriver_block_screw_code}", component: adapter, feature: Block}
+  - {code: "${screwdriver_slide_screw_code}", component: back, feature: Slide}
+specs:
+  parts: [back.yaml, slide.yaml, carriage.yaml, adapter.yaml, block.yaml, tool.yaml]
+  assembly: assembly.yaml
+  drawings: [back_drawing.yaml, adapter_drawing.yaml, block_drawing.yaml, assembly_drawing.yaml]

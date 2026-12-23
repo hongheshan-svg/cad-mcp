@@ -1,0 +1,92 @@
+entry:
+  id: module/power-clamp
+  title: 气动旋转夹紧（外购旋转夹紧缸 + 压臂 + 安装座）
+  summary: 旋转夹紧缸拉下压臂压紧工件，松开时抬起并旋开；夹紧缸外形、出力、行程由调用方按样本给出。生成安装座、压臂和可换压块，校核夹紧力、压臂弯曲与变形、安装螺钉和失压风险。
+  applies_when: ["press_point_has_rigid_support"]
+  excludes_when: ["clamp_force_lifts_part", "air_loss_hazard and not has_self_lock"]
+  stages: [concept, detail]
+  functions: [clamp]
+  tags: [夹紧, 气动夹紧, 旋转夹紧缸, 夹具, 压臂, 自动夹紧]
+  related: [card/datum-keepout, card/interference-access]
+  source: src/cadmcp/data/modules/power-clamp/sizing.py（静力学与梁基本式）
+inputs:
+  - {name: cylinder_model, type: string, description: 旋转夹紧缸订货型号}
+  - {name: cylinder_source, type: string, description: 缸参数的出处（厂家样本名称与页码或图号）}
+  - {name: clamp_force_N, type: number, unit: N, min: 20, max: 10000, description: 本夹紧点需要的夹紧力（可用 method/clamp-force 估算，须确认）}
+  - {name: rated_force_N, type: number, unit: N, min: 20, max: 20000, description: 样本在本供气压力和 rated_arm_mm 臂长下的夹紧力}
+  - {name: rated_arm_mm, type: number, unit: mm, min: 10, max: 200, description: 上述出力对应的臂长}
+  - {name: max_arm_mm, type: number, unit: mm, min: 10, max: 300, description: 样本允许的最大臂长}
+  - {name: reach_mm, type: number, unit: mm, min: 15, max: 200, description: 杆轴线到压点的水平距离}
+  - {name: stroke_clamp_mm, type: number, unit: mm, min: 1, max: 40, description: 样本的夹紧行程（直线段）}
+  - {name: stroke_swing_mm, type: number, unit: mm, min: 1, max: 40, description: 样本的旋转段行程}
+  - {name: body_sq_mm, type: number, unit: mm, min: 20, max: 120, description: 缸体方形端面边长}
+  - {name: body_h_mm, type: number, unit: mm, min: 30, max: 200, description: 缸体高（安装底面到缸顶）}
+  - {name: rod_d_mm, type: number, unit: mm, min: 8, max: 50, description: 活塞杆直径}
+  - {name: rod_clamp_mm, type: number, unit: mm, min: 3, max: 60, description: 夹紧行程中位时杆端螺纹根部高出缸顶的距离}
+  - {name: rod_thread, type: string, choices: [M10x1.25, M12x1.25, M16x1.5], description: 杆端外螺纹}
+  - {name: rod_thread_len_mm, type: number, unit: mm, min: 10, max: 60, description: 杆端外螺纹长度}
+  - {name: bottom_screw, type: string, choices: [M5, M6, M8], description: 缸底面螺孔规格（4 个，正方形分布）}
+  - {name: bottom_pitch_mm, type: number, unit: mm, min: 10, max: 110, description: 缸底螺孔孔距}
+  - {name: bottom_thread_depth_mm, type: number, unit: mm, min: 5, max: 25, description: 缸底螺孔有效深度}
+  - {name: cylinder_mass_kg, type: number, unit: kg, min: 0.05, max: 20, description: 缸质量}
+  - {name: work_height_mm, type: number, unit: mm, min: 20, max: 300, description: 压点（工件受压面）高出安装座底面（夹具底板面）的高度}
+  - {name: height_tol_mm, type: number, unit: mm, min: 0, max: 5, description: 压点高度最大偏差 ±}
+  - {name: load_gap_mm, type: number, unit: mm, min: 1, max: 60, description: 松开后压块须抬高于压点的最小间隙}
+  - {name: pad_d_mm, type: number, unit: mm, min: 12, max: 40, required: false, default: 20, description: 压块直径}
+  - {name: safety_factor, type: number, min: 1.1, max: 4, required: false, default: 1.3, description: 缸出力对需要夹紧力的裕量（经验取值）}
+  - {name: max_arm_deflection_mm, type: number, unit: mm, min: 0.02, max: 1, required: false, default: 0.2, description: 压臂末端允许变形}
+  - {name: max_press_N, type: number, unit: N, min: 1, max: 20000, required: false, optional: true, description: 工件受压面允许的最大压紧力，给出则核对}
+  - {name: press_point_has_rigid_support, type: boolean, description: 压点正下方是否有刚性支承且工件在压点处实心}
+  - {name: clamp_force_lifts_part, type: boolean, description: 夹紧力是否会把工件撬离定位面}
+  - {name: air_loss_hazard, type: boolean, description: 失气时工件脱落或移动是否会造成人身伤害或严重损坏}
+  - {name: has_self_lock, type: boolean, description: 所选缸或气路是否在失气时保持夹紧（机械自锁或受控单向阀，须核实）}
+ports:
+  - name: base_face
+    kind: mounting
+    ref: base.MP_Bottom
+    description: 安装座下面，固定到夹具底板
+    holes: {component: base, feature: Fix, screw: M8}
+    surface_mm: ["${clamp_base_l}", "${clamp_base_w}"]
+motions:
+  - name: clamp
+    kind: linear
+    from: cyl.CS_RodClamp
+    to: cyl.CS_RodUp
+    states: {clamped: 0, released: 1}
+    default: clamped
+    section_mm: "${rod_d_mm}"
+    tip_mm: "${rod_thread_len_mm}"
+action_points:
+  - {name: press, ref: pad.MP_End0, normal: [0, 0, -1], moves_with: clamp, function: clamp}
+select:
+  - name: clamp
+    func: "sizing:clamp"
+    args: {clamp_force_N: clamp_force_N, rated_force_N: rated_force_N, rated_arm_mm: rated_arm_mm, max_arm_mm: max_arm_mm, reach_mm: reach_mm, stroke_clamp_mm: stroke_clamp_mm, stroke_swing_mm: stroke_swing_mm, body_sq_mm: body_sq_mm, body_h_mm: body_h_mm, rod_clamp_mm: rod_clamp_mm, rod_thread: rod_thread, rod_thread_len_mm: rod_thread_len_mm, bottom_screw: bottom_screw, bottom_pitch_mm: bottom_pitch_mm, bottom_thread_depth_mm: bottom_thread_depth_mm, work_height_mm: work_height_mm, height_tol_mm: height_tol_mm, load_gap_mm: load_gap_mm, pad_d_mm: pad_d_mm, safety_factor: safety_factor, max_arm_deflection_mm: max_arm_deflection_mm, cylinder_mass_kg: cylinder_mass_kg, prefix: prefix, max_press_N: max_press_N}
+checks:
+  - {name: 缸出力不小于需要夹紧力乘裕量, left: rated_force_N, op: ">=", right: clamp_force_N * safety_factor, unit: N}
+  - {name: 压点距不超过出力对应臂长, left: reach_mm, op: "<=", right: rated_arm_mm, unit: mm}
+  - {name: 压臂弯曲应力, left: clamp_arm_stress_MPa, op: "<=", right: clamp_arm_allow_MPa, unit: MPa}
+  - {name: 压臂末端变形, left: clamp_arm_deflection_mm, op: "<=", right: max_arm_deflection_mm, unit: mm}
+  - {name: 缸底螺钉拉力, left: clamp_bottom_screw_N, op: "<=", right: clamp_bottom_allow_N, unit: N}
+  - {name: 安装座固定螺钉拉力, left: clamp_fix_screw_N, op: "<=", right: clamp_fix_allow_N, unit: N}
+  - {name: 夹紧行程吸收压点高度偏差, left: stroke_clamp_mm / 2, op: ">=", right: height_tol_mm + 0.5, unit: mm}
+  - {name: 松开抬起量够取放, left: clamp_total_stroke, op: ">=", right: load_gap_mm, unit: mm}
+acceptance:
+  - 压点高出夹具底板面 ${work_height_mm} mm，夹紧时压块贴合工件且缸处于夹紧行程中部
+  - 供气 ${cylinder_model} 额定压力下实测夹紧力不小于 ${clamp_force_N} N
+  - 松开后压块抬起 ${clamp_released_gap} mm 并旋开，工件可直接取放
+  - 旋转途中压臂不碰工件、定位件和相邻夹紧点（须按缸的旋转方向和角度现场确认）
+assumptions:
+  - 夹紧缸参数出处：${cylinder_source}。本模板不核实样本数值，须由人核对
+  - 失压风险：气缸靠气压保持夹紧力；失气时夹紧力可能消失。has_self_lock 为 ${has_self_lock}，自锁或单向阀能力须按样本核实，并在气路和控制上做气压监控与联锁（本模板未设计气路）
+  - 运动状态只表达升降直线段，旋转段（旋开角度和扫掠范围）未建模，干涉须按厂家模型复核
+  - 压臂 45#、许用弯曲应力 150 MPa（屈服保守取 300、安全系数 2）；安装座 45#；螺钉 8.8 级按 320 MPa 许用（含预紧余量，经验取值）
+  - 缸占位只有缸体方块和杆；气口、磁性开关、法兰台阶未建模
+  - 压块可换（与工件材质匹配的材料须另定）；压臂在杆端的周向定位（扁位或销）按缸样本确定，未建模
+hardware:
+  - {code: "${clamp_bottom_screw_code}", component: base, feature: Cyl}
+  - {code: "${clamp_pad_screw_code}", component: arm, feature: Pad}
+specs:
+  parts: [base.yaml, cylinder.yaml, arm.yaml, pad.yaml]
+  assembly: assembly.yaml
+  drawings: [base_drawing.yaml, arm_drawing.yaml, pad_drawing.yaml, assembly_drawing.yaml]

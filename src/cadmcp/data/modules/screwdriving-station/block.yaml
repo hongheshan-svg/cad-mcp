@@ -1,0 +1,13 @@
+name: ${prefix}_ToolClamp
+part_no: ${prefix}-03
+title: 电批抱紧座
+material: AL6061-T6
+surface_treatment: 阳极氧化黑
+parameters: {W: "${screwdriver_block_w}", D: "${screwdriver_block_d}", H: "${screwdriver_block_h}", X: "${screwdriver_bolt_x}", Z: "${screwdriver_bolt_z}"}
+base: {type: extrude, thickness: H, profile: {shape: rect, width: W, height: D}}
+features:
+  - {feature: hole, name: Tool, type: simple, size: "${tool_body_d_mm}", tolerance: H8, positions: [[0, 0]]}
+  - {feature: hole, name: Back, type: tapped, size: "${clamp_screw}", face: back, depth: "${screwdriver_block_tap_depth}", thread_depth: "${screwdriver_block_screw_depth}", positions: [["-X", "H/2-Z"], ["X", "H/2-Z"], ["-X", "H/2+Z"], ["X", "H/2+Z"]]}
+  - {feature: hole, name: Press, type: tapped, size: "${clamp_screw}", face: front, depth: "${screwdriver_pinch_depth}", thread_depth: "${screwdriver_pinch_thread}", positions: [[0, "H/2"]]}
+roughness:
+  - {target: "hole:Tool", ra: 1.6}

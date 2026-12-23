@@ -1,0 +1,9 @@
+name: ${prefix}_PressSeat
+part_no: ${prefix}-04
+title: 承压座
+material: "45#"
+surface_treatment: 发黑
+parameters: {H: "${seat_h_mm}", D: "${seat_d_mm}", R: "${press_seat_r}"}
+base: {type: extrude, thickness: H, profile: {shape: circle, diameter: D}}
+features:
+  - {feature: hole, name: Fix, type: tapped, size: "${press_seat_screw}", face: bottom, depth: 22, thread_depth: 17, positions: [["-R", 0], ["R", 0]]}

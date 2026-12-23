@@ -1,0 +1,11 @@
+name: ${prefix}_Slide
+part_no: "${tool_model}-SLIDE"
+title: 导向滑台本体（外购，外形占位）
+material: AL6061-T6
+material_density_kg_m3: "${screwdriver_slide_density}"
+category: purchased
+parameters: {W: "${slide_body_w_mm}", D: "${slide_body_d_mm}", L: "${slide_body_len_mm}", S: "${slide_stroke_mm}", CZ: "${screwdriver_car_z}"}
+base: {type: extrude, thickness: L, profile: {shape: rect, width: W, height: D}}
+references:
+  - {name: CS_Up, origin: [0, "-D/2", CZ]}
+  - {name: CS_Down, origin: [0, "-D/2", "CZ-S"]}

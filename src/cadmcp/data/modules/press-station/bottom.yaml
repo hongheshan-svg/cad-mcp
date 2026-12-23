@@ -1,0 +1,17 @@
+name: ${prefix}_PressBase
+part_no: ${prefix}-01
+title: 压装下板
+material: Q235
+surface_treatment: 发黑
+parameters: {L: "${press_base_l}", W: "${press_plate_w}", T: "${press_bot_t}", PX: "${press_PX}", PY: "${press_PY}", R: "${press_seat_r}", FX: "${press_fix_x}", FY: "${press_fix_y}"}
+base: {type: extrude, thickness: T, profile: {shape: rect, width: L, height: W}}
+features:
+  - {feature: hole, name: PostHole, type: counterbore, size: "${press_post_screw}", face: bottom, positions: [["-PX/2", "-PY/2"], ["PX/2", "-PY/2"], ["-PX/2", "PY/2"], ["PX/2", "PY/2"]]}
+  - {feature: hole, name: Seat, type: counterbore, size: "${press_seat_screw}", face: bottom, positions: [["-R", 0], ["R", 0]]}
+  - {feature: hole, name: Fix, type: counterbore, size: M8, face: top, positions: [["-FX", "-FY"], ["FX", "-FY"], ["-FX", "FY"], ["FX", "FY"]]}
+datums:
+  - {name: A, target: "face:top"}
+tolerances:
+  - {type: flatness, value: 0.05, target: "face:top"}
+roughness:
+  - {target: "face:top", ra: 1.6}

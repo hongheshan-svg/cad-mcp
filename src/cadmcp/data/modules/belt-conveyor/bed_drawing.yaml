@@ -1,0 +1,3 @@
+model: ${prefix}_Bed
+sheet: A3
+title_block: {Project: "${prefix}", Quantity: "1", designer: AI}

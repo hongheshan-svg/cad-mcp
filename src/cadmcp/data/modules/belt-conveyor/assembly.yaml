@@ -1,0 +1,25 @@
+name: ${prefix}_Conveyor
+part_no: ${prefix}-00
+title: 短距平带输送段
+parameters: {C: "${centre_mm}", W: "${conveyor_inner}", T: "${conveyor_side_t}", CY: "${conveyor_side_c}"}
+components:
+  - {id: side_left, source: "part:${prefix}_SideLeft", place: {offset: [0, "-W/2", CY], rotate: [90, 0, 0], mode: fixed}}
+  - {id: side_right, source: "part:${prefix}_SideRight", place: {offset: [0, "W/2+T", CY], rotate: [90, 0, 0], mode: fixed}}
+  - {id: drive, source: "part:${prefix}_DriveDrum", place: {offset: ["C/2", "${conveyor_drive_y0}", 0], rotate: [-90, 0, 0], mode: fixed}}
+  - {id: idler, source: "part:${prefix}_IdlerDrum", place: {offset: ["-C/2", "-${conveyor_drum_len}/2", 0], rotate: [-90, 0, 0], mode: fixed}}
+  - {id: axle, source: "part:${prefix}_IdlerAxle", place: {offset: ["-C/2", "-W/2", 0], rotate: [-90, 0, 0], mode: fixed}}
+  - {id: bed, source: "part:${prefix}_Bed", place: {offset: [0, 0, "${drum_d_mm}/2-${conveyor_bed_t}"], mode: fixed}}
+  - {id: belt, source: "part:${prefix}_Belt", place: {offset: [0, 0, "${drum_d_mm}/2"], mode: fixed}}
+  - {id: motor, source: "part:${prefix}_GearMotor", place: {offset: ["C/2", "${conveyor_motor_y0}", 0], rotate: [90, 0, 0], mode: fixed}}
+  - {id: brg_drive_l, source: "lib:${conveyor_bearing}", place: {offset: ["C/2", "-W/2", 0], rotate: [90, 0, 0], mode: fixed}}
+  - {id: brg_drive_r, source: "lib:${conveyor_bearing}", place: {offset: ["C/2", "W/2", 0], rotate: [-90, 0, 0], mode: fixed}}
+  - {id: brg_idler_l, source: "lib:${conveyor_bearing}", place: {offset: ["-C/2", "-${conveyor_drum_len}/2", 0], rotate: [-90, 0, 0], mode: fixed}}
+  - {id: brg_idler_r, source: "lib:${conveyor_bearing}", place: {offset: ["-C/2", "${conveyor_drum_len}/2", 0], rotate: [90, 0, 0], mode: fixed}}
+  - {id: spacer1, source: "part:${prefix}_Spacer", place: {offset: ["C/2", "-W/2", 0], rotate: [-90, 0, 0], mode: fixed}}
+  - {id: spacer2, source: "part:${prefix}_Spacer", place: {offset: ["C/2", "W/2", 0], rotate: [90, 0, 0], mode: fixed}}
+  - {id: spacer3, source: "part:${prefix}_Spacer", place: {offset: ["-C/2", "-W/2", 0], rotate: [-90, 0, 0], mode: fixed}}
+  - {id: spacer4, source: "part:${prefix}_Spacer", place: {offset: ["-C/2", "W/2", 0], rotate: [90, 0, 0], mode: fixed}}
+bom_extras:
+  - {source: "lib:${conveyor_bed_screw_code}", qty: 4, note: 侧板固定托板}
+  - {source: "lib:${conveyor_axle_screw_code}", qty: 2, note: 张紧槽内锁紧惰轮轴}
+  - {source: "lib:${conveyor_motor_screw_code}", qty: 4, note: 固定减速电机到侧板}

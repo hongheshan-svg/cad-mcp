@@ -1,0 +1,13 @@
+name: ${prefix}_PressActuator
+part_no: "${actuator_model}"
+title: 压机（外购，外形占位）
+material: AL6061-T6
+material_density_kg_m3: "${press_act_density}"
+category: purchased
+parameters: {S: "${act_body_mm}", L: "${act_len_mm}", d: "${rod_d_mm}", P: "${rod_retract_mm}", ST: "${stroke_mm}"}
+base: {type: extrude, thickness: L, profile: {shape: rect, width: S, height: S}}
+features:
+  - {feature: boss, name: Rod, face: top, height: P, profile: {shape: circle, diameter: d}}
+references:
+  - {name: CS_RodEnd, origin: [0, 0, "L+P"]}
+  - {name: CS_RodEndExt, origin: [0, 0, "L+P+ST"]}

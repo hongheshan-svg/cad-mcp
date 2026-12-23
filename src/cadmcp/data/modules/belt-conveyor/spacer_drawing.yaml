@@ -1,0 +1,2 @@
+model: ${prefix}_Spacer
+title_block: {Project: "${prefix}", Quantity: "4", designer: AI}

@@ -1,0 +1,25 @@
+name: ${prefix}_DriveDrum
+part_no: ${prefix}-03
+title: 驱动滚筒轴
+material: "45#"
+surface_treatment: 发黑
+base:
+  type: shaft
+  steps:
+    - {length: "${conveyor_ext}", diameter: "${conveyor_shaft_d}", tolerance: h7}
+    - {length: "${conveyor_side_step}", diameter: "${conveyor_shaft_d}", tolerance: k6}
+    - {length: "${conveyor_drum_step}", diameter: "${drum_d_mm}"}
+    - {length: "${conveyor_side_step}", diameter: "${conveyor_shaft_d}", tolerance: k6}
+  chamfer: 1
+datums:
+  - {name: A, target: "step:1"}
+  - {name: B, target: "step:3"}
+tolerances:
+  - {type: cylindricity, value: 0.006, target: "step:1"}
+  - {type: cylindricity, value: 0.006, target: "step:3"}
+  - {type: circular_runout, value: 0.05, target: "step:2", datums: [A, B]}
+  - {type: circular_runout, value: 0.02, target: "step:0", datums: [A, B]}
+roughness:
+  - {target: "step:0", ra: 0.8}
+  - {target: "step:1", ra: 0.8}
+  - {target: "step:3", ra: 0.8}

@@ -1,0 +1,9 @@
+name: ${prefix}_Screwdriver
+part_no: "${tool_model}"
+title: 电批/拧紧轴（外购，外形占位）
+material: AL6061-T6
+material_density_kg_m3: "${screwdriver_tool_density}"
+category: purchased
+base: {type: shaft, steps: [{length: "${tool_bit_len_mm}", diameter: "${tool_bit_d_mm}"}, {length: "${tool_body_len_mm}", diameter: "${tool_body_d_mm}", tolerance: "${tool_body_fit}"}]}
+roughness:
+  - {target: "step:1", ra: 3.2}

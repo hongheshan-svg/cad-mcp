@@ -1,0 +1,8 @@
+name: ${prefix}_Carriage
+part_no: "${tool_model}-CARRIAGE"
+title: 导向滑台滑架（外购，随滑台供货）
+material: AL6061-T6
+material_density_kg_m3: "${screwdriver_car_density}"
+category: purchased
+parameters: {W: "${carriage_w_mm}", T: "${carriage_t_mm}", L: "${carriage_len_mm}"}
+base: {type: extrude, thickness: L, profile: {shape: rect, width: W, height: T}}

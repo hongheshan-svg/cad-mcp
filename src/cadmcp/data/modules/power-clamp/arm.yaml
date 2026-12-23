@@ -1,0 +1,10 @@
+name: ${prefix}_ClampArm
+part_no: ${prefix}-02
+title: 压臂
+material: "45#"
+surface_treatment: 发黑
+parameters: {L: "${clamp_arm_l}", B: "${clamp_arm_w}", T: "${clamp_arm_t}", R: "${reach_mm}"}
+base: {type: extrude, thickness: T, profile: {shape: rect, width: L, height: B, center: ["${clamp_arm_center}", 0]}}
+features:
+  - {feature: hole, name: Rod, type: simple, size: "${clamp_arm_hole}", positions: [[0, 0]]}
+  - {feature: hole, name: Pad, type: counterbore, size: M6, face: top, positions: [[R, 0]]}

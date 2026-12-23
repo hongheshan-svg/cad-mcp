@@ -1,0 +1,19 @@
+name: ${prefix}_PressStation
+part_no: ${prefix}-00
+title: 四柱压装工位
+parameters: {PX: "${press_PX}", PY: "${press_PY}", TB: "${press_bot_t}", H: "${press_post_h}", AZ: "${press_actuator_z}"}
+components:
+  - {id: bottom, source: "part:${prefix}_PressBase"}
+  - {id: post1, source: "part:${prefix}_PressPost", place: {offset: ["-PX/2", "-PY/2", TB], mode: fixed}}
+  - {id: post2, source: "part:${prefix}_PressPost", place: {offset: ["PX/2", "-PY/2", TB], mode: fixed}}
+  - {id: post3, source: "part:${prefix}_PressPost", place: {offset: ["-PX/2", "PY/2", TB], mode: fixed}}
+  - {id: post4, source: "part:${prefix}_PressPost", place: {offset: ["PX/2", "PY/2", TB], mode: fixed}}
+  - {id: top, source: "part:${prefix}_PressTop", place: {offset: [0, 0, TB+H], mode: fixed}}
+  - {id: seat, source: "part:${prefix}_PressSeat", place: {offset: [0, 0, TB], mode: fixed}}
+  - {id: actuator, source: "part:${prefix}_PressActuator", place: {offset: [0, 0, AZ], rotate: [180, 0, 0], mode: fixed}}
+  - {id: head, source: "part:${prefix}_PressHead", place: {to: actuator.CS_RodEnd}}
+bom_extras:
+  - {source: "lib:${press_post_top_code}", qty: 4, note: 上板固定立柱}
+  - {source: "lib:${press_post_bot_code}", qty: 4, note: 下板固定立柱}
+  - {source: "lib:${press_act_screw_code}", qty: 4, note: 固定压机后端}
+  - {source: "lib:${press_seat_screw_code}", qty: 2, note: 下板下面固定承压座}

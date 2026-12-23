@@ -1,0 +1,9 @@
+model: ${prefix}_Conveyor
+title_block: {Project: "${prefix}", designer: AI}
+dimensions: none
+sections: none
+views: [{type: front}, {type: top}, {type: iso}]
+notes:
+  - 带宽 ${belt_width_mm}，滚筒直径 ${drum_d_mm}，中心距 ${centre_mm}，带速 ${conveyor_speed_m_s} m/s。
+  - 带上产品 ${conveyor_count} 件，节距 ${pitch_mm}，节拍 ${takt_s} s。
+  - 惰轮轴在腰形槽内张紧，行程 ±${conveyor_travel}，调后两端同步锁紧。

@@ -1,0 +1,17 @@
+name: ${prefix}_ClampRiser
+part_no: ${prefix}-01
+title: 夹紧缸安装座
+material: "45#"
+surface_treatment: 发黑
+parameters: {L: "${clamp_base_l}", W: "${clamp_base_w}", T: "${clamp_base_h}", H: "${clamp_half}", FX: "${clamp_fix_x}", FY: "${clamp_fix_y}"}
+base: {type: extrude, thickness: T, profile: {shape: rect, width: L, height: W}}
+features:
+  - {feature: hole, name: Cyl, type: counterbore, size: "${clamp_cyl_clear}", counterbore: {diameter: "${clamp_cyl_cbore_d}", depth: "${clamp_cyl_cbore_depth}"}, face: bottom, positions: [["-H", "-H"], ["H", "-H"], ["-H", "H"], ["H", "H"]]}
+  - {feature: hole, name: Fix, type: counterbore, size: M8, face: top, positions: [["-FX", "-FY"], ["FX", "-FY"], ["-FX", "FY"], ["FX", "FY"]]}
+datums:
+  - {name: A, target: "face:bottom"}
+tolerances:
+  - {type: parallelism, value: 0.05, target: "face:top", datums: [A]}
+roughness:
+  - {target: "face:bottom", ra: 1.6}
+  - {target: "face:top", ra: 1.6}

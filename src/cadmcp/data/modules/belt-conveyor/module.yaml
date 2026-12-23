@@ -1,0 +1,93 @@
+entry:
+  id: module/belt-conveyor
+  title: 短距平带输送段（板式侧板 + 主从动滚筒 + 外购减速电机直联）
+  summary: 铝侧板、驱动滚筒轴、带轴承的惰轮滚筒和固定轴、托板和隔套；电机（空心轴输出）与输送带是外购件，参数由调用方按样本给出。校核牵引力、扭矩功率、滚筒轴弯扭、带速与节拍、侧板跨度变形。
+  applies_when: ["conveyor_is_horizontal"]
+  excludes_when: ["needs_accumulation", "needs_chain_drive", "centre_mm > 1500"]
+  stages: [concept, detail]
+  functions: [convey]
+  tags: [输送, 皮带, 传送带, 滚筒, 倍速链, 节拍]
+  related: [card/interference-access]
+  source: src/cadmcp/data/modules/belt-conveyor/sizing.py（Euler 带传动、梁与圆轴基本式）
+inputs:
+  - {name: centre_mm, type: number, unit: mm, min: 200, max: 1500, description: 主从动滚筒中心距}
+  - {name: belt_model, type: string, description: 输送带订货型号}
+  - {name: belt_source, type: string, description: 带参数与摩擦系数的出处（样本名称、页码）}
+  - {name: belt_width_mm, type: number, unit: mm, min: 30, max: 400, description: 带宽}
+  - {name: belt_thickness_mm, type: number, unit: mm, min: 0.5, max: 8, description: 带厚}
+  - {name: belt_mass_kg_m2, type: number, unit: kg/m², min: 0.3, max: 20, description: 带单位面积质量}
+  - {name: belt_min_pulley_mm, type: number, unit: mm, min: 20, max: 300, description: 样本最小带轮直径}
+  - {name: belt_allow_N_mm, type: number, unit: N/mm, min: 1, max: 100, description: 样本许用工作张力（每毫米带宽）}
+  - {name: drum_d_mm, type: number, unit: mm, min: 40, max: 160, description: 滚筒直径（主从相同）}
+  - {name: product_mass_kg, type: number, unit: kg, min: 0.01, max: 20, description: 单个产品质量（含随行托盘）}
+  - {name: product_len_mm, type: number, unit: mm, min: 10, max: 600, description: 产品沿输送方向长度}
+  - {name: product_width_mm, type: number, unit: mm, min: 10, max: 400, description: 产品横向宽度}
+  - {name: pitch_mm, type: number, unit: mm, min: 20, max: 1000, description: 带上相邻产品节距}
+  - {name: takt_s, type: number, unit: s, min: 0.2, max: 600, description: 每个产品的节拍（输送一个节距的时间）}
+  - {name: accel_time_s, type: number, unit: s, min: 0.05, max: 5, description: 启停加速时间}
+  - {name: belt_friction, type: number, min: 0.05, max: 0.9, description: 带与托板摩擦系数（按样本，出处写在 belt_source）}
+  - {name: drum_friction, type: number, min: 0.1, max: 0.8, description: 带与驱动滚筒摩擦系数（按样本）}
+  - {name: efficiency, type: number, min: 0.3, max: 0.95, description: 传动效率（电机减速后到滚筒）}
+  - {name: motor_model, type: string, description: 减速电机订货型号}
+  - {name: motor_source, type: string, description: 电机参数出处}
+  - {name: motor_rpm, type: number, unit: rpm, min: 1, max: 3000, description: 减速后输出转速（带调速时取可调上限）}
+  - {name: motor_torque_Nm, type: number, unit: N·m, min: 0.05, max: 500, description: 减速后输出扭矩}
+  - {name: motor_power_W, type: number, unit: W, min: 1, max: 5000, description: 电机额定功率}
+  - {name: motor_has_speed_control, type: boolean, description: 电机是否可调速}
+  - {name: motor_flange_mm, type: number, unit: mm, min: 40, max: 200, description: 电机安装面方形边长}
+  - {name: motor_len_mm, type: number, unit: mm, min: 30, max: 400, description: 电机长度（安装面向外）}
+  - {name: motor_screw, type: string, choices: [M4, M5, M6, M8], description: 电机安装螺钉规格（4 个，正方形分布）}
+  - {name: motor_pitch_mm, type: number, unit: mm, min: 30, max: 180, description: 电机安装孔正方形孔距}
+  - {name: motor_bore_mm, type: number, unit: mm, min: 20, max: 30, description: 电机空心输出轴孔径（20、25 或 30）}
+  - {name: motor_bore_depth_mm, type: number, unit: mm, min: 20, max: 100, description: 空心输出轴配合长度}
+  - {name: motor_mass_kg, type: number, unit: kg, min: 0.2, max: 50, description: 电机质量}
+  - {name: support_span_mm, type: number, unit: mm, min: 100, max: 1500, description: 侧板两处支腿的中心距}
+  - {name: takeup_percent, type: number, unit: "%", min: 0.3, max: 3, description: 张紧行程占中心距的百分比（按带样本伸长量定）}
+  - {name: max_side_deflection_mm, type: number, unit: mm, min: 0.02, max: 3, description: 侧板允许挠度}
+  - {name: max_shaft_deflection_mm, type: number, unit: mm, min: 0.01, max: 1, description: 驱动轴允许跨中挠度}
+  - {name: safety_factor, type: number, min: 1.2, max: 4, required: false, default: 1.5, description: 扭矩和功率的工况系数（经验取值）}
+  - {name: conveyor_is_horizontal, type: boolean, description: 是否水平输送}
+  - {name: needs_accumulation, type: boolean, description: 是否需要积放（产品停、带不停）}
+  - {name: needs_chain_drive, type: boolean, description: 是否必须用链/倍速链（本模板只做平带）}
+ports:
+  - name: base_face
+    kind: mounting
+    ref: side_left.MP_Base
+    description: 侧板下沿，固定到机架或支腿
+    holes: [{component: side_left, feature: Mount, screw: M8}, {component: side_right, feature: Mount, screw: M8}]
+    surface_mm: ["${conveyor_side_l}", "${conveyor_inner}"]
+action_points:
+  - {name: convey, ref: belt.CS_Carry, normal: [1, 0, 0], function: convey}
+select:
+  - name: conveyor
+    func: "sizing:conveyor"
+    args: {centre_mm: centre_mm, belt_width_mm: belt_width_mm, belt_thickness_mm: belt_thickness_mm, belt_mass_kg_m2: belt_mass_kg_m2, belt_min_pulley_mm: belt_min_pulley_mm, belt_allow_N_mm: belt_allow_N_mm, drum_d_mm: drum_d_mm, product_mass_kg: product_mass_kg, product_len_mm: product_len_mm, product_width_mm: product_width_mm, pitch_mm: pitch_mm, takt_s: takt_s, accel_time_s: accel_time_s, belt_friction: belt_friction, drum_friction: drum_friction, efficiency: efficiency, motor_rpm: motor_rpm, motor_torque_Nm: motor_torque_Nm, motor_power_W: motor_power_W, motor_flange_mm: motor_flange_mm, motor_len_mm: motor_len_mm, motor_screw: motor_screw, motor_pitch_mm: motor_pitch_mm, motor_bore_mm: motor_bore_mm, motor_bore_depth_mm: motor_bore_depth_mm, motor_mass_kg: motor_mass_kg, motor_has_speed_control: motor_has_speed_control, support_span_mm: support_span_mm, safety_factor: safety_factor, takeup_percent: takeup_percent, max_side_deflection_mm: max_side_deflection_mm, max_shaft_deflection_mm: max_shaft_deflection_mm, prefix: prefix}
+checks:
+  - {name: 电机扭矩, left: motor_torque_Nm, op: ">=", right: conveyor_torque_need_Nm, unit: N·m}
+  - {name: 电机功率, left: motor_power_W, op: ">=", right: conveyor_power_need_W, unit: W}
+  - {name: 带张力, left: conveyor_belt_tension_N_mm, op: "<=", right: belt_allow_N_mm, unit: N/mm}
+  - {name: 电机转速满足节拍, left: motor_rpm, op: ">=", right: conveyor_rpm_need, unit: rpm}
+  - {name: 驱动轴当量应力, left: conveyor_shaft_stress_MPa, op: "<=", right: conveyor_shaft_stress_allow_MPa, unit: MPa}
+  - {name: 驱动轴挠度, left: conveyor_shaft_deflection_mm, op: "<=", right: max_shaft_deflection_mm, unit: mm}
+  - {name: 侧板挠度, left: conveyor_side_deflection_mm, op: "<=", right: max_side_deflection_mm, unit: mm}
+acceptance:
+  - 空载运行带不跑偏（张紧后带边距侧板两边均匀），满载 ${conveyor_count} 件运行不打滑
+  - 实测带速不低于 ${conveyor_speed_m_s} m/s（节拍 ${takt_s} s，节距 ${pitch_mm} mm）
+  - 张紧行程 ±${conveyor_travel} mm 内惰轮可调且锁紧后轴线平行
+assumptions:
+  - 输送带参数与摩擦系数出处：${belt_source}；电机参数出处：${motor_source}。本模板不核实样本数值
+  - 驱动轴许用当量应力 80 MPa（45# 调质，偏保守）；轴按跨中集中力计算（偏保守）；未做键、空心轴传扭和轴承寿命校核
+  - 电机空心轴与驱动轴的周向固定（键或抱紧环）按电机样本确定，键槽未建模
+  - 轴承外圈未做轴向固定（挡圈或压盖）设计；驱动轴轴向定位靠两端隔套顶住轴承内圈，须装配时核对间隙
+  - 驱动滚筒径向跳动 0.05、空心轴配合段 0.02、惰轮轴中段 0.03、轴承位圆柱度 0.006 为经验取值（圆柱度须按 GB/T 275 复核），按实际带速和精度要求确认
+  - 张紧螺杆、下带托辊、防护罩、支腿和挡料未建模；带只画承载段，占位长度等于中心距
+  - 侧板、托板、隔套 6061-T6；滚筒和轴 45#；侧板挠度按支腿间距简支计算，未计电机悬挂引起的扭转
+hardware:
+  - {code: "${conveyor_bed_screw_code}", component: side_left, feature: Bed}
+  - {code: "${conveyor_bed_screw_code}", component: side_right, feature: Bed}
+  - {code: "${conveyor_axle_screw_code}", component: side_left, feature: AxleSlot}
+  - {code: "${conveyor_axle_screw_code}", component: side_right, feature: AxleSlot}
+specs:
+  parts: [side_left.yaml, side_right.yaml, drive.yaml, idler_drum.yaml, axle.yaml, bed.yaml, spacer.yaml, belt.yaml, motor.yaml]
+  assembly: assembly.yaml
+  drawings: [side_left_drawing.yaml, side_right_drawing.yaml, drive_drawing.yaml, idler_drum_drawing.yaml, axle_drawing.yaml, bed_drawing.yaml, spacer_drawing.yaml, assembly_drawing.yaml]

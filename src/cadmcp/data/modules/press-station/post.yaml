@@ -1,0 +1,12 @@
+name: ${prefix}_PressPost
+part_no: ${prefix}-03
+title: 压装立柱
+material: "45#"
+surface_treatment: 发黑
+parameters: {H: "${press_post_h}", D: "${press_post_d}", Deep: "${press_post_tap_depth}", Thread: "${press_post_tap_thread}"}
+base:
+  type: shaft
+  steps: [{length: H, diameter: D}]
+  end_holes:
+    - {side: start, size: "${press_post_screw}", depth: Thread, drill_depth: Deep}
+    - {side: end, size: "${press_post_screw}", depth: Thread, drill_depth: Deep}

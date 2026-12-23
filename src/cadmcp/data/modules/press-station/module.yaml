@@ -1,0 +1,115 @@
+entry:
+  id: module/press-station
+  title: 四柱压装工位（外购压机后端安装 + 四立柱 + 承压座）
+  summary: 压机/电缸/气液缸是外购件，外形、行程、出力、后端安装孔由调用方按样本给出；生成上板、下板、四立柱、承压座和压头，校核立柱拉伸与螺纹、上下板弯曲和变形、承压、行程与开口高度、压头对中。
+  applies_when: ["actuator_has_rear_mounting", "press_is_quasi_static"]
+  excludes_when: ["side_load_N > 0"]
+  stages: [concept, detail]
+  functions: [press]
+  tags: [压装, 压机, 四柱, 电缸, 气液缸, 压入, 工位]
+  related: [card/interference-access]
+  source: src/cadmcp/data/modules/press-station/sizing.py（静力学与简支梁基本式；GB/T 700、GB/T 699 屈服强度）
+inputs:
+  - {name: press_force_N, type: number, unit: N, min: 100, max: 100000, description: 压装所需的最大压力（含工艺裕量，须写出处到验收记录）}
+  - {name: actuator_model, type: string, description: 压机订货型号（外购件，按样本填写）}
+  - {name: actuator_source, type: string, description: 压机下列参数的出处（厂家样本名称与页码或图号）}
+  - {name: actuator_force_N, type: number, unit: N, min: 100, max: 200000, description: 样本给出的工作气压/电流下的压出力}
+  - {name: actuator_pull_N, type: number, unit: N, min: 0, max: 100000, description: 样本给出的最大回程拉力（决定后端安装螺钉拉力）}
+  - {name: actuator_mass_kg, type: number, unit: kg, min: 0.2, max: 100, description: 压机质量}
+  - {name: stroke_mm, type: number, unit: mm, min: 5, max: 500, description: 压机行程}
+  - {name: act_body_mm, type: number, unit: mm, min: 30, max: 250, description: 缸体方形端面边长}
+  - {name: act_len_mm, type: number, unit: mm, min: 40, max: 600, description: 缸体从后端安装面到前端面的长度}
+  - {name: rod_d_mm, type: number, unit: mm, min: 8, max: 80, description: 活塞杆/推杆直径}
+  - {name: rod_retract_mm, type: number, unit: mm, min: 5, max: 150, description: 缩回时杆端螺纹根部伸出缸体前端面的距离}
+  - {name: rod_thread, type: string, choices: [M8, M10, M10x1.25, M12, M12x1.25, M16, M16x1.5], description: 杆端外螺纹规格}
+  - {name: rod_thread_len_mm, type: number, unit: mm, min: 8, max: 60, description: 杆端外螺纹长度}
+  - {name: act_screw, type: string, choices: [M6, M8, M10], description: 缸体后端面螺孔规格（4 个，正方形分布）}
+  - {name: act_pitch_mm, type: number, unit: mm, min: 15, max: 220, description: 后端面螺孔正方形孔距}
+  - {name: act_thread_depth_mm, type: number, unit: mm, min: 6, max: 40, description: 后端面螺孔有效深度}
+  - {name: rod_play_mm, type: number, unit: mm, min: 0, max: 2, description: 样本给出的推杆径向游隙（在工作行程处）}
+  - {name: work_w_mm, type: number, unit: mm, min: 10, max: 300, description: 工件及其定位件沿 X 的外形宽（进料通道按此两侧各留 10）}
+  - {name: work_d_mm, type: number, unit: mm, min: 10, max: 300, description: 工件及其定位件沿 Y 的外形深}
+  - {name: work_h_mm, type: number, unit: mm, min: 1, max: 300, description: 工件顶面高出承压座上面的高度}
+  - {name: press_travel_mm, type: number, unit: mm, min: 0.1, max: 100, description: 压头接触后继续压下的距离}
+  - {name: load_gap_mm, type: number, unit: mm, min: 3, max: 200, description: 缩回时压头底面到工件顶面的取放间隙}
+  - {name: press_offset_mm, type: number, unit: mm, min: 0, max: 100, description: 压装合力偏离缸体轴线的最大距离（不偏心填 0）}
+  - {name: seat_d_mm, type: number, unit: mm, min: 40, max: 200, description: 承压座外径（托住工件的平面）}
+  - {name: seat_h_mm, type: number, unit: mm, min: 20, max: 150, description: 承压座高度}
+  - {name: head_d_mm, type: number, unit: mm, min: 18, max: 120, description: 压头外径（与工件接触面）}
+  - {name: max_contact_MPa, type: number, unit: MPa, min: 1, max: 600, description: 工件受压面和压头允许的平均接触应力}
+  - {name: align_tol_mm, type: number, unit: mm, min: 0.02, max: 1, description: 压头对承压座中心的允许偏移}
+  - {name: max_deflection_mm, type: number, unit: mm, min: 0.01, max: 2, description: 额定压力下上下板张开的总允许变形}
+  - {name: safety_factor, type: number, min: 1.5, max: 6, description: 板、立柱、螺纹、螺钉应力对屈服强度的安全系数，无默认值}
+  - {name: hole_pos_mm, type: number, unit: mm, min: 0.02, max: 0.3, required: false, default: 0.1, description: 上下板与缸体安装孔的单项位置误差（靠装配找正补偿）}
+  - {name: set_accuracy_mm, type: number, unit: mm, min: 0.01, max: 0.2, required: false, default: 0.02, description: 装配时用芯棒找正能达到的精度}
+  - {name: actuator_has_rear_mounting, type: boolean, description: 压机后端面是否有安装螺孔（后端挂装）}
+  - {name: press_is_quasi_static, type: boolean, description: 是否为无冲击的准静态压装（冲压、铆击不适用）}
+  - {name: side_load_N, type: number, unit: N, min: 0, description: 作用于推杆的侧向力；本结构推杆不导向，须为 0}
+ports:
+  - name: base_face
+    kind: mounting
+    ref: bottom.MP_Bottom
+    description: 下板下面，放在并固定到机架或台面
+    holes: {component: bottom, feature: Fix, screw: M8}
+    surface_mm: ["${press_base_l}", "${press_plate_w}"]
+  - name: work_face
+    kind: output
+    ref: seat.MP_Top
+    description: 承压座上面，放工件或定位工装
+    surface_mm: ["${seat_d_mm}", "${seat_d_mm}"]
+motions:
+  - name: press
+    kind: linear
+    from: actuator.CS_RodEnd
+    to: actuator.CS_RodEndExt
+    states: {retracted: 0, pressed: "${press_travel_ratio}", extended: 1}
+    default: retracted
+    section_mm: "${rod_d_mm}"
+    tip_mm: "${rod_thread_len_mm}"
+action_points:
+  - {name: press, ref: head.MP_End1, moves_with: press, function: press}
+select:
+  - name: press
+    func: "sizing:press"
+    args: {press_force_N: press_force_N, actuator_force_N: actuator_force_N, actuator_pull_N: actuator_pull_N, actuator_mass_kg: actuator_mass_kg, stroke_mm: stroke_mm, act_body_mm: act_body_mm, act_len_mm: act_len_mm, rod_d_mm: rod_d_mm, rod_retract_mm: rod_retract_mm, rod_thread: rod_thread, rod_thread_len_mm: rod_thread_len_mm, act_screw: act_screw, act_pitch_mm: act_pitch_mm, act_thread_depth_mm: act_thread_depth_mm, rod_play_mm: rod_play_mm, work_w_mm: work_w_mm, work_d_mm: work_d_mm, work_h_mm: work_h_mm, press_travel_mm: press_travel_mm, load_gap_mm: load_gap_mm, press_offset_mm: press_offset_mm, seat_d_mm: seat_d_mm, seat_h_mm: seat_h_mm, head_d_mm: head_d_mm, hole_pos_mm: hole_pos_mm, set_accuracy_mm: set_accuracy_mm, align_tol_mm: align_tol_mm, safety_factor: safety_factor, max_deflection_mm: max_deflection_mm, prefix: prefix}
+derived:
+  - {name: head_stress_MPa, expr: press_force_N / (pi * head_d_mm ** 2 / 4), unit: MPa, description: 压头端面平均接触应力}
+  - {name: seat_stress_MPa, expr: press_force_N / (pi * seat_d_mm ** 2 / 4), unit: MPa, description: 承压座端面平均压应力}
+checks:
+  - {name: 立柱端螺钉拉应力, left: press_screw_stress_MPa, op: "<=", right: 640 / safety_factor, unit: MPa}
+  - {name: 立柱净截面拉应力, left: press_post_stress_MPa, op: "<=", right: 355 / safety_factor, unit: MPa}
+  - {name: 立柱端螺纹剪应力, left: press_thread_shear_MPa, op: "<=", right: 0.6 * 355 / safety_factor, unit: MPa}
+  - {name: 螺钉拧入长度, left: press_engage_top_mm, op: ">=", right: press_engage_min_mm, unit: mm}
+  - {name: 压机后端安装螺钉拉应力, left: press_act_screw_stress_MPa, op: "<=", right: press_act_screw_allow_MPa, unit: MPa}
+  - {name: 上板弯曲应力, left: press_top_stress_MPa, op: "<=", right: press_top_allow_MPa, unit: MPa}
+  - {name: 下板承压弯曲应力, left: press_bot_stress_MPa, op: "<=", right: press_bot_allow_MPa, unit: MPa}
+  - {name: 上下板张开总变形, left: press_total_deflection_mm, op: "<=", right: max_deflection_mm, unit: mm}
+  - {name: 压头端面接触应力, left: head_stress_MPa, op: "<=", right: max_contact_MPa, unit: MPa}
+  - {name: 承压座端面压应力, left: seat_stress_MPa, op: "<=", right: max_contact_MPa, unit: MPa}
+  - {name: 压机行程够空行程加压入, left: stroke_mm, op: ">=", right: press_travel + 2, unit: mm}
+  - {name: 装配找正可调量盖住孔位误差, left: press_adjust_mm, op: ">=", right: press_adjust_need_mm, unit: mm}
+  - {name: 对中残差（杆游隙加找正精度）, left: press_residual_mm, op: "<=", right: align_tol_mm, unit: mm}
+acceptance:
+  - 缩回时开口高度（压头底面到承压座上面）${press_daylight} mm，工件高 ${work_h_mm} mm 可取放
+  - 用芯棒找正压头与承压座，偏移不大于 ${align_tol_mm} mm，再拧紧立柱和压机螺钉
+  - 加载 ${press_force_N} N，上下板相对张开不大于 ${max_deflection_mm} mm，卸载后归零
+  - 四根立柱长度一致（同批配磨，差不大于 0.02 mm）
+assumptions:
+  - 压机参数出处：${actuator_source}。本模板不核实样本数值，须由人核对
+  - 压机占位只有缸体方块和缩回状态推杆；气口、传感器、后端安装面其他孔未建模，干涉须用厂家模型复核
+  - 压机后端面贴上板下面挂装：反力靠端面接触直接压到上板，螺钉只承受回程拉力和自重
+  - 立柱端螺钉按不计预紧的静拉力校核（预紧力矩须按工艺另定）；螺纹剪切有效长度系数 0.5 为偏保守取值
+  - 板按立柱对角线跨距的简支梁、板较小边为宽估算（偏保守，未做板壳计算和疲劳校核）；下板按只在四立柱处支承计，台面全面接触时实际变形更小
+  - 立柱 45# 屈服按 355 MPa；板 Q235 按厚度取 235/225/215 MPa；弹性模量 206000 MPa
+  - 找正后建议在上板与立柱、上板与压机之间配作定位销（未建模）
+  - 防护：压装区须有双手启动或光栅、急停；气液缸失气/断电时压头可能下落或保持，须按所选执行器确认（本模板未校核）
+  - 杆端螺纹拧入压头，须加锁紧螺母或螺纹胶（未建模、未列明细）；压头不导向不防转
+hardware:
+  - {code: "${press_post_top_code}", component: top, feature: PostHole}
+  - {code: "${press_post_bot_code}", component: bottom, feature: PostHole}
+  - {code: "${press_act_screw_code}", component: top, feature: Act}
+  - {code: "${press_seat_screw_code}", component: bottom, feature: Seat}
+specs:
+  parts: [bottom.yaml, top.yaml, post.yaml, seat.yaml, head.yaml, actuator.yaml]
+  assembly: assembly.yaml
+  drawings: [bottom_drawing.yaml, top_drawing.yaml, post_drawing.yaml, seat_drawing.yaml, head_drawing.yaml, assembly_drawing.yaml]
