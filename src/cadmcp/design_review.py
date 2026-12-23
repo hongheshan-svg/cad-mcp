@@ -28,6 +28,10 @@ def interference_summary(row: dict) -> str:
 def design_review(report: dict) -> list[dict]:
     """Return evidence and open engineering decisions in project priority order."""
     safety, cost, manufacture, installation = [], [], [], []
+    stated = report.get("stated_priorities", {})
+    for rows, key in ((safety, "safety"), (cost, "cost"), (manufacture, "manufacture"), (installation, "installation")):
+        if text := stated.get(key):
+            rows.append(f"AI 拆解时写的依据，待核对 · {text}")
     if source := report.get("source_review"):
         safety.append(f"有 {len(source['parts'])} 种待复核零件，禁止投产。各级装配用量分别统计。")
     for assembly in report.get("assemblies", ()):

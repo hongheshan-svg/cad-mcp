@@ -49,11 +49,23 @@ class Step(Strict):
     done_when: Text = Field(description="完成标准")
 
 
+class Priorities(Strict):
+    """四项原则，按先后：前面的不满足，不拿后面的抵。"""
+    safety: Text = Field(description="安全第一：夹伤、锐边、倾倒、坠落、断裂等风险和对策；没查的写未核")
+    cost: Text = Field(description="成本第二：为什么用这种材料、毛坯和加工方式，有没有更省的")
+    manufacture: Text = Field(description="易于制造：怎么加工出来，刀具进不进得去，内角能不能做，怎么检验")
+    installation: Text = Field(description="易于安装：怎么定位和固定，工具够不够得着，能不能拆")
+
+
+PRIORITY = {"safety": "安全第一", "cost": "成本第二", "manufacture": "易于制造", "installation": "易于安装"}
+
+
 class Breakdown(Strict):
     request: Text = Field(description="用户要什么")
     needs: list[Need] = Field(min_length=1)
     items: list[Item] = Field(min_length=1)
     steps: list[Step] = Field(min_length=1)
+    priorities: Priorities = Field(description="四项原则逐条写本设计怎么做到，写具体，不写口号")
     assumptions: list[Text] = Field(description="用户没给、由你假定的尺寸和条件；没有就传 []")
 
     def problems(self) -> list[str]:
@@ -76,7 +88,7 @@ class Breakdown(Strict):
 def missing() -> CadError:
     return CadError(SPEC_INVALID, "还没有拆解，不能开始画：cad_change_begin 必须传 breakdown",
                     hint="单个零件也要拆解。先想清楚需求、零件和步骤，再带 breakdown 重新调用："
-                         "request 用户要什么；needs 每条需求怎么实现；items 零件表；steps 分步计划；assumptions 你假定的值")
+                         "request 用户要什么；needs 每条需求怎么实现；items 零件表；steps 分步计划；priorities 安全、成本、制造、安装四项逐条怎么做到；assumptions 你假定的值")
 
 
 def check(breakdown: Breakdown) -> None:
@@ -94,6 +106,8 @@ def markdown(b: Breakdown, project: str) -> str:
     lines += ["", "**零件表**", "", "| 名称 | 类型 | 作用 | 关键尺寸 | 材料 | 数量 | 装在 |", "|---|---|---|---|---|---|---|"]
     lines += ["| " + " | ".join(map(_cell, (i.name, KINDS[i.kind], i.role, i.size, i.material, i.qty, i.parent))) + " |"
               for i in b.items]
+    lines += ["", "**四项原则**（AI 写的依据，请核对）", ""]
+    lines += [f"{n}. {title}：{getattr(b.priorities, key)}" for n, (key, title) in enumerate(PRIORITY.items(), 1)]
     lines += ["", "**分步计划**", ""]
     lines += [f"{n}. {s.do}（{'、'.join(s.models)}）。完成标准：{s.done_when}" for n, s in enumerate(b.steps, 1)]
     if b.assumptions:

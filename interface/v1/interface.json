@@ -21215,6 +21215,10 @@
         "title": "Needs",
         "type": "array"
        },
+       "priorities": {
+        "$ref": "#/$defs/Priorities",
+        "description": "四项原则逐条写本设计怎么做到，写具体，不写口号"
+       },
        "request": {
         "description": "用户要什么",
         "minLength": 1,
@@ -21235,6 +21239,7 @@
        "needs",
        "items",
        "steps",
+       "priorities",
        "assumptions"
       ],
       "title": "Breakdown",
@@ -21340,6 +21345,44 @@
        "how"
       ],
       "title": "Need",
+      "type": "object"
+     },
+     "Priorities": {
+      "additionalProperties": false,
+      "description": "四项原则，按先后：前面的不满足，不拿后面的抵。",
+      "properties": {
+       "cost": {
+        "description": "成本第二：为什么用这种材料、毛坯和加工方式，有没有更省的",
+        "minLength": 1,
+        "title": "Cost",
+        "type": "string"
+       },
+       "installation": {
+        "description": "易于安装：怎么定位和固定，工具够不够得着，能不能拆",
+        "minLength": 1,
+        "title": "Installation",
+        "type": "string"
+       },
+       "manufacture": {
+        "description": "易于制造：怎么加工出来，刀具进不进得去，内角能不能做，怎么检验",
+        "minLength": 1,
+        "title": "Manufacture",
+        "type": "string"
+       },
+       "safety": {
+        "description": "安全第一：夹伤、锐边、倾倒、坠落、断裂等风险和对策；没查的写未核",
+        "minLength": 1,
+        "title": "Safety",
+        "type": "string"
+       }
+      },
+      "required": [
+       "safety",
+       "cost",
+       "manufacture",
+       "installation"
+      ],
+      "title": "Priorities",
       "type": "object"
      },
      "Step": {
@@ -98085,5 +98128,5 @@
   "time": "s",
   "torque": "N·m"
  },
- "version": "1.693.0"
+ "version": "1.694.0"
 }

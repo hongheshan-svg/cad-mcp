@@ -3921,6 +3921,8 @@ class CadService:
                         summary["opposed_drill_pairs"] = opposed
             if "source_review" in validation:
                 report["source_review"] = validation["source_review"]
+            if plan := breakdowns.load(session.root):
+                report["stated_priorities"] = plan.priorities.model_dump()
             report["design_review"] = design_review(report)
             previews = render_sheet_previews(stage, entries)
             if previews:

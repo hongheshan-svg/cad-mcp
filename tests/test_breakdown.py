@@ -20,6 +20,8 @@ PLAN = dict(
            dict(name="螺钉", kind="purchased", role="固定", size="M8|内六角", qty=4)],
     steps=[dict(do="建两个零件", models=["Base", "Post"], done_when="规则检查没有错误"),
            dict(do="总装", models=["Stand"], done_when="没有干涉")],
+    priorities=dict(safety="边角倒钝，底板四孔固定防倾倒", cost="Q235 板料，不用铸件", manufacture="两件都是铣平面和钻孔",
+                    installation="螺钉从上方拧入，扳手够得着"),
     assumptions=["载荷按 200 N"])
 
 
@@ -119,3 +121,27 @@ def test_home_shows_plan_and_progress(svc, out, qapp, tmp_path, monkeypatch):
     assert not page.plan_card.isHidden() and page.plan_table.item(1, 5).text() == "已建好"
     assert "○ 第 1 步" in page.plan_steps.text() and "载荷按 200 N" in page.plan_steps.text()
     assert json.loads((next((tmp_path / "ws").glob("c-*")) / bd.FILE).read_text(encoding="utf-8"))["request"]
+
+
+def test_four_priorities_are_required_shown_and_reviewed(svc, out):
+    from cadmcp.desktop import overview
+
+    raw = copy.deepcopy(PLAN)
+    del raw["priorities"]["cost"]
+    with pytest.raises(ValueError, match="priorities.cost"):
+        bd.Breakdown.model_validate(raw)
+    shown = svc.change_begin("支架", output_dir=str(out), breakdown=plan())["show_user"]
+    at = [shown.index(t) for t in ("1. 安全第一：边角倒钝", "2. 成本第二：", "3. 易于制造：", "4. 易于安装：")]
+    assert at == sorted(at)
+    assert overview.latest_plan("", str(out.parent / "ws")).priorities[0].startswith("安全第一：")
+    svc.build(part("Base"))
+    assert "AI 拆解时写的依据，待核对 · 边角倒钝" in str(svc.prepare_review()["design_review"])
+
+
+def test_sharp_inner_corners_of_shaped_pockets_are_reported(svc, out):
+    svc.change_begin("支架", output_dir=str(out), breakdown=plan())
+    spec = part("Base").model_dump(mode="json")
+    spec["features"] = [dict(feature="pocket", name="Ear", depth=5, profile=dict(
+        shape="polygon", points=[[-30, 0], [-10, 0], [-20, 20]]))]
+    found = [f for f in svc.build(PartSpec.model_validate(spec))["rules"]["findings"] if f["rule"] == "R011"]
+    assert len(found) == 1 and "3 处尖的内角" in found[0]["message"] and found[0]["severity"] == "warning"

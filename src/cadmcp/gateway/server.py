@@ -91,7 +91,7 @@ INSTRUCTIONS = """\
 CAD-MCP 根据设计规格 (spec) 驱动目标 CAD 生成原生文件。可配置 SolidWorks、Creo、Inventor、Siemens NX、Solid Edge、FreeCAD 和 SolveSpace，各目标支持的模型和出图范围由能力接口返回。
 
 cad_change_begin 必须传 output_dir，图纸保存到那里：填 AI 软件当前项目文件夹的绝对路径，没有就问用户。
-先拆解再建模：把拆解表填进 cad_change_begin 的 breakdown（需求怎么实现、零件表、分步计划、假定值；单个零件也要），返回的 show_user 原样发给用户看，然后才开始画。分步计划写编号、每步做什么、完成标准，一般一个子装配一步，最后总装。拆解完成后分步实现，不必等确认（用户要求先看方案的除外）。任何结果里有 show_user 就原样贴进回复，每一步都要贴。
+先拆解再建模：把拆解表填进 cad_change_begin 的 breakdown（需求怎么实现、零件表、分步计划、四项原则、假定值；单个零件也要），返回的 show_user 原样发给用户看，然后才开始画。四项原则按先后：安全第一、成本第二、易于制造、易于安装，写清本设计怎么做到，后项不抵前项。分步计划写编号、每步做什么、完成标准，一般一个子装配一步，最后总装。拆解完成后分步实现，不必等确认（用户要求先看方案的除外）。任何结果里有 show_user 就原样贴进回复，每一步都要贴。
 分步实现一次只做一步：建本步零件 → 本步装配 → cad_validate 和 cad_check_interference → cad_checkpoint → 向用户报告（完成了什么、检查结果、遗留问题、下一步），接着做下一步（用户要求逐步确认时才停）。本步有 error 先修好。新对话或中断后先用 cad_change_status 看未完成的会话，用 cad_change_begin(existing="continue") 接着原来的画，不要另起重画。单个零件不用分步。细则见 cad_get_workflow(topics=["main-flow#分步实现"])。
 
 通用机械设计技能随 MCP 提供，无需客户端另装。只有产品与流程时用 cad_plan_workflow(specs=[], activities=["new-design"])；从历史样本提炼方法用 learn-method。将 topics 交给 cad_get_workflow。有规格后按实际特征重新规划。逐项复核 pending，专题选择不改变工程校验。

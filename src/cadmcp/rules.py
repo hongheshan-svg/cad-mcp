@@ -221,6 +221,24 @@ def _upright_access(part):
                        shift_shortfall_mm=max(0., lower-upper))
 
 
+def _sharp_inner_corners(box, pocket, limit_deg: float = 150.0) -> int:
+    """整个在外形内的多边形型腔里，内角小于 limit 的角数。伸到外形边上的缺口不算。"""
+    if pocket["face"] not in ("top", "bottom"):
+        return 0
+    u0, u1, v0, v1 = pocket["profile"].bbox2d
+    if not (box.xmin < u0 and u1 < box.xmax and box.ymin < v0 and v1 < box.ymax):
+        return 0
+    pts = pocket["profile"].outline
+    area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, [*pts[1:], pts[0]]))
+    count = 0
+    for i, (x, y) in enumerate(pts):
+        (ax, ay), (bx, by) = pts[i - 1], pts[(i + 1) % len(pts)]
+        ux, uy, wx, wy = x - ax, y - ay, bx - x, by - y
+        turn = math.degrees(math.atan2(ux * wy - uy * wx, ux * wx + uy * wy)) * (1 if area > 0 else -1)
+        count += 180 - turn < limit_deg - 1e-6
+    return count
+
+
 def _open_pocket_corners(part, pocket):
     """A cutter can pass the sketch corner if one wall continues into empty space."""
     if not part.bosses and part.profile and part.profile.shape == "polygon" and part.finishes:
@@ -749,6 +767,9 @@ def check_part(p: ResolvedPart) -> list[Finding]:
     # R011 型腔内角：直角内角铣不出；圆角半径过小时刀具长径比过大
     for pk in ([] if p.casting or p.tube_stock else p.pockets):  # 铸件和已验证管材的固有空腔无需铣出
         pr = pk["profile"]
+        if pr.shape == "polygon" and (corners := _sharp_inner_corners(p.bbox, pk)):
+            out.append(_f("R011", "warning", pk["name"], f"异形型腔有 {corners} 处尖的内角，立铣刀加工不出（会留刀具半径圆角）",
+                          "内角改成圆角（用多点折线近似圆弧，或改用圆、长圆槽），或在图上注明允许留刀具圆角"))
         if pr.shape != "rect":
             continue
         if p.base_type == "extrude" and (open_rect_edge_step(p.bbox, pk)

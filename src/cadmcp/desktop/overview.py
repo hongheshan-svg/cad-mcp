@@ -155,6 +155,7 @@ class Plan:
     items: tuple[tuple[str, ...], ...]   # 名称、作用、关键尺寸、材料、数量、状态
     steps: tuple[tuple[str, bool], ...]  # (内容, 做完没有)
     assumptions: tuple[str, ...]
+    priorities: tuple[str, ...]
     file: Path | None
 
 
@@ -178,6 +179,7 @@ def latest_plan(node_config: str = "", workspace: str = "") -> Plan | None:
         table = (work.parent if output else path.parent / "out") / breakdown.TABLE
         return Plan(work.parent.name if output else path.parent.name, plan.request,
                     tuple(f"{n.need} → {n.how}" for n in plan.needs), items, steps, tuple(plan.assumptions),
+                    tuple(f"{title}：{getattr(plan.priorities, key)}" for key, title in breakdown.PRIORITY.items()),
                     table if table.is_file() else None)
     return None
 

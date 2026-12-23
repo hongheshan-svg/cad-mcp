@@ -311,6 +311,8 @@ class HomePage(QWidget):
                 self.plan_table.setItem(i, j, item)
         self.plan_table.fit()
         lines = [f"{'✓' if done else '○'} {text}" for text, done in plan.steps]
+        if plan.priorities:
+            lines += ["", "四项原则，请核对：", *(f"· {p}" for p in plan.priorities)]
         if plan.assumptions:
             lines += ["", "AI 假定的值，请核对：", *(f"· {a}" for a in plan.assumptions)]
         self.plan_steps.setText(soft("\n".join(lines)))
