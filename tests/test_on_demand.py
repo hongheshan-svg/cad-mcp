@@ -58,7 +58,8 @@ def test_first_use_connects_once_with_node_settings(station):
     assert "on_demand" not in r and {t["id"] for t in r["targets"]} == {"sw2024", "preview"}
 
 
-def test_failed_start_is_reported_and_retried(station):
+def test_failed_start_is_reported_and_retried(station, caplog):
+    caplog.set_level("INFO", logger="cadmcp")
     create, calls, failures, _ = station
     svc = create()
     failures.append(CadError(TARGET_UNAVAILABLE, "cannot start", hint="确认已授权"))
@@ -67,6 +68,7 @@ def test_failed_start_is_reported_and_retried(station):
     assert not svc.sessions and "确认已授权" in svc.list_targets()["unavailable"]["sw2024"]
     assert svc.change_begin("P")["ok"] and len(calls) == 2
     assert "sw2024" not in svc.list_targets()["unavailable"]
+    assert "已连接 sw2024" in caplog.text
 
 
 def test_handshake_failure_goes_to_reconnect_instead_of_another_start(station, monkeypatch):

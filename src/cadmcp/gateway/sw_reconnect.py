@@ -1,4 +1,5 @@
 """Restore a configured desktop worker after a transient initial handshake failure."""
+import logging
 from copy import deepcopy
 from dataclasses import dataclass
 
@@ -88,6 +89,7 @@ def reconnect(service, target):
     service.targets[target] = bound
     service.target_errors.pop(target, None)
     del service._pending_sw[target]
+    logging.getLogger("cadmcp").info("已连接 %s", target)
     if service.active_target is None:
         service.active_target = target
     return dict(ok=True, target=info, active=service.active_target, host=host, mode="existing_only")

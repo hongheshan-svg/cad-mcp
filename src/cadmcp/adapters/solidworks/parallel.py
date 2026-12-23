@@ -199,7 +199,7 @@ def _registration_diagnostic(pid, error):
         details.update(logon_check="same" if client_login == sw_login else "different",
                        integrity_check="same" if client_level == sw_level else "different")
         if client_login != sw_login or client_level != sw_level:
-            error.hint = "SW 与 MCP 的登录会话或完整性级别不同。保留窗口，请核对运行身份和权限。"
+            error.hint = _privilege_hint(client_level, sw_level)
             return
     code = details.get("active_object_hresult")
     if code is None:
@@ -214,6 +214,23 @@ def _registration_diagnostic(pid, error):
             error.hint = "登录和权限级别一致，但当前可见的运行对象表为空，版本活动对象也不可用。保留窗口，等待注册后重试。"
         else:
             error.hint = "当前看不到 SW 的 PID 注册和版本活动对象。保留窗口，检查启动对话框和会话权限后重试。"
+
+
+def _privilege_hint(client_level, sw_level):
+    """说清哪个程序是管理员权限：Windows 不让权限不同的程序互相看见。"""
+    def rank(sid):
+        return int(sid.rsplit("-", 1)[1])
+
+    fix = "请保存图纸，把两个程序都退出，再都直接双击打开（不要用“以管理员身份运行”）。"
+    try:
+        client, desktop = rank(client_level), rank(sw_level)
+    except (AttributeError, IndexError, ValueError):
+        client = desktop = 0
+    if client > desktop:
+        return "CadMCP 是管理员权限，SolidWorks 是普通权限，Windows 不让它们互相连接。" + fix
+    if client < desktop:
+        return "SolidWorks 是管理员权限，CadMCP 是普通权限，Windows 不让它们互相连接。" + fix
+    return "SolidWorks 与 CadMCP 的登录身份不同，Windows 不让它们互相连接。" + fix
 
 
 def _existing_desktop(pid, progid):

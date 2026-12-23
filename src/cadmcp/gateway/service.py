@@ -428,6 +428,7 @@ class CadService:
         del self._on_demand[tid]
         self.target_errors.pop(tid, None)
         self.targets[tid] = target
+        logging.getLogger("cadmcp").info("已连接 %s", tid)
 
     def select_target(self, target: str) -> dict[str, Any]:
         if target not in self._on_demand:  # 只是选目标，不为此启动 CAD
