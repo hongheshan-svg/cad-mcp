@@ -636,7 +636,9 @@ def _covering_load(loads: list, dimension: str) -> list[tuple[float, str]]:
 
 def _custom_unchecked(out: Findings, processes: dict, item: Any, expanded: dict[str, Any], path: str) -> None:
     missing = []
-    travels = [row["travel_mm"] for row in expanded.get("motions", {}).values()]
+    motions = expanded.get("motions", {}).values()
+    travels = [row["travel_mm"] for row in motions if "travel_mm" in row]
+    angles = [abs(row["angle_deg"]) for row in motions if "angle_deg" in row]
     for ident in dict.fromkeys(s.process for s in item.serves):
         for name, q in (processes[ident].quantities if ident in processes else {}).items():
             unit, label = workbook.unit_name(q.unit), f"{ident}.{name}（要求 {q.value:g} {q.unit}）"
@@ -651,12 +653,15 @@ def _custom_unchecked(out: Findings, processes: dict, item: Any, expanded: dict[
                     out.add("error", "calc_load_too_small", f"{path}.custom.calcs",
                             f"{item.id} 的 {label}大于现有计算载荷，最大为 {calc_name} 的 {largest:.6g} {base}",
                             "把计算载荷改到不小于工艺值；确由几处相同结构分担时在该计算上写 share（分担数和依据）")
+            elif unit in ("°", "deg"):
+                if not angles:
+                    missing.append(f"{label}没有回转运动")
+                elif max(angles) < abs(q.value) * (1 - 1e-9):
+                    missing.append(f"{label}大于回转运动最大转角 {max(angles):g}°，该量是否转角无法判定")
             elif unit in _TRAVEL_UNITS:
                 demand = workbook.convert(q.value, unit, "mm")
                 if not travels:
                     missing.append(f"{label}没有 motions")
-                elif demand is None:
-                    missing.append(f"{label}是角度量，直线运动无法核对")
                 elif max(travels) < demand * (1 - 1e-9):
                     said = f"{label}大于运动最大行程 {max(travels):g} mm"
                     if _STROKE_NAME.search(name):

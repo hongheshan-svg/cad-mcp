@@ -284,6 +284,29 @@ def test_stroke_against_motion(templates):
     assert "无法判定" in rows["custom_unchecked"]["message"] and "motion_stroke_too_small" not in rows
 
 
+def test_rotary_motion_in_custom(templates):
+    """回转运动没有 travel_mm：能展开，转角可核对，也不能冒充直线行程。"""
+    from cadmcp.design.model import Requirements
+
+    turn = [{"name": "push", "kind": "rotary", "from": "base.CS_In", "angle_deg": 90,
+             "states": {"in": 0, "out": 1}, "default": "in"}]
+    instance = arm(motions=turn)
+    item = Concept.model_validate(design(instance)).instances[1]
+    assert expand_instance(item)["derived"]["push.angle_deg"] == pytest.approx(90)
+
+    def message(**quantities):
+        req = requirements()
+        req["processes"][1]["quantities"] = quantities
+        out = check.Findings()
+        check._custom_unchecked(out, {p.id: p for p in Requirements.model_validate(req).processes}, item,
+                                expand_instance(item), "x")
+        return next((f["message"] for f in out if f["code"] == "custom_unchecked"), "")
+
+    assert not message(turn=dict(value=90, unit="°", **ASSUMED))
+    assert "最大转角 90" in message(turn=dict(value=120, unit="°", **ASSUMED))
+    assert "没有 motions" in message(stroke=dict(value=40, unit="mm", **ASSUMED))
+
+
 def test_strength_criteria_required(templates):
     only_load = small_calc(120)
     only_load["criteria"] = [dict(result="load_N", op=">=", limit=v(1, "N"))]
