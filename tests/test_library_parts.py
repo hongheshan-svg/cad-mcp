@@ -1,6 +1,8 @@
 """外购件条目：关键尺寸抽查、安装接口能展开、能在 mock 装配里引用、能搜到。"""
 import pytest
 
+from cadmcp.errors import CadError
+from cadmcp.gateway import server
 from cadmcp.ir import AssemblySpec, PartSpec
 from cadmcp.ir.resolve import expand_mount, resolve_part
 from cadmcp.ir.part import Mount
@@ -49,7 +51,7 @@ def test_key_interface_dimensions():
     assert sorted(abs(y) for _, y in positions("BRG-UCP205").positions) == [52.5, 52.5]
     nut = LIB.get("SFU2005")
     assert (nut.bbox.ymax * 2, nut.bbox.xmax * 2, nut.bbox.zmin, nut.bbox.zmax) == (58, 44, -41, 10)
-    cyl = LIB.get("CYL-C21287-32x50")
+    cyl = LIB.get("CYL-C21287-32?S=50")
     assert cyl.references["CS_RodEnd"].origin == (0, 0, -7) and cyl.bbox.zmax == 94
 
 
@@ -59,7 +61,7 @@ def test_compact_cylinders_are_not_auto_selected():
 
 
 def test_parts_mount_on_plate_and_join_mock_assembly(svc):
-    codes = ["HGH20CA", "SFU1605", "FK12", "CYL-C21287-40x25", "SRV-ECMA-C0604"]
+    codes = ["HGH20CA", "SFU1605", "FK12", "CYL-C21287-40", "SRV-ECMA-C0604"]
     svc.change_begin("L")
     for i, code in enumerate(codes):
         plate = PartSpec.model_validate(dict(
@@ -76,7 +78,38 @@ def test_parts_mount_on_plate_and_join_mock_assembly(svc):
         assert not [f for f in result["rules"]["findings"] if f["rule"] in ("A003", "A004", "A013")], code
 
 
-@pytest.mark.parametrize("query,code", [("HGH20", "HGH20CA"), ("丝杠螺母", "SFU1605"), ("紧凑气缸", "CYL-C21287-20x25"),
+@pytest.mark.parametrize("query,code", [("HGH20", "HGH20CA"), ("丝杠螺母", "SFU1605"), ("紧凑气缸", "CYL-C21287-20"),
                                         ("带座轴承", "BRG-UCP204"), ("缓冲器", "SHK-RB0806"), ("台达", "SRV-ECMA-C0604")])
 def test_search(svc, query, code):
     assert code in [row["code"] for row in svc.search_library(query)["items"]]
+
+
+def test_compact_cylinder_is_parametric():
+    part = LIB.get("CYL-C21287-32?S=80")
+    assert part.mass_kg == pytest.approx(0.239 + 0.00444 * 80) and part.model == "ISO21287-32x80"
+    assert part.properties["规格"] == "Φ32×80" and part.references["CS_RodEndExt"].origin == (0, 0, -87)
+    assert LIB.get("CYL-C21287-32").mass_kg == pytest.approx(0.350)
+    with pytest.raises(CadError):
+        LIB.get("CYL-C21287-32?S=200")
+
+
+# 加状态字段之前就有的条目
+UNMARKED = {"PRF-4040", "LGR-15", "BRK-4040"}
+
+
+def test_purchased_entries_are_checked_or_draft():
+    bad = [c for c, it in LIB.items.items() if it["category"] == "purchased" and c not in UNMARKED
+           and it.get("status") not in ("draft", "example")
+           and not (it.get("status") == "verified" and "尺寸核对" in it.get("properties", {}))]
+    assert not bad
+
+
+def test_cad_find_lists_library_parts():
+    found = server.cad_find("丝杠螺母")
+    row = next(r for r in found["library_items"] if r["code"] == "SFU1605")
+    assert row["kind"] == "library" and row["status"] == "verified" and row["ref"] == "lib:SFU1605"
+    assert "cad_search_library" in found["library_hint"]
+    assert server.cad_find("CYL-C21287-32")["library_items"][0]["ref"] == "lib:CYL-C21287-32?S=25"
+    assert [r["code"] for r in server.cad_find("紧凑气缸 缸径40")["library_items"]] == ["CYL-C21287-40"]
+    assert "library_items" not in server.cad_find("丝杠螺母", kind="method")
+    assert "library_items" not in server.cad_find()
