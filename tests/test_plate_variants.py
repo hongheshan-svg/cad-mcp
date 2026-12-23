@@ -38,12 +38,16 @@ def pairs(svc, tmp_path, monkeypatch):
     return dict(pairs[0], expected_sha256=_sha256(Path(pairs[0]["file"]))), *pairs[1:]
 
 
+def _source_review(svc, **kwargs):
+    return svc.draft_step_plate(name="SourceReview", **kwargs)["source_review"]
+
+
 def test_duplicate_is_not_revision_and_order_never_selects_authority(svc, pairs):
     args, copy, variant, new = pairs
-    base = svc.compare_step_plate_pdf(**args, material="Q235", additional_pairs=[copy])
+    base = _source_review(svc, **args, material="Q235", additional_pairs=[copy])
     assert "variants" not in base and base["status"] == "review_only"
-    first = svc.compare_step_plate_pdf(**args, material="Q235", additional_pairs=[new, copy, variant, new])
-    assert first == svc.compare_step_plate_pdf(**args, material="Q235", additional_pairs=[variant, new])
+    first = _source_review(svc, **args, material="Q235", additional_pairs=[new, copy, variant, new])
+    assert first == _source_review(svc, **args, material="Q235", additional_pairs=[variant, new])
     assert first["reference_authority"] == "unresolved" and first["status"] == "hold"
     assert first["title"]["material"] == "Q235" and not first["production_release"]
     by_rev = {item["revision"]: item for item in first["variants"]}
@@ -60,7 +64,7 @@ def test_reject_mixed_files_and_invalid_evidence(svc, pairs):
             svc.draft_step_plate(**args, material="Q235", name="Test", additional_pairs=bad)
     Path(new["file"]).write_bytes(sample(plate=True))
     with pytest.raises(CadError, match="digest"):
-        svc.compare_step_plate_pdf(**args, material="Q235", additional_pairs=[new])
+        _source_review(svc, **args, material="Q235", additional_pairs=[new])
     with pytest.raises(CadError, match="companion PDF"):
         svc.draft_step_plate(file=args["file"], name="Test", material="Q235", additional_pairs=[copy])
 
