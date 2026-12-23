@@ -23,7 +23,7 @@ CONFIRM = frozenset({
     "takt_missing", "pairs_truncated", "listing_truncated", "port_unpaired", "datum_missing",
     "acceptance_missing", "input_missing", "applicability_unknown", "product_geometry_unverified", "support_off_face",
     "locator_fit_unresolved", "capability_unresolved", "acceptance_unresolved", "takt_time_missing", "takt_parallel",
-    "tool_space_blocked", "motion_overlap",
+    "tool_space_blocked", "motion_overlap", "custom_unchecked", "calc_geometry_unlinked",
 })
 BLOCKING = frozenset({"open_item", "assembly_blocked"})  # 发出时带 blocks
 # 级别是 warning、但来源数值没核实的，同样逐条确认。cell_bound、cell_converted 只列异常清单

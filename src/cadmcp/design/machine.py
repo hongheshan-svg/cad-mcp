@@ -153,7 +153,7 @@ def _geometry(out, concept: Concept, expansions: Mapping, library: Library) -> d
         if loose:  # 只有零件：各零件在实例原点
             assembly = dict(name=f"{item.id}_Loose", part_no=f"{item.id}-LOOSE", title="零件",
                             components=[dict(id=p["name"], source=f"part:{p['name']}") for p in expanded["parts"]])
-        if item.template == "custom":
+        if item.template == "custom" and "leaves" not in expanded:
             try:
                 geometry = modules.assembly_geometry(library, expanded["parts"], assembly, expanded["ports"])
             except CadError as exc:

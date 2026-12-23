@@ -1,5 +1,14 @@
 # 接口 v1 变更记录
 
+## 1.686.0
+
+- 设计项目 `concept` 的 `custom` 增加可选字段（实验性）：`motions`、`action_points`（格式同模板 `module.yaml`，数值须直接给出），
+  `calcs`（`name`、`kind`、`inputs`、`criteria`、`material`）。计算由程序执行；几何量用 `{part, path}` 或 `{motion}`
+  绑定本机构规格，手填的列为须人确认。
+- `serves[].covers` 可对 custom 引用 `derived.<计算名或运动名>.<结果>`、`check.<计算名>.<结果>`。
+- 项目检查新增：error `calc_failed`，pending `custom_unchecked`、`calc_geometry_unlinked`，warning `custom_calculation`。
+- 不带新字段的旧 custom 行为不变。
+
 ## 1.685.0
 
 - 发布清单增加 `foreign_files`（去掉 CAD 版次的小写相对路径）：外来件续版后仍按外来件处理，真实目标上须签署。

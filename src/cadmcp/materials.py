@@ -31,6 +31,15 @@ MATERIALS: dict[str, dict] = {
 }
 
 
+# 力学性能（假设值，取自本仓库已有模板/校核的同一取值，使用时在结果里标“库内假设值”须人确认）：
+# 钢 E=206000；Q235 屈服 235（four-post-support）；45# 屈服保守 300（strap-clamp）；6061-T6 E=69000（夹持校核）。
+MECHANICAL: dict[str, dict] = {
+    "Q235": {"E_MPa": 206000.0, "yield_MPa": 235.0},
+    "45#": {"E_MPa": 206000.0, "yield_MPa": 300.0},
+    "AL6061-T6": {"E_MPa": 69000.0},
+}
+
+
 # 热处理经验硬度（中小截面；TODO(核对手册)）：process → 硬度；local_induction = 表面高频淬火 (硬度, 淬硬层深)
 HEAT_TREATMENT = {
     "45#": {"quench_temper": "220~250HBW", "normalize": "170~217HBW", "local_induction": ("40~45HRC", "1~1.5")},

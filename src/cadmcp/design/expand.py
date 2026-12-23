@@ -12,6 +12,7 @@ from ..ir.resolve import resolve_part
 from ..library import Library
 from ..registry import modules
 from ..registry.model import digest
+from .custom_calc import evaluate_custom
 from .model import Instance
 
 TRIAL_NOTE = "试算，未经审批"
@@ -82,9 +83,18 @@ def _custom(instance: Instance, library: Library) -> dict[str, Any]:
             raise CadError(SPEC_INVALID, f"custom.drawings[{i}]: 图纸对象 {drawing.model} 不在本实例内")
         title = dict(drawing.for_ai().title_block)
         drawings.append({**raw, "title_block": title, "notes": [*drawing.notes, CUSTOM_NOTE]})
-    return dict(parts=parts, assembly=assembly, drawings=drawings, derived={}, selected={}, checks=[],
-                assumptions=[f"{CUSTOM_NOTE}：{spec.note}"], acceptance=[],
-                ports=[p.model_dump() for p in spec.ports])
+    out = dict(parts=parts, assembly=assembly, drawings=drawings, derived={}, selected={}, checks=[],
+               assumptions=[f"{CUSTOM_NOTE}：{spec.note}"], acceptance=[],
+               ports=[p.model_dump() for p in spec.ports])
+    # 只有用到新字段的 custom 才增加输出，旧方案的展开摘要不变。
+    motions: dict[str, Any] = {}
+    if spec.motions or spec.action_points:
+        geometry = modules.assembly_geometry(library, parts, assembly, spec.ports, spec.motions, spec.action_points)
+        motions = geometry["motions"]
+        out.update(geometry)
+    if spec.calcs or motions:
+        out.update(evaluate_custom(spec, parts, motions))
+    return out
 
 
 def expand_instance(instance: Instance, library: Library | None = None) -> dict[str, Any]:
