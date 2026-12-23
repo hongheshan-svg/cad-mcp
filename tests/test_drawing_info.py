@@ -1,5 +1,4 @@
 """“图纸信息”设置：保存/读取、套用规则、出图效果和界面。"""
-import os
 
 import pytest
 
@@ -156,14 +155,9 @@ def test_change_begin_tells_the_rules(svc, monkeypatch):
     assert server.cad_change_begin("b")["naming"]["part_no_format"].startswith("P-##")
 
 
-def test_page_saves_and_rejects(tmp_path):
-    pytest.importorskip("PySide6")
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtWidgets import QApplication
-
+def test_page_saves_and_rejects(tmp_path, qapp):
     from cadmcp.desktop.ui import DrawingInfoPage
 
-    app = QApplication.instance() or QApplication([])
     path = tmp_path / "drawing-info.json"
     page = DrawingInfoPage(path)
     assert page.read() == DrawingInfo()
@@ -178,4 +172,4 @@ def test_page_saves_and_rejects(tmp_path):
     page.b_save.click()
     assert "没有保存" in page.status.text() and DrawingInfo.load(path) == saved
     assert DrawingInfoPage(path).read() == saved
-    app.processEvents()
+    qapp.processEvents()

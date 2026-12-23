@@ -54,15 +54,6 @@ def test_filter_by_level_and_text(tmp_path):
     assert [matches(e, query="COMPILE") for e in tail.entries] == [False, True]
 
 
-@pytest.fixture(scope="module")
-def qapp():
-    pytest.importorskip("PySide6")
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtWidgets import QApplication
-
-    return QApplication.instance() or QApplication([])
-
-
 def test_page_filters_appends_copies_and_exports(qapp, tmp_path, monkeypatch):
     from PySide6.QtGui import QGuiApplication
 

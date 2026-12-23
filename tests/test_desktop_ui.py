@@ -79,13 +79,6 @@ def test_recent_folders_put_assembly_thumbnail_first(tmp_path):
 
 
 # ---------------- 界面 ----------------
-@pytest.fixture(scope="module")
-def qapp():
-    pytest.importorskip("PySide6")
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtWidgets import QApplication
-
-    return QApplication.instance() or QApplication([])
 
 
 @pytest.fixture()
@@ -228,6 +221,28 @@ def test_slash_command_is_installed_only_on_request(qapp, cfg, tmp_path):
     assert skill.is_file() and not page.b_command.isEnabled() and start.b_command.isHidden()
     assert "已安装" in page.command_state.text()
     assert (foreign / "SKILL.md").read_text(encoding="utf-8") == "我自己的命令"
+
+
+def test_drawing_info_naming_fields_show_an_example_and_are_saved(qapp, tmp_path):
+    from cadmcp.drawing_info import DrawingInfo
+    from cadmcp.desktop.ui import DrawingInfoPage
+
+    path = tmp_path / "drawing-info.json"
+    page = DrawingInfoPage(path)
+    assert page.example.isHidden()
+    page.project_name.setText(" 示例-料道定位 ")
+    page.part_no_format.setText("J9901-##-###")
+    page.file_naming.setCurrentIndex(page.file_naming.findData("{图号}_{名称}"))
+    assert page.example.text() == "示例：J9901-01-001_安装板" and not page.example.isHidden()
+    assert page.file_naming.currentText() == "图号_名称"
+    page.b_save.click()
+    saved = DrawingInfo.load(path)
+    assert (saved.project_name, saved.part_no_format, saved.file_naming) == ("示例-料道定位", "J9901-##-###", "{图号}_{名称}")
+    assert DrawingInfoPage(path).read() == saved
+    page.part_no_format.setText("固定图号")
+    assert page.example.isHidden()
+    page.b_save.click()
+    assert "没有保存" in page.status.text() and DrawingInfo.load(path) == saved
 
 
 def test_license_page_collapses_input_once_activated(qapp):

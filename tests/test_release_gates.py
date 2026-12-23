@@ -545,7 +545,7 @@ def test_design_drawing_signature_follows_upstream_and_missing_drawings(design):
     assert flow.approve(tmp / "ws", "Demo", "drawings") == 1
 
 
-def test_review_page_lists_drawing_gate_opens_files_and_signs(design, monkeypatch):
+def test_review_page_lists_drawing_gate_opens_files_and_signs(design, monkeypatch, qapp):
     pytest.importorskip("PySide6")
     import os
     import time
@@ -554,11 +554,9 @@ def test_review_page_lists_drawing_gate_opens_files_and_signs(design, monkeypatc
     from PySide6.QtCore import Qt
     from PySide6.QtGui import QDesktopServices
     from PySide6.QtTest import QTest
-    from PySide6.QtWidgets import QApplication
 
     from cadmcp.desktop.ui import ReviewPage
 
-    app = QApplication.instance() or QApplication([])
     flow, svc, tmp, _ = design
     svc.prepare_review()
     opened_urls = []
@@ -567,9 +565,9 @@ def test_review_page_lists_drawing_gate_opens_files_and_signs(design, monkeypatc
     def pump(page):
         deadline = time.time() + 120
         while page.work.active and time.time() < deadline:
-            app.processEvents()
+            qapp.processEvents()
             time.sleep(0.01)
-        app.processEvents()
+        qapp.processEvents()
 
     page = ReviewPage(lambda: approval.service_root(svc), ask_code=lambda code: code)
     page.resize(760, 680)
@@ -592,7 +590,7 @@ def test_review_page_lists_drawing_gate_opens_files_and_signs(design, monkeypatc
     if page.limits:
         page.limits.setChecked(True)
     page.name.setText("张工")
-    app.processEvents()
+    qapp.processEvents()
     assert page.b_sign.isEnabled()
     QTest.mouseClick(page.b_sign, Qt.MouseButton.LeftButton)
     pump(page)

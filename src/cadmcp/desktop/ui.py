@@ -237,6 +237,9 @@ class DrawingInfoPage(QWidget):
         self.company = QLineEdit()
         self.company.setPlaceholderText("留空 = 用图框模板里的")
         form.addRow("公司名称", self.company)
+        self.project_name = QLineEdit()
+        self.project_name.setPlaceholderText("留空 = AI 按任务填写")
+        form.addRow("项目名称", self.project_name)
         self.choices = {}
         for key, text, options in (("general_tolerance", "未注尺寸公差", drawing_info.GENERAL_TOLERANCES),
                                    ("general_geometric_tolerance", "未注几何公差", drawing_info.GEOMETRIC_TOLERANCES),
@@ -249,6 +252,29 @@ class DrawingInfoPage(QWidget):
             self.choices[key] = combo
             form.addRow(text, combo)
         lay.addWidget(frame)
+
+        frame, box = card(label("图纸命名规范", "section"))
+        form = QFormLayout()
+        form.setVerticalSpacing(8)
+        form.setHorizontalSpacing(12)
+        box.addLayout(form)
+        self.part_no_format = QLineEdit()
+        self.part_no_format.setPlaceholderText("例如 J9901-##-###，留空 = 不限定")
+        form.addRow("图号格式", self.part_no_format)
+        self.file_naming = QComboBox()
+        self.file_naming.addItem("不限定", "")
+        for option in drawing_info.FILE_NAMINGS:
+            self.file_naming.addItem(option.replace("{", "").replace("}", ""), option)
+        self.file_naming.setMaximumWidth(260)
+        form.addRow("文件名", self.file_naming)
+        box.addWidget(label("# 代表一位数字，@ 代表一个字母，其余照写；零件和装配格式不同时用逗号隔开。", "muted"))
+        self.example = label("", select=True)
+        box.addWidget(self.example)
+        box.addWidget(label("只管以后新建的零件和装配；工程图默认与模型同名；标准件、外购件和已有文件不改名。"
+                            "走“设计审核”流程签署过的方案，图纸名字按方案里的，不会被这个规则拦下。", "muted"))
+        lay.addWidget(frame)
+        self.part_no_format.textChanged.connect(self._show_example)
+        self.file_naming.currentIndexChanged.connect(self._show_example)
 
         frame, box = card(label("图纸上显示", "section"))
         grid = QGridLayout()
@@ -271,7 +297,7 @@ class DrawingInfoPage(QWidget):
         box.addWidget(self.fields)
         box.addWidget(label("属性名要和公司图框模板里链接的名称一致。", "muted"))
         lay.addWidget(frame)
-        lay.addWidget(label("设计人固定为 AI；审核、批准由本人签，不能在这里预先填写。公差和粗糙度：AI 为某张图单独指定时以那张图为准。"
+        lay.addWidget(label("设计人固定为 AI；审核、批准由本人签，不能在这里预先填写。项目名称、公差和粗糙度：AI 为某张图单独指定时以那张图为准。"
                             "公司名称和自定义栏目要图框模板里有对应的属性链接才会印出来。", "muted"))
         lay.addStretch(1)
 
@@ -293,6 +319,10 @@ class DrawingInfoPage(QWidget):
 
     def show_info(self, info: DrawingInfo) -> None:
         self.company.setText(info.company)
+        self.project_name.setText(info.project_name)
+        self.part_no_format.setText(info.part_no_format)
+        self.file_naming.setCurrentIndex(max(0, self.file_naming.findData(info.file_naming)))
+        self._show_example()
         for key, box in self.choices.items():
             box.setCurrentIndex(max(0, box.findData(getattr(info, key))))
         for key, check in self.checks.items():
@@ -310,9 +340,17 @@ class DrawingInfoPage(QWidget):
                 raise CadError(drawing_info.SPEC_INVALID, f"自定义栏目“{key.strip()}”重复")
             title[key.strip()] = value.strip()
         return DrawingInfo(company=self.company.text().strip(), title_fields=title,
+                           project_name=self.project_name.text().strip(),
+                           part_no_format=self.part_no_format.text().strip(), file_naming=self.file_naming.currentData(),
                            notes=list(dict.fromkeys(filter(None, map(str.strip, self.notes.toPlainText().splitlines())))),
                            **{k: box.currentData() for k, box in self.choices.items()},
                            **{k: check.isChecked() for k, check in self.checks.items()})
+
+    def _show_example(self, *_) -> None:
+        info = DrawingInfo(part_no_format=self.part_no_format.text().strip(), file_naming=self.file_naming.currentData())
+        text = "" if info.problems() else drawing_info.example(info)
+        self.example.setText(f"示例：{text}" if text else "")
+        self.example.setVisible(bool(text))
 
     def save(self) -> None:
         try:

@@ -1,6 +1,5 @@
 """“工作量”页：只从正式发布的归档统计已完成的工作量。"""
 import json
-import os
 from datetime import date
 
 import pytest
@@ -81,18 +80,13 @@ def test_real_archive_format_is_readable():
     assert dict(releases[0].new) == {"part": 3, "assembly": 1, "drawing": 1}
 
 
-def test_page_shows_totals(tmp_path):
-    pytest.importorskip("PySide6")
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtWidgets import QApplication
-
+def test_page_shows_totals(tmp_path, qapp):
     from cadmcp.desktop.ui import WorkloadPage
-    app = QApplication.instance() or QApplication([])
     release(tmp_path, "J1", "A", "2026-11-20", {"P1": ("part", {}), "P1_D": drawing("A")})
     page = WorkloadPage(lambda: tmp_path, today=lambda: date(2026, 12, 22))
     page.refresh()
     for _ in range(300):
-        app.processEvents()
+        qapp.processEvents()
         if not page.work.active:
             break
         page.thread().msleep(10)

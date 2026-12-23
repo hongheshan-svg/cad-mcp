@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 
@@ -119,3 +120,18 @@ def signed_commits(monkeypatch):
         return commit(self, *args, **kwargs)
 
     monkeypatch.setattr(CadService, "commit", signed)
+
+
+@pytest.fixture(scope="session")
+def qapp():
+    """界面测试共用一个 QApplication，一直留到测试结束：部件还在就销毁它，进程退出时会段错误。"""
+    pytest.importorskip("PySide6")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    yield app
+    for widget in app.topLevelWidgets():  # 信号里引用自己的部件回收不掉：退出前删干净，免得进程退出时段错误
+        widget.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)

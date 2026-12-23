@@ -1,5 +1,4 @@
 """“状态”页：显示哪些机械设计软件已连接；查看状态不会启动软件。"""
-import os
 
 import pytest
 import yaml
@@ -70,19 +69,14 @@ def test_installed_but_not_enabled_or_service_stopped(station):
     assert states(None) == []
 
 
-def test_card_shows_rows(station):
-    pytest.importorskip("PySide6")
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtWidgets import QApplication
-
+def test_card_shows_rows(station, qapp):
     from cadmcp.desktop.pages_home import CadCard
-    app = QApplication.instance() or QApplication([])
     svc, _, failures = station
     svc._target("sw2024")
     card = CadCard(probe=lambda: (["2024"], {"sldworks.exe"}))
     card.scan()
     for _ in range(200):
-        app.processEvents()
+        qapp.processEvents()
         if not card.background.active:
             break
         card.thread().msleep(10)

@@ -168,13 +168,6 @@ def test_review_logic_needs_no_qt():
 
 
 # ---------------- 界面 ----------------
-@pytest.fixture(scope="module")
-def qapp():
-    pytest.importorskip("PySide6")
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtWidgets import QApplication
-
-    return QApplication.instance() or QApplication([])
 
 
 def pump(qapp, page):
