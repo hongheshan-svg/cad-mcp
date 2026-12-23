@@ -610,6 +610,7 @@ def cad_change_begin(project: str, sources: list[str] | None = None, target: str
                      output_dir: str | None = None) -> dict[str, Any]:
     """开启隔离变更会话。必须传 output_dir，图纸保存到那里：填 AI 软件当前项目文件夹的绝对路径，没有就问用户存哪里。
     返回的 model_dir（原生模型、工程图、规格）和 export_dir（PDF、STEP、BOM）是实际目录，发布版本在 output_dir/发布/ 下；
+    返回 naming 时，新零件和装配的图号（part_no）、文件名（name）必须照它取，project_name 是图纸标题栏的项目名称。
     已有的同名项目文件夹不会被覆盖，会改用 项目名-2 等。续版不传时沿用上一版的 output_dir。
     base_revision 从该项目的已发布版本恢复规格、原生文件和已归档的图纸 PDF。
     restored_pdfs 返回经 SHA-256 校验后复制到工作区的 PDF 路径。sources 可导入其他已有文件。
@@ -622,9 +623,11 @@ def cad_change_begin(project: str, sources: list[str] | None = None, target: str
     含已核验 BOM 的交付包会在工作区重新核对原生明细。基准工作簿路径见 restored_bom_workbooks。
     SolidWorks 和 Creo 的 restored_native_models 返回原生零件、装配和关联工程图的工作区相对路径。用 cad_edit_existing 修改零件或装配。
     SolidWorks 和 Creo 按归档记录校验共享库件。external_native_references_verified 表示归档包含外部引用校验记录。"""
-    return svc().change_begin(project, sources, target, base_revision, base_delivery=base_delivery,
-                              reference_map=reference_map, include_references=include_references,
-                              output_dir=output_dir)
+    naming = svc().naming_rules()  # 设置写坏时先报错，不留下空会话
+    result = svc().change_begin(project, sources, target, base_revision, base_delivery=base_delivery,
+                                reference_map=reference_map, include_references=include_references,
+                                output_dir=output_dir)
+    return {**result, "naming": naming} if naming else result
 
 
 @mcp.tool(annotations=RO)

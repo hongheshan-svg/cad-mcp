@@ -1,5 +1,10 @@
 # 接口 v1 变更记录
 
+## 1.690.0
+
+- `cad_change_begin` 返回增加可选的 `naming`（实验性）：用户在“图纸信息”页设置的项目名称、图号格式和文件名规则。设置后，新建的自制零件和装配不符合规则时返回 `SPEC_INVALID`，并给出应有的名字；没设置时行为不变。
+- 建好的零件、装配和发布结果附 `thumbnails`；`cad_build_part`、`cad_build_checked`、`cad_build_assembly`、`cad_change_commit`、`cad_job_status` 在 core 目录里只返回文字和图片，不带结构化结果。
+
 ## 1.689.0
 
 - `cad_change_begin` 增加可选入参 `output_dir`（实验性）：原生模型和图纸保存到 `<output_dir>/<项目>/模型图纸`，导出到 `导出`，发布到 `<output_dir>/发布/<项目>/<版次>`；已有内容的项目文件夹不使用、改用 `<项目>-2` 等。安装版必须传（续版沿用上一版的目录）。
