@@ -1504,6 +1504,7 @@ items:
   - code: BRG-6004
     title: 深沟球轴承 6004
     category: standard
+    status: verified
     vendor: GB/T 276
     model: "6004"
     mass_kg: 0.069
@@ -1511,7 +1512,7 @@ items:
     references:
       CS_Face: {origin: [0, 0, 0]}
       CS_Back: {origin: [0, 0, 12]}
-    properties: {规格: "20×42×12"}
+    properties: {规格: "20×42×12", 额定动载荷Cr: "9400 N", 额定静载荷C0r: "5000 N", 额定值来源: "Cr/C0r 取 NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41 为 10.4/5.05 kN（厂家、系列不同，按实际采购品牌复核）", 尺寸核对: "NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41，两来源一致"}
     revolve: [[0, 12, 42, 20]]
     fits:  # 内圈孔/外圈：公差带由轴承标准定（装配图只注轴、座孔一侧，如 Φ20k6、Φ42H7）
       - {role: hole, d: 20, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 12], name: 内圈}
@@ -1519,6 +1520,7 @@ items:
   - code: BRG-6005
     title: 深沟球轴承 6005
     category: standard
+    status: verified
     vendor: GB/T 276
     model: "6005"
     mass_kg: 0.08
@@ -1526,7 +1528,7 @@ items:
     references:
       CS_Face: {origin: [0, 0, 0]}
       CS_Back: {origin: [0, 0, 12]}
-    properties: {规格: "25×47×12"}
+    properties: {规格: "25×47×12", 额定动载荷Cr: "10100 N", 额定静载荷C0r: "5850 N", 额定值来源: "Cr/C0r 取 NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41 为 11.2/5.85 kN（厂家、系列不同，按实际采购品牌复核）", 尺寸核对: "NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41，两来源一致"}
     revolve: [[0, 12, 47, 25]]
     fits:  # 内圈孔/外圈：公差带由轴承标准定（装配图只注轴、座孔一侧，如 Φ25k6、Φ47H7）
       - {role: hole, d: 25, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 12], name: 内圈}
@@ -1534,6 +1536,7 @@ items:
   - code: BRG-6006
     title: 深沟球轴承 6006
     category: standard
+    status: verified
     vendor: GB/T 276
     model: "6006"
     mass_kg: 0.12
@@ -1541,7 +1544,7 @@ items:
     references:
       CS_Face: {origin: [0, 0, 0]}
       CS_Back: {origin: [0, 0, 13]}
-    properties: {规格: "30×55×13"}
+    properties: {规格: "30×55×13", 额定动载荷Cr: "13200 N", 额定静载荷C0r: "8300 N", 额定值来源: "Cr/C0r 取 NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41 为 14.7/8.3 kN（厂家、系列不同，按实际采购品牌复核）", 尺寸核对: "NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41，两来源一致"}
     revolve: [[0, 13, 55, 30]]
     fits:  # 内圈孔/外圈：公差带由轴承标准定（装配图只注轴、座孔一侧，如 Φ30k6、Φ55H7）
       - {role: hole, d: 30, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 13], name: 内圈}
@@ -1549,6 +1552,7 @@ items:
   - code: BRG-6204
     title: 深沟球轴承 6204
     category: standard
+    status: verified
     vendor: GB/T 276
     model: "6204"
     mass_kg: 0.106
@@ -1556,7 +1560,7 @@ items:
     references:
       CS_Face: {origin: [0, 0, 0]}
       CS_Back: {origin: [0, 0, 14]}
-    properties: {规格: "20×47×14"}
+    properties: {规格: "20×47×14", 额定动载荷Cr: "12800 N", 额定静载荷C0r: "6600 N", 额定值来源: "Cr/C0r 取 NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41 为 14.2/6.65 kN（厂家、系列不同，按实际采购品牌复核）", 尺寸核对: "NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41，两来源一致"}
     revolve: [[0, 14, 47, 20]]
     fits:  # 内圈孔/外圈：公差带由轴承标准定（装配图只注轴、座孔一侧，如 Φ20k6、Φ47H7）
       - {role: hole, d: 20, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 14], name: 内圈}
@@ -1564,6 +1568,7 @@ items:
   - code: BRG-6205
     title: 深沟球轴承 6205
     category: standard
+    status: verified
     vendor: GB/T 276
     model: "6205"
     mass_kg: 0.129
@@ -1571,7 +1576,7 @@ items:
     references:
       CS_Face: {origin: [0, 0, 0]}
       CS_Back: {origin: [0, 0, 15]}
-    properties: {规格: "25×52×15"}
+    properties: {规格: "25×52×15", 额定动载荷Cr: "14000 N", 额定静载荷C0r: "7850 N", 额定值来源: "Cr/C0r 取 NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41 为 15.5/7.85 kN（厂家、系列不同，按实际采购品牌复核）", 尺寸核对: "NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41，两来源一致"}
     revolve: [[0, 15, 52, 25]]
     fits:  # 内圈孔/外圈：公差带由轴承标准定（装配图只注轴、座孔一侧，如 Φ25k6、Φ52H7）
       - {role: hole, d: 25, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 15], name: 内圈}
@@ -1579,6 +1584,7 @@ items:
   - code: BRG-6206
     title: 深沟球轴承 6206
     category: standard
+    status: verified
     vendor: GB/T 276
     model: "6206"
     mass_kg: 0.199
@@ -1586,7 +1592,7 @@ items:
     references:
       CS_Face: {origin: [0, 0, 0]}
       CS_Back: {origin: [0, 0, 16]}
-    properties: {规格: "30×62×16"}
+    properties: {规格: "30×62×16", 额定动载荷Cr: "19500 N", 额定静载荷C0r: "11300 N", 额定值来源: "Cr/C0r 取 NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41 为 21.6/11.3 kN（厂家、系列不同，按实际采购品牌复核）", 尺寸核对: "NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41，两来源一致"}
     revolve: [[0, 16, 62, 30]]
     fits:  # 内圈孔/外圈：公差带由轴承标准定（装配图只注轴、座孔一侧，如 Φ30k6、Φ62H7）
       - {role: hole, d: 30, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 16], name: 内圈}
@@ -1594,6 +1600,7 @@ items:
   - code: BRG-6207
     title: 深沟球轴承 6207
     category: standard
+    status: verified
     vendor: GB/T 276
     model: "6207"
     mass_kg: 0.288
@@ -1601,7 +1608,7 @@ items:
     references:
       CS_Face: {origin: [0, 0, 0]}
       CS_Back: {origin: [0, 0, 17]}
-    properties: {规格: "35×72×17"}
+    properties: {规格: "35×72×17", 额定动载荷Cr: "25700 N", 额定静载荷C0r: "15300 N", 额定值来源: "Cr/C0r 取 NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41 为 28.4/15.3 kN（厂家、系列不同，按实际采购品牌复核）", 尺寸核对: "NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41，两来源一致"}
     revolve: [[0, 17, 72, 35]]
     fits:  # 内圈孔/外圈：公差带由轴承标准定（装配图只注轴、座孔一侧，如 Φ35k6、Φ72H7）
       - {role: hole, d: 35, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 17], name: 内圈}
@@ -1609,6 +1616,7 @@ items:
   - code: BRG-6304
     title: 深沟球轴承 6304
     category: standard
+    status: verified
     vendor: GB/T 276
     model: "6304"
     mass_kg: 0.144
@@ -1616,7 +1624,7 @@ items:
     references:
       CS_Face: {origin: [0, 0, 0]}
       CS_Back: {origin: [0, 0, 15]}
-    properties: {规格: "20×52×15"}
+    properties: {规格: "20×52×15", 额定动载荷Cr: "15900 N", 额定静载荷C0r: "7900 N", 额定值来源: "Cr/C0r 取 NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41 为 17.6/7.9 kN（厂家、系列不同，按实际采购品牌复核）", 尺寸核对: "NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41，两来源一致"}
     revolve: [[0, 15, 52, 20]]
     fits:  # 内圈孔/外圈：公差带由轴承标准定（装配图只注轴、座孔一侧，如 Φ20k6、Φ52H7）
       - {role: hole, d: 20, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 15], name: 内圈}
@@ -1624,6 +1632,7 @@ items:
   - code: BRG-6305
     title: 深沟球轴承 6305
     category: standard
+    status: verified
     vendor: GB/T 276
     model: "6305"
     mass_kg: 0.232
@@ -1631,7 +1640,7 @@ items:
     references:
       CS_Face: {origin: [0, 0, 0]}
       CS_Back: {origin: [0, 0, 17]}
-    properties: {规格: "25×62×17"}
+    properties: {规格: "25×62×17", 额定动载荷Cr: "20600 N", 额定静载荷C0r: "11200 N", 额定值来源: "Cr/C0r 取 NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41 为 23.5/10.9 kN（厂家、系列不同，按实际采购品牌复核）", 尺寸核对: "NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41，两来源一致"}
     revolve: [[0, 17, 62, 25]]
     fits:  # 内圈孔/外圈：公差带由轴承标准定（装配图只注轴、座孔一侧，如 Φ25k6、Φ62H7）
       - {role: hole, d: 25, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 17], name: 内圈}
@@ -1675,3 +1684,1109 @@ items:
       CS_Origin: {origin: [0, 0, 0]}
     properties: {螺纹: "M16×1.5", 对边: "24", 厚度: "8"}
     revolve: [[0, 8, 24, 16]]
+  # ======== 外购件来源网址（各节注释里的简称对应这里） ========
+  # NSK CAT.E1103 https://us.misumi-ec.com/blog/wp-content/uploads/2019/01/NSK_CAT_E1103_partC_Ball_Bearings.pdf
+  # NTN CAT.2203/E https://ntnamericas.com/wp-content/uploads/2020/12/2203E_Web.pdf
+  # NTN 轴承单元 A-21000 https://ntnamericas.com/wp-content/uploads/2020/04/bearing-units-catalog-a-21000-i.pdf
+  # FYH https://mx.c.misumi-ec.com/en/book/FYH1_SEA_01/pdf/0084.pdf （次页 0085.pdf）
+  # HIWIN 线性滑轨 https://www.tuli.si/files/HIWIN_celotni_katalog.pdf
+  # Sorotec 滑块 https://www.upload.sorotec.de/doku/manuals/Datasheet_HGH-HGW_en_soro.pdf
+  # Sorotec 丝杠 https://www.upload.sorotec.de/doku/manuals/Datasheet_Ball_Spindles_en_Soro.pdf
+  # NTN-SNR SU 螺母 https://www.albeco.com.pl/data/catalogueb/su.pdf
+  # HIWIN 支撑座 B03TE02 https://industrialdynamics.com.au/wp-content/uploads/2019/03/Ball-Screw-Support-Units-1.pdf
+  # TBI 支撑座 https://anaheimautomation.com/media/anaheim/files/manuals/linearcomponents/ 下 L011175(BK)、L011176(FK)、L011178(BF)
+  # SMC C55 https://docs.rs-online.com/1572/A700000015015716.pdf
+  # AVENTICS CCI https://emersoncatalog.z1.web.core.windows.net/pdf/R422001008_eng_GBR.PDF
+  # SMC MGP https://ca01.smcworld.com/catalog/New-products-en/mpv/es20-219-mgp/data/es20-219-mgp.pdf
+  # SMC MHZ https://ca01.smcworld.com/catalog/en/rotary_airchuck/MHZ_2-E/7-6-3-p0469-0549-MHZ_en/data/7-6-3-p0469-0549-MHZ_en.pdf
+  # SMC RB https://static.smc.eu/pdf/RB_EU.pdf
+  # 台达 ECMA https://www.wolfautomation.com/content/delta-asda-m-series-catalog.pdf
+  # Anaheim 伺服 https://anaheimautomation.com/media/anaheim/files/manuals/servo/ 下 L011811(SMC60S)、L011231(SMH80S)
+  # 型材 https://www.aluxprofile.com/aluminium-slot-profile-3030/a3661 、/aluminium-slot-profile-4080/a3620 ；
+  #      https://www.systeal.com/en/profiles-30-series-30r8-type/1036-aluminium-profile-30x30-8mm-slot.html
+  # ---- 深沟球轴承（开式）：d/D/B 两来源一致（NSK CAT.E1103、NTN CAT.2203/E）；质量取 NSK 值。----
+  - code: BRG-6000
+    title: 深沟球轴承 6000
+    category: standard
+    status: verified
+    vendor: GB/T 276
+    model: "6000"
+    mass_kg: 0.018
+    bbox: [-13, 13, -13, 13, 0, 8]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+      CS_Back: {origin: [0, 0, 8]}
+    properties: {规格: "10×26×8", 额定动载荷Cr: "4550 N", 额定静载荷C0r: "1970 N", 额定值来源: "Cr/C0r 取 NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41 为 5.05/1.96 kN（厂家、系列不同，按实际采购品牌复核）", 尺寸核对: "NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41，两来源一致"}
+    revolve: [[0, 8, 26, 10]]
+    fits:
+      - {role: hole, d: 10, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 8], name: 内圈}
+      - {role: shaft, d: 26, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 8], name: 外圈}
+  - code: BRG-6001
+    title: 深沟球轴承 6001
+    category: standard
+    status: verified
+    vendor: GB/T 276
+    model: "6001"
+    mass_kg: 0.022
+    bbox: [-14, 14, -14, 14, 0, 8]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+      CS_Back: {origin: [0, 0, 8]}
+    properties: {规格: "12×28×8", 额定动载荷Cr: "5100 N", 额定静载荷C0r: "2370 N", 额定值来源: "Cr/C0r 取 NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41 为 5.65/2.39 kN（厂家、系列不同，按实际采购品牌复核）", 尺寸核对: "NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41，两来源一致"}
+    revolve: [[0, 8, 28, 12]]
+    fits:
+      - {role: hole, d: 12, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 8], name: 内圈}
+      - {role: shaft, d: 28, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 8], name: 外圈}
+  - code: BRG-6002
+    title: 深沟球轴承 6002
+    category: standard
+    status: verified
+    vendor: GB/T 276
+    model: "6002"
+    mass_kg: 0.031
+    bbox: [-16, 16, -16, 16, 0, 9]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+      CS_Back: {origin: [0, 0, 9]}
+    properties: {规格: "15×32×9", 额定动载荷Cr: "5600 N", 额定静载荷C0r: "2830 N", 额定值来源: "Cr/C0r 取 NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41 为 6.2/2.83 kN（厂家、系列不同，按实际采购品牌复核）", 尺寸核对: "NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41，两来源一致"}
+    revolve: [[0, 9, 32, 15]]
+    fits:
+      - {role: hole, d: 15, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 9], name: 内圈}
+      - {role: shaft, d: 32, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 9], name: 外圈}
+  - code: BRG-6003
+    title: 深沟球轴承 6003
+    category: standard
+    status: verified
+    vendor: GB/T 276
+    model: "6003"
+    mass_kg: 0.041
+    bbox: [-17.5, 17.5, -17.5, 17.5, 0, 10]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+      CS_Back: {origin: [0, 0, 10]}
+    properties: {规格: "17×35×10", 额定动载荷Cr: "6000 N", 额定静载荷C0r: "3250 N", 额定值来源: "Cr/C0r 取 NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41 为 7.55/3.35 kN（厂家、系列不同，按实际采购品牌复核）", 尺寸核对: "NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41，两来源一致"}
+    revolve: [[0, 10, 35, 17]]
+    fits:
+      - {role: hole, d: 17, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 10], name: 内圈}
+      - {role: shaft, d: 35, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 10], name: 外圈}
+  - code: BRG-6007
+    title: 深沟球轴承 6007
+    category: standard
+    status: verified
+    vendor: GB/T 276
+    model: "6007"
+    mass_kg: 0.151
+    bbox: [-31, 31, -31, 31, 0, 14]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+      CS_Back: {origin: [0, 0, 14]}
+    properties: {规格: "35×62×14", 额定动载荷Cr: "16000 N", 额定静载荷C0r: "10300 N", 额定值来源: "Cr/C0r 取 NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41 为 17.7/10.3 kN（厂家、系列不同，按实际采购品牌复核）", 尺寸核对: "NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41，两来源一致"}
+    revolve: [[0, 14, 62, 35]]
+    fits:
+      - {role: hole, d: 35, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 14], name: 内圈}
+      - {role: shaft, d: 62, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 14], name: 外圈}
+  - code: BRG-6008
+    title: 深沟球轴承 6008
+    category: standard
+    status: verified
+    vendor: GB/T 276
+    model: "6008"
+    mass_kg: 0.19
+    bbox: [-34, 34, -34, 34, 0, 15]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+      CS_Back: {origin: [0, 0, 15]}
+    properties: {规格: "40×68×15", 额定动载荷Cr: "16800 N", 额定静载荷C0r: "11500 N", 额定值来源: "Cr/C0r 取 NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41 为 18.6/11.5 kN（厂家、系列不同，按实际采购品牌复核）", 尺寸核对: "NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41，两来源一致"}
+    revolve: [[0, 15, 68, 40]]
+    fits:
+      - {role: hole, d: 40, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 15], name: 内圈}
+      - {role: shaft, d: 68, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 15], name: 外圈}
+  - code: BRG-6200
+    title: 深沟球轴承 6200
+    category: standard
+    status: verified
+    vendor: GB/T 276
+    model: "6200"
+    mass_kg: 0.032
+    bbox: [-15, 15, -15, 15, 0, 9]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+      CS_Back: {origin: [0, 0, 9]}
+    properties: {规格: "10×30×9", 额定动载荷Cr: "5100 N", 额定静载荷C0r: "2390 N", 额定值来源: "Cr/C0r 取 NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41 为 5.65/2.39 kN（厂家、系列不同，按实际采购品牌复核）", 尺寸核对: "NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41，两来源一致"}
+    revolve: [[0, 9, 30, 10]]
+    fits:
+      - {role: hole, d: 10, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 9], name: 内圈}
+      - {role: shaft, d: 30, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 9], name: 外圈}
+  - code: BRG-6201
+    title: 深沟球轴承 6201
+    category: standard
+    status: verified
+    vendor: GB/T 276
+    model: "6201"
+    mass_kg: 0.037
+    bbox: [-16, 16, -16, 16, 0, 10]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+      CS_Back: {origin: [0, 0, 10]}
+    properties: {规格: "12×32×10", 额定动载荷Cr: "6800 N", 额定静载荷C0r: "3050 N", 额定值来源: "Cr/C0r 取 NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41 为 6.75/2.75 kN（厂家、系列不同，按实际采购品牌复核）", 尺寸核对: "NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41，两来源一致"}
+    revolve: [[0, 10, 32, 12]]
+    fits:
+      - {role: hole, d: 12, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 10], name: 内圈}
+      - {role: shaft, d: 32, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 10], name: 外圈}
+  - code: BRG-6202
+    title: 深沟球轴承 6202
+    category: standard
+    status: verified
+    vendor: GB/T 276
+    model: "6202"
+    mass_kg: 0.045
+    bbox: [-17.5, 17.5, -17.5, 17.5, 0, 11]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+      CS_Back: {origin: [0, 0, 11]}
+    properties: {规格: "15×35×11", 额定动载荷Cr: "7650 N", 额定静载荷C0r: "3750 N", 额定值来源: "Cr/C0r 取 NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41 为 8.6/3.6 kN（厂家、系列不同，按实际采购品牌复核）", 尺寸核对: "NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41，两来源一致"}
+    revolve: [[0, 11, 35, 15]]
+    fits:
+      - {role: hole, d: 15, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 11], name: 内圈}
+      - {role: shaft, d: 35, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 11], name: 外圈}
+  - code: BRG-6203
+    title: 深沟球轴承 6203
+    category: standard
+    status: verified
+    vendor: GB/T 276
+    model: "6203"
+    mass_kg: 0.067
+    bbox: [-20, 20, -20, 20, 0, 12]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+      CS_Back: {origin: [0, 0, 12]}
+    properties: {规格: "17×40×12", 额定动载荷Cr: "9550 N", 额定静载荷C0r: "4800 N", 额定值来源: "Cr/C0r 取 NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41 为 10.6/4.6 kN（厂家、系列不同，按实际采购品牌复核）", 尺寸核对: "NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41，两来源一致"}
+    revolve: [[0, 12, 40, 17]]
+    fits:
+      - {role: hole, d: 17, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 12], name: 内圈}
+      - {role: shaft, d: 40, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 12], name: 外圈}
+  - code: BRG-6208
+    title: 深沟球轴承 6208
+    category: standard
+    status: verified
+    vendor: GB/T 276
+    model: "6208"
+    mass_kg: 0.366
+    bbox: [-40, 40, -40, 40, 0, 18]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+      CS_Back: {origin: [0, 0, 18]}
+    properties: {规格: "40×80×18", 额定动载荷Cr: "29100 N", 额定静载荷C0r: "17900 N", 额定值来源: "Cr/C0r 取 NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41 为 32.5/17.8 kN（厂家、系列不同，按实际采购品牌复核）", 尺寸核对: "NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41，两来源一致"}
+    revolve: [[0, 18, 80, 40]]
+    fits:
+      - {role: hole, d: 40, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 18], name: 内圈}
+      - {role: shaft, d: 80, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 18], name: 外圈}
+  - code: BRG-6300
+    title: 深沟球轴承 6300
+    category: standard
+    status: verified
+    vendor: GB/T 276
+    model: "6300"
+    mass_kg: 0.052
+    bbox: [-17.5, 17.5, -17.5, 17.5, 0, 11]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+      CS_Back: {origin: [0, 0, 11]}
+    properties: {规格: "10×35×11", 额定动载荷Cr: "8100 N", 额定静载荷C0r: "3450 N", 额定值来源: "Cr/C0r 取 NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41 为 9.1/3.5 kN（厂家、系列不同，按实际采购品牌复核）", 尺寸核对: "NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41，两来源一致"}
+    revolve: [[0, 11, 35, 10]]
+    fits:
+      - {role: hole, d: 10, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 11], name: 内圈}
+      - {role: shaft, d: 35, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 11], name: 外圈}
+  - code: BRG-6301
+    title: 深沟球轴承 6301
+    category: standard
+    status: verified
+    vendor: GB/T 276
+    model: "6301"
+    mass_kg: 0.06
+    bbox: [-18.5, 18.5, -18.5, 18.5, 0, 12]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+      CS_Back: {origin: [0, 0, 12]}
+    properties: {规格: "12×37×12", 额定动载荷Cr: "9700 N", 额定静载荷C0r: "4200 N", 额定值来源: "Cr/C0r 取 NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41 为 10.8/4.2 kN（厂家、系列不同，按实际采购品牌复核）", 尺寸核对: "NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41，两来源一致"}
+    revolve: [[0, 12, 37, 12]]
+    fits:
+      - {role: hole, d: 12, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 12], name: 内圈}
+      - {role: shaft, d: 37, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 12], name: 外圈}
+  - code: BRG-6302
+    title: 深沟球轴承 6302
+    category: standard
+    status: verified
+    vendor: GB/T 276
+    model: "6302"
+    mass_kg: 0.083
+    bbox: [-21, 21, -21, 21, 0, 13]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+      CS_Back: {origin: [0, 0, 13]}
+    properties: {规格: "15×42×13", 额定动载荷Cr: "11400 N", 额定静载荷C0r: "5450 N", 额定值来源: "Cr/C0r 取 NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41 为 12.7/5.45 kN（厂家、系列不同，按实际采购品牌复核）", 尺寸核对: "NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41，两来源一致"}
+    revolve: [[0, 13, 42, 15]]
+    fits:
+      - {role: hole, d: 15, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 13], name: 内圈}
+      - {role: shaft, d: 42, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 13], name: 外圈}
+  - code: BRG-6303
+    title: 深沟球轴承 6303
+    category: standard
+    status: verified
+    vendor: GB/T 276
+    model: "6303"
+    mass_kg: 0.113
+    bbox: [-23.5, 23.5, -23.5, 23.5, 0, 14]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+      CS_Back: {origin: [0, 0, 14]}
+    properties: {规格: "17×47×14", 额定动载荷Cr: "13600 N", 额定静载荷C0r: "6650 N", 额定值来源: "Cr/C0r 取 NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41 为 15/6.55 kN（厂家、系列不同，按实际采购品牌复核）", 尺寸核对: "NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41，两来源一致"}
+    revolve: [[0, 14, 47, 17]]
+    fits:
+      - {role: hole, d: 17, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 14], name: 内圈}
+      - {role: shaft, d: 47, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 14], name: 外圈}
+  - code: BRG-6306
+    title: 深沟球轴承 6306
+    category: standard
+    status: verified
+    vendor: GB/T 276
+    model: "6306"
+    mass_kg: 0.345
+    bbox: [-36, 36, -36, 36, 0, 19]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+      CS_Back: {origin: [0, 0, 19]}
+    properties: {规格: "30×72×19", 额定动载荷Cr: "26700 N", 额定静载荷C0r: "15000 N", 额定值来源: "Cr/C0r 取 NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41 为 29.5/15 kN（厂家、系列不同，按实际采购品牌复核）", 尺寸核对: "NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41，两来源一致"}
+    revolve: [[0, 19, 72, 30]]
+    fits:
+      - {role: hole, d: 30, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 19], name: 内圈}
+      - {role: shaft, d: 72, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 19], name: 外圈}
+  - code: BRG-6307
+    title: 深沟球轴承 6307
+    category: standard
+    status: verified
+    vendor: GB/T 276
+    model: "6307"
+    mass_kg: 0.464
+    bbox: [-40, 40, -40, 40, 0, 21]
+    references:
+      CS_Face: {origin: [0, 0, 0]}
+      CS_Back: {origin: [0, 0, 21]}
+    properties: {规格: "35×80×21", 额定动载荷Cr: "33500 N", 额定静载荷C0r: "19200 N", 额定值来源: "Cr/C0r 取 NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41 为 37/19.1 kN（厂家、系列不同，按实际采购品牌复核）", 尺寸核对: "NSK CAT.E1103 深沟球轴承表 C020–C025；NTN CAT.2203/E B-40/41，两来源一致"}
+    revolve: [[0, 21, 80, 35]]
+    fits:
+      - {role: hole, d: 35, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 21], name: 内圈}
+      - {role: shaft, d: 80, tol: bearing, p0: [0, 0, 0], p1: [0, 0, 21], name: 外圈}
+  # ---- 立式带座轴承 UCP2（铸铁座，顶丝固定）：H/L/A/J/螺栓槽两来源一致（FYH 样本经 MISUMI 公开页 0084/0085、
+  # NTN 轴承单元样本 A-21000 p.52）；质量、额定载荷取 FYH。总高取两者较大值。坐标：底面 z=0，轴线沿 x 高 H。
+  # 脚座是长孔，建模按孔中心距 J 开孔。----
+  - code: BRG-UCP204
+    title: 立式带座轴承 UCP204（轴径20）
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "UCP204"
+    mass_kg: 0.66
+    bbox: [-19, 19, -63.5, 63.5, 0, 65]
+    references:
+      CS_Base: {origin: [0, 0, 0]}
+      AX_Shaft: {origin: [0, 0, 33.3], direction: [1, 0, 0]}
+    properties: {规格: "轴径20 中心高33.3", 额定动载荷Cr: "12.8 kN（FYH）", 额定静载荷C0r: "6.65 kN（FYH）", 底座螺栓: "2×M10，长孔 13×18，孔距 95", 尺寸核对: "FYH、NTN 样本两来源一致"}
+    mount:
+      frame: CS_Base
+      screw: M10
+      holes: {positions: [[0, 47.5], [0, -47.5]]}
+  - code: BRG-UCP205
+    title: 立式带座轴承 UCP205（轴径25）
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "UCP205"
+    mass_kg: 0.8
+    bbox: [-19, 19, -70, 70, 0, 71]
+    references:
+      CS_Base: {origin: [0, 0, 0]}
+      AX_Shaft: {origin: [0, 0, 36.5], direction: [1, 0, 0]}
+    properties: {规格: "轴径25 中心高36.5", 额定动载荷Cr: "14.0 kN（FYH）", 额定静载荷C0r: "7.85 kN（FYH）", 底座螺栓: "2×M10，长孔 13×18，孔距 105", 尺寸核对: "FYH、NTN 样本两来源一致"}
+    mount:
+      frame: CS_Base
+      screw: M10
+      holes: {positions: [[0, 52.5], [0, -52.5]]}
+  - code: BRG-UCP206
+    title: 立式带座轴承 UCP206（轴径30）
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "UCP206"
+    mass_kg: 1.3
+    bbox: [-24, 24, -82.5, 82.5, 0, 84]
+    references:
+      CS_Base: {origin: [0, 0, 0]}
+      AX_Shaft: {origin: [0, 0, 42.9], direction: [1, 0, 0]}
+    properties: {规格: "轴径30 中心高42.9", 额定动载荷Cr: "19.5 kN（FYH）", 额定静载荷C0r: "11.3 kN（FYH）", 底座螺栓: "2×M14，长孔 17×21，孔距 121", 尺寸核对: "FYH、NTN 样本两来源一致"}
+    mount:
+      frame: CS_Base
+      screw: M14
+      holes: {positions: [[0, 60.5], [0, -60.5]]}
+  # ---- HG 系列滚珠直线导轨（HIWIN 及兼容件）。滑块：安装尺寸 H/W/B/C/螺孔与额定载荷两来源一致
+  # （HIWIN 线性滑轨样本 1.2.14 表 1.14 p.17；Sorotec HGW-HGH 数据表），长度 L、质量取 HIWIN（Sorotec 标 L 短约 0.9），
+  # 力矩只有 Sorotec 一个来源。导轨：只有 HIWIN 一个制造商来源（样本表 1.17 p.20），按 draft。
+  # 坐标：导轨沿 +x，导轨安装底面 z=0；滑块原点在长度中点、导轨底面处，顶面 z=H。----
+  - code: HGR15R
+    title: 直线导轨 HGR15R（螺钉从上方固定）
+    category: purchased
+    status: draft
+    vendor: HIWIN
+    model: "HGR15R-{L}"
+    parameters: {L: 400}
+    mass_per_mm: 0.00145
+    bbox: [0, L, -7.5, 7.5, 0, 15]
+    references:
+      CS_Start: {origin: [0, 0, 0]}
+      CS_Top: {origin: [0, 0, 15]}
+    properties: {规格: "宽15 高15", 固定孔: "沉孔Φ7.5深5.3，通孔Φ4.5，节距60，端距≥6，螺钉M4", 来源: "HIWIN 线性滑轨样本表 1.17（单一制造商来源）", 长度说明: "单根最长 4000；两端距按对称分配"}
+    mount:  # 节距 60，两端对称
+      frame: CS_Start
+      screw: M4
+      holes: {kind: linear, start: "(L-60*floor((L-12)/60))/2", pitch: 60, count: "floor((L-12)/60)+1"}
+  - code: HGR20R
+    title: 直线导轨 HGR20R（螺钉从上方固定）
+    category: purchased
+    status: draft
+    vendor: HIWIN
+    model: "HGR20R-{L}"
+    parameters: {L: 400}
+    mass_per_mm: 0.00221
+    bbox: [0, L, -10, 10, 0, 17.5]
+    references:
+      CS_Start: {origin: [0, 0, 0]}
+      CS_Top: {origin: [0, 0, 17.5]}
+    properties: {规格: "宽20 高17.5", 固定孔: "沉孔Φ9.5深8.5，通孔Φ6，节距60，端距≥7，螺钉M5", 来源: "HIWIN 线性滑轨样本表 1.17（单一制造商来源）", 长度说明: "单根最长 4000；两端距按对称分配"}
+    mount:  # 节距 60，两端对称
+      frame: CS_Start
+      screw: M5
+      holes: {kind: linear, start: "(L-60*floor((L-14)/60))/2", pitch: 60, count: "floor((L-14)/60)+1"}
+  - code: HGR25R
+    title: 直线导轨 HGR25R（螺钉从上方固定）
+    category: purchased
+    status: draft
+    vendor: HIWIN
+    model: "HGR25R-{L}"
+    parameters: {L: 400}
+    mass_per_mm: 0.00321
+    bbox: [0, L, -11.5, 11.5, 0, 22]
+    references:
+      CS_Start: {origin: [0, 0, 0]}
+      CS_Top: {origin: [0, 0, 22]}
+    properties: {规格: "宽23 高22", 固定孔: "沉孔Φ11深9，通孔Φ7，节距60，端距≥8，螺钉M6", 来源: "HIWIN 线性滑轨样本表 1.17（单一制造商来源）", 长度说明: "单根最长 4000；两端距按对称分配"}
+    mount:  # 节距 60，两端对称
+      frame: CS_Start
+      screw: M6
+      holes: {kind: linear, start: "(L-60*floor((L-16)/60))/2", pitch: 60, count: "floor((L-16)/60)+1"}
+  - code: HGH15CA
+    title: 直线导轨滑块 HGH15CA
+    category: purchased
+    status: verified
+    vendor: HIWIN
+    model: "HGH15CA"
+    mass_kg: 0.18
+    bbox: [-30.7, 30.7, -17, 17, 4.3, 28]
+    references:
+      CS_Rail: {origin: [0, 0, 0]}
+      CS_Top: {origin: [0, 0, 28]}
+    properties: {规格: "HG15 装配高28", 配用导轨: "HGR15R", 螺孔: "4×M4 深5", 螺孔深度: "5", 额定动载荷C: "11380 N", 额定静载荷C0: "16970 N", 静力矩参考(单一来源): "Mx 0.12 / My 0.1 / Mz 0.1 kN·m", 尺寸核对: "HIWIN 样本与 Sorotec 数据表：安装尺寸、螺孔、额定载荷一致"}
+    mount:  # 滑块顶面承载件连接孔
+      frame: CS_Top
+      screw: M4
+      holes: {positions: [[13, 13], [-13, 13], [-13, -13], [13, -13]]}
+  - code: HGH20CA
+    title: 直线导轨滑块 HGH20CA
+    category: purchased
+    status: verified
+    vendor: HIWIN
+    model: "HGH20CA"
+    mass_kg: 0.3
+    bbox: [-38.75, 38.75, -22, 22, 4.6, 30]
+    references:
+      CS_Rail: {origin: [0, 0, 0]}
+      CS_Top: {origin: [0, 0, 30]}
+    properties: {规格: "HG20 装配高30", 配用导轨: "HGR20R", 螺孔: "4×M5 深6", 螺孔深度: "6", 额定动载荷C: "17750 N", 额定静载荷C0: "27760 N", 静力矩参考(单一来源): "Mx 0.27 / My 0.2 / Mz 0.2 kN·m", 尺寸核对: "HIWIN 样本与 Sorotec 数据表：安装尺寸、螺孔、额定载荷一致"}
+    mount:  # 滑块顶面承载件连接孔
+      frame: CS_Top
+      screw: M5
+      holes: {positions: [[18, 16], [-18, 16], [-18, -16], [18, -16]]}
+  - code: HGH20HA
+    title: 直线导轨滑块 HGH20HA
+    category: purchased
+    status: verified
+    vendor: HIWIN
+    model: "HGH20HA"
+    mass_kg: 0.39
+    bbox: [-46.1, 46.1, -22, 22, 4.6, 30]
+    references:
+      CS_Rail: {origin: [0, 0, 0]}
+      CS_Top: {origin: [0, 0, 30]}
+    properties: {规格: "HG20 装配高30", 配用导轨: "HGR20R", 螺孔: "4×M5 深6", 螺孔深度: "6", 额定动载荷C: "21180 N", 额定静载荷C0: "35900 N", 静力矩参考(单一来源): "Mx 0.35 / My 0.35 / Mz 0.35 kN·m", 尺寸核对: "HIWIN 样本与 Sorotec 数据表：安装尺寸、螺孔、额定载荷一致"}
+    mount:  # 滑块顶面承载件连接孔
+      frame: CS_Top
+      screw: M5
+      holes: {positions: [[25, 16], [-25, 16], [-25, -16], [25, -16]]}
+  - code: HGH25CA
+    title: 直线导轨滑块 HGH25CA
+    category: purchased
+    status: verified
+    vendor: HIWIN
+    model: "HGH25CA"
+    mass_kg: 0.51
+    bbox: [-42, 42, -24, 24, 5.5, 40]
+    references:
+      CS_Rail: {origin: [0, 0, 0]}
+      CS_Top: {origin: [0, 0, 40]}
+    properties: {规格: "HG25 装配高40", 配用导轨: "HGR25R", 螺孔: "4×M6 深8", 螺孔深度: "8", 额定动载荷C: "26480 N", 额定静载荷C0: "36490 N", 静力矩参考(单一来源): "Mx 0.42 / My 0.33 / Mz 0.33 kN·m", 尺寸核对: "HIWIN 样本与 Sorotec 数据表：安装尺寸、螺孔、额定载荷一致"}
+    mount:  # 滑块顶面承载件连接孔
+      frame: CS_Top
+      screw: M6
+      holes: {positions: [[17.5, 17.5], [-17.5, 17.5], [-17.5, -17.5], [17.5, -17.5]]}
+  - code: HGH25HA
+    title: 直线导轨滑块 HGH25HA
+    category: purchased
+    status: verified
+    vendor: HIWIN
+    model: "HGH25HA"
+    mass_kg: 0.69
+    bbox: [-52.3, 52.3, -24, 24, 5.5, 40]
+    references:
+      CS_Rail: {origin: [0, 0, 0]}
+      CS_Top: {origin: [0, 0, 40]}
+    properties: {规格: "HG25 装配高40", 配用导轨: "HGR25R", 螺孔: "4×M6 深8", 螺孔深度: "8", 额定动载荷C: "32750 N", 额定静载荷C0: "49440 N", 静力矩参考(单一来源): "Mx 0.56 / My 0.57 / Mz 0.57 kN·m", 尺寸核对: "HIWIN 样本与 Sorotec 数据表：安装尺寸、螺孔、额定载荷一致"}
+    mount:  # 滑块顶面承载件连接孔
+      frame: CS_Top
+      screw: M6
+      holes: {positions: [[25, 17.5], [-25, 17.5], [-25, -17.5], [25, -17.5]]}
+  # ---- 滚珠丝杠单螺母（DIN 69051 B 型法兰）：D/A/B/L/W/H/X 两来源一致（NTN-SNR SU 型表、Sorotec SFU 数据表）；
+  # 额定载荷取 SNR（Sorotec 兼容品的标称值更低，按实际品牌复核）；质量为按名义几何估算的钢件参考值。
+  # 孔位：两侧扁位在 ±x，6 孔按 45° 分布（45/90/135/225/270/315°）。坐标：法兰贴合面 z=0，法兰在 +z，
+  # 螺母体在 -z（伸入螺母座孔）。丝杠本体长度按项目另配。----
+  - code: SFU1605
+    title: 滚珠丝杠螺母 SFU1605
+    category: purchased
+    status: verified
+    vendor: DIN 69051
+    model: "SFU1605"
+    mass_kg: 0.256
+    bbox: [-20, 20, -24, 24, -40, 10]
+    references:
+      CS_Flange: {origin: [0, 0, 0]}
+      AX_Screw: {origin: [0, 0, 0], direction: [0, 0, 1]}
+    properties: {规格: "公称直径16 导程5", 法兰孔: "6×Φ5.5，分布圆Φ38", 法兰扁位: "40", 尺寸核对: "NTN-SNR 与 Sorotec 两来源一致", 支撑座: "BK12/BF12、FK12", 额定动载荷Ca: "13.53 kN（SNR 1605）", 额定静载荷C0a: "29.93 kN（SNR）"}
+    revolve: [[-40, 0, 28, 16], [0, 10, 48, 16]]
+    fits:
+      - {role: shaft, d: 28, tol: g6, p0: [0, 0, -40], p1: [0, 0, 0], name: 螺母体}
+    mount:
+      frame: CS_Flange
+      screw: M5
+      holes: {positions: [[13.435, 13.435], [0, 19], [-13.435, 13.435], [-13.435, -13.435], [-0, -19], [13.435, -13.435]]}
+      pilot: 28
+      pilot_tolerance: H7
+  - code: SFU1610
+    title: 滚珠丝杠螺母 SFU1610
+    category: purchased
+    status: verified
+    vendor: DIN 69051
+    model: "SFU1610"
+    mass_kg: 0.279
+    bbox: [-20, 20, -24, 24, -47, 10]
+    references:
+      CS_Flange: {origin: [0, 0, 0]}
+      AX_Screw: {origin: [0, 0, 0], direction: [0, 0, 1]}
+    properties: {规格: "公称直径16 导程10", 法兰孔: "6×Φ5.5，分布圆Φ38", 法兰扁位: "40", 尺寸核对: "NTN-SNR 与 Sorotec 两来源一致", 支撑座: "BK12/BF12、FK12", 额定动载荷Ca: "10.82 kN（SNR 1610）", 额定静载荷C0a: "23.55 kN（SNR）"}
+    revolve: [[-47, 0, 28, 16], [0, 10, 48, 16]]
+    fits:
+      - {role: shaft, d: 28, tol: g6, p0: [0, 0, -47], p1: [0, 0, 0], name: 螺母体}
+    mount:
+      frame: CS_Flange
+      screw: M5
+      holes: {positions: [[13.435, 13.435], [0, 19], [-13.435, 13.435], [-13.435, -13.435], [-0, -19], [13.435, -13.435]]}
+      pilot: 28
+      pilot_tolerance: H7
+  - code: SFU2005
+    title: 滚珠丝杠螺母 SFU2005
+    category: purchased
+    status: verified
+    vendor: DIN 69051
+    model: "SFU2005"
+    mass_kg: 0.409
+    bbox: [-22, 22, -29, 29, -41, 10]
+    references:
+      CS_Flange: {origin: [0, 0, 0]}
+      AX_Screw: {origin: [0, 0, 0], direction: [0, 0, 1]}
+    properties: {规格: "公称直径20 导程5", 法兰孔: "6×Φ6.6，分布圆Φ47", 法兰扁位: "44", 尺寸核对: "NTN-SNR 与 Sorotec 两来源一致", 支撑座: "BK15/BF15、FK15", 额定动载荷Ca: "15.21 kN（SNR 2005）", 额定静载荷C0a: "38.0 kN（SNR）"}
+    revolve: [[-41, 0, 36, 20], [0, 10, 58, 20]]
+    fits:
+      - {role: shaft, d: 36, tol: g6, p0: [0, 0, -41], p1: [0, 0, 0], name: 螺母体}
+    mount:
+      frame: CS_Flange
+      screw: M6
+      holes: {positions: [[16.617, 16.617], [0, 23.5], [-16.617, 16.617], [-16.617, -16.617], [-0, -23.5], [16.617, -16.617]]}
+      pilot: 36
+      pilot_tolerance: H7
+  - code: SFU2010
+    title: 滚珠丝杠螺母 SFU2010
+    category: purchased
+    status: verified
+    vendor: DIN 69051
+    model: "SFU2010"
+    mass_kg: 0.459
+    bbox: [-22, 22, -29, 29, -50, 10]
+    references:
+      CS_Flange: {origin: [0, 0, 0]}
+      AX_Screw: {origin: [0, 0, 0], direction: [0, 0, 1]}
+    properties: {规格: "公称直径20 导程10", 法兰孔: "6×Φ6.6，分布圆Φ47", 法兰扁位: "44", 尺寸核对: "NTN-SNR 与 Sorotec 两来源一致", 支撑座: "BK15/BF15、FK15", 额定动载荷Ca: "7.6 kN（仅 Sorotec 一个来源）", 额定静载荷C0a: "20.1 kN（仅 Sorotec）"}
+    revolve: [[-50, 0, 36, 20], [0, 10, 58, 20]]
+    fits:
+      - {role: shaft, d: 36, tol: g6, p0: [0, 0, -50], p1: [0, 0, 0], name: 螺母体}
+    mount:
+      frame: CS_Flange
+      screw: M6
+      holes: {positions: [[16.617, 16.617], [0, 23.5], [-16.617, 16.617], [-16.617, -16.617], [-0, -23.5], [16.617, -16.617]]}
+      pilot: 36
+      pilot_tolerance: H7
+  # ---- 丝杠支撑座：BK/BF/FK 安装尺寸两来源一致（HIWIN 支撑座样本 B03TE02、TBI 支撑座数据表）；质量取 HIWIN，
+  # 载荷取 TBI（kgf 换算前原值）。BK/BF 坐标：底面 z=0、座体中心为原点，丝杠轴线沿 x、高 h；
+  # BK 长度含两端凸出按总长 L2+L3 保守取包围盒。FK：法兰贴合面 z=0，凸台在 -z 伸入安装孔（安装方式 A）。----
+  - code: BK12
+    title: 丝杠支撑座 BK12（固定侧，轴径12）
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "BK12"
+    mass_kg: 0.45
+    bbox: [-22, 12.5, -30, 30, 0, 43]
+    references:
+      CS_Base: {origin: [0, 0, 0]}
+      AX_Shaft: {origin: [0, 0, 25], direction: [1, 0, 0]}
+    properties: {规格: "轴径12 中心高25", 锁紧螺纹: "M12×1", 底座孔: "4×Φ6.6 沉孔Φ10.8深1.5", 额定值(TBI): "静轴向 679 kgf", 尺寸核对: "HIWIN、TBI 两来源一致"}
+    mount:
+      frame: CS_Base
+      screw: M6
+      holes: {positions: [[6.5, 23], [6.5, -23], [-6.5, 23], [-6.5, -23]]}
+  - code: BK15
+    title: 丝杠支撑座 BK15（固定侧，轴径15）
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "BK15"
+    mass_kg: 0.6
+    bbox: [-24.5, 13.5, -35, 35, 0, 48]
+    references:
+      CS_Base: {origin: [0, 0, 0]}
+      AX_Shaft: {origin: [0, 0, 28], direction: [1, 0, 0]}
+    properties: {规格: "轴径15 中心高28", 锁紧螺纹: "M15×1", 底座孔: "4×Φ6.6 沉孔Φ11深6.5", 额定值(TBI): "静轴向 775 kgf", 尺寸核对: "HIWIN、TBI 两来源一致"}
+    mount:
+      frame: CS_Base
+      screw: M6
+      holes: {positions: [[7.5, 27], [7.5, -27], [-7.5, 27], [-7.5, -27]]}
+  - code: BF12
+    title: 丝杠支撑座 BF12（支撑侧，轴径10）
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "BF12"
+    mass_kg: 0.35
+    bbox: [-10, 10, -30, 30, 0, 43]
+    references:
+      CS_Base: {origin: [0, 0, 0]}
+      AX_Shaft: {origin: [0, 0, 25], direction: [1, 0, 0]}
+    properties: {规格: "轴径10 中心高25", 内装轴承: "6000ZZ", 底座孔: "2×Φ6.6 沉孔", 额定值(TBI原表): "静径向 465 / 动 200 kgf", 尺寸核对: "HIWIN、TBI 两来源一致"}
+    mount:
+      frame: CS_Base
+      screw: M6
+      holes: {positions: [[0, 23], [0, -23]]}
+  - code: BF15
+    title: 丝杠支撑座 BF15（支撑侧，轴径15）
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "BF15"
+    mass_kg: 0.4
+    bbox: [-10, 10, -35, 35, 0, 48]
+    references:
+      CS_Base: {origin: [0, 0, 0]}
+      AX_Shaft: {origin: [0, 0, 28], direction: [1, 0, 0]}
+    properties: {规格: "轴径15 中心高28", 内装轴承: "6002ZZ", 底座孔: "2×Φ6.6 沉孔", 额定值(TBI原表): "静径向 570 / 动 289 kgf", 尺寸核对: "HIWIN、TBI 两来源一致"}
+    mount:
+      frame: CS_Base
+      screw: M6
+      holes: {positions: [[0, 27], [0, -27]]}
+  - code: FK12
+    title: 丝杠支撑座 FK12（固定侧法兰型，轴径12）
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "FK12"
+    mass_kg: 0.26
+    bbox: [-27, 27, -27, 27, -17, 17.5]
+    references:
+      CS_Flange: {origin: [0, 0, 0]}
+      AX_Shaft: {origin: [0, 0, 0], direction: [0, 0, 1]}
+    properties: {规格: "轴径12 法兰分布圆44", 法兰孔: "4×Φ4.5 沉孔", 法兰方边: "44", 尺寸核对: "HIWIN、TBI 两来源一致"}
+    fits:
+      - {role: shaft, d: 36, tol: g6, p0: [0, 0, -17], p1: [0, 0, 0], name: 凸台}
+    mount:
+      frame: CS_Flange
+      screw: M4
+      holes: {kind: circular, radius: 22, count: 4, start_angle: 0}
+      pilot: 36
+      pilot_tolerance: H7
+  - code: FK15
+    title: 丝杠支撑座 FK15（固定侧法兰型，轴径15）
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "FK15"
+    mass_kg: 0.4
+    bbox: [-31.5, 31.5, -31.5, 31.5, -17, 25]
+    references:
+      CS_Flange: {origin: [0, 0, 0]}
+      AX_Shaft: {origin: [0, 0, 0], direction: [0, 0, 1]}
+    properties: {规格: "轴径15 法兰分布圆50", 法兰孔: "4×Φ5.5 沉孔", 法兰方边: "52", 尺寸核对: "HIWIN、TBI 两来源一致"}
+    fits:
+      - {role: shaft, d: 40, tol: g6, p0: [0, 0, -17], p1: [0, 0, 0], name: 凸台}
+    mount:
+      frame: CS_Flange
+      screw: M5
+      holes: {kind: circular, radius: 25, count: 4, start_angle: 0}
+      pilot: 40
+      pilot_tolerance: H7
+  # ---- ISO 21287 紧凑气缸（双作用、带磁环、内螺纹杆端、缓冲垫）：端面螺孔距 TG、螺纹、缸体长、杆伸出两来源一致
+  # （SMC C55 样本 CAT.EUS20-302 p.2/6/7、Emerson AVENTICS CCI R422001008）；外形方 E、杆径、质量（带磁环）和
+  # 理论推力取 SMC（E、杆径各厂不同）。坐标同 ISO 15552：前端盖安装面 z=0，缸体 +z，活塞杆朝 -z。
+  # 螺钉从安装板另一侧拧入前端盖；止口处只开活塞杆让位孔（非配合）。行程按档录入。
+  # design_role 用 compact_cylinder：现有模板/计算只选 pneumatic_cylinder，不会自动选到这些件。----
+  - code: CYL-C21287-20x25
+    design_role: compact_cylinder
+    title: ISO 21287 紧凑气缸 缸径20 行程25
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "ISO21287-20x25"
+    mass_kg: 0.167
+    bbox: [-18, 18, -18, 18, -6, 62]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -6]}
+      CS_RodEndExt: {origin: [0, 0, -31]}
+    properties: {规格: "Φ20×25", 理论推力(0.5MPa): "伸出 157 N / 缩回 118 N", 活塞杆: "Φ10 内螺纹 M6", 螺孔: "4×M5 深10", 螺孔深度: "10", 使用压力: "≤1.0 MPa", 尺寸核对: "SMC C55 与 AVENTICS CCI 两来源"}
+    mount: &iso21287_20
+      frame: CS_Mount
+      screw: M5
+      holes: {positions: [[11, 11], [-11, 11], [-11, -11], [11, -11]]}
+      pilot: 12
+  - code: CYL-C21287-20x50
+    design_role: compact_cylinder
+    title: ISO 21287 紧凑气缸 缸径20 行程50
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "ISO21287-20x50"
+    mass_kg: 0.232
+    bbox: [-18, 18, -18, 18, -6, 87]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -6]}
+      CS_RodEndExt: {origin: [0, 0, -56]}
+    properties: {规格: "Φ20×50", 理论推力(0.5MPa): "伸出 157 N / 缩回 118 N", 活塞杆: "Φ10 内螺纹 M6", 螺孔: "4×M5 深10", 螺孔深度: "10", 使用压力: "≤1.0 MPa", 尺寸核对: "SMC C55 与 AVENTICS CCI 两来源"}
+    mount: *iso21287_20
+  - code: CYL-C21287-25x25
+    design_role: compact_cylinder
+    title: ISO 21287 紧凑气缸 缸径25 行程25
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "ISO21287-25x25"
+    mass_kg: 0.219
+    bbox: [-20, 20, -20, 20, -6, 64]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -6]}
+      CS_RodEndExt: {origin: [0, 0, -31]}
+    properties: {规格: "Φ25×25", 理论推力(0.5MPa): "伸出 245 N / 缩回 189 N", 活塞杆: "Φ12 内螺纹 M6", 螺孔: "4×M5 深10", 螺孔深度: "10", 使用压力: "≤1.0 MPa", 尺寸核对: "SMC C55 与 AVENTICS CCI 两来源"}
+    mount: &iso21287_25
+      frame: CS_Mount
+      screw: M5
+      holes: {positions: [[13, 13], [-13, 13], [-13, -13], [13, -13]]}
+      pilot: 14
+  - code: CYL-C21287-25x50
+    design_role: compact_cylinder
+    title: ISO 21287 紧凑气缸 缸径25 行程50
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "ISO21287-25x50"
+    mass_kg: 0.296
+    bbox: [-20, 20, -20, 20, -6, 89]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -6]}
+      CS_RodEndExt: {origin: [0, 0, -56]}
+    properties: {规格: "Φ25×50", 理论推力(0.5MPa): "伸出 245 N / 缩回 189 N", 活塞杆: "Φ12 内螺纹 M6", 螺孔: "4×M5 深10", 螺孔深度: "10", 使用压力: "≤1.0 MPa", 尺寸核对: "SMC C55 与 AVENTICS CCI 两来源"}
+    mount: *iso21287_25
+  - code: CYL-C21287-32x25
+    design_role: compact_cylinder
+    title: ISO 21287 紧凑气缸 缸径32 行程25
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "ISO21287-32x25"
+    mass_kg: 0.35
+    bbox: [-23, 23, -23, 23, -7, 69]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -7]}
+      CS_RodEndExt: {origin: [0, 0, -32]}
+    properties: {规格: "Φ32×25", 理论推力(0.5MPa): "伸出 402 N / 缩回 302 N", 活塞杆: "Φ16 内螺纹 M8", 螺孔: "4×M6 深11", 螺孔深度: "11", 使用压力: "≤1.0 MPa", 尺寸核对: "SMC C55 与 AVENTICS CCI 两来源"}
+    mount: &iso21287_32
+      frame: CS_Mount
+      screw: M6
+      holes: {positions: [[16.25, 16.25], [-16.25, 16.25], [-16.25, -16.25], [16.25, -16.25]]}
+      pilot: 18
+  - code: CYL-C21287-32x50
+    design_role: compact_cylinder
+    title: ISO 21287 紧凑气缸 缸径32 行程50
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "ISO21287-32x50"
+    mass_kg: 0.461
+    bbox: [-23, 23, -23, 23, -7, 94]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -7]}
+      CS_RodEndExt: {origin: [0, 0, -57]}
+    properties: {规格: "Φ32×50", 理论推力(0.5MPa): "伸出 402 N / 缩回 302 N", 活塞杆: "Φ16 内螺纹 M8", 螺孔: "4×M6 深11", 螺孔深度: "11", 使用压力: "≤1.0 MPa", 尺寸核对: "SMC C55 与 AVENTICS CCI 两来源"}
+    mount: *iso21287_32
+  - code: CYL-C21287-40x25
+    design_role: compact_cylinder
+    title: ISO 21287 紧凑气缸 缸径40 行程25
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "ISO21287-40x25"
+    mass_kg: 0.418
+    bbox: [-26, 26, -26, 26, -7, 70]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -7]}
+      CS_RodEndExt: {origin: [0, 0, -32]}
+    properties: {规格: "Φ40×25", 理论推力(0.5MPa): "伸出 628 N / 缩回 528 N", 活塞杆: "Φ16 内螺纹 M8", 螺孔: "4×M6 深11", 螺孔深度: "11", 使用压力: "≤1.0 MPa", 尺寸核对: "SMC C55 与 AVENTICS CCI 两来源"}
+    mount: &iso21287_40
+      frame: CS_Mount
+      screw: M6
+      holes: {positions: [[19, 19], [-19, 19], [-19, -19], [19, -19]]}
+      pilot: 18
+  - code: CYL-C21287-40x50
+    design_role: compact_cylinder
+    title: ISO 21287 紧凑气缸 缸径40 行程50
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "ISO21287-40x50"
+    mass_kg: 0.538
+    bbox: [-26, 26, -26, 26, -7, 95]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -7]}
+      CS_RodEndExt: {origin: [0, 0, -57]}
+    properties: {规格: "Φ40×50", 理论推力(0.5MPa): "伸出 628 N / 缩回 528 N", 活塞杆: "Φ16 内螺纹 M8", 螺孔: "4×M6 深11", 螺孔深度: "11", 使用压力: "≤1.0 MPa", 尺寸核对: "SMC C55 与 AVENTICS CCI 两来源"}
+    mount: *iso21287_40
+  - code: CYL-C21287-50x25
+    design_role: compact_cylinder
+    title: ISO 21287 紧凑气缸 缸径50 行程25
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "ISO21287-50x25"
+    mass_kg: 0.643
+    bbox: [-32, 32, -32, 32, -8, 70]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -8]}
+      CS_RodEndExt: {origin: [0, 0, -33]}
+    properties: {规格: "Φ50×25", 理论推力(0.5MPa): "伸出 982 N / 缩回 825 N", 活塞杆: "Φ20 内螺纹 M10", 螺孔: "4×M8 深15", 螺孔深度: "15", 使用压力: "≤1.0 MPa", 尺寸核对: "SMC C55 与 AVENTICS CCI 两来源"}
+    mount: &iso21287_50
+      frame: CS_Mount
+      screw: M8
+      holes: {positions: [[23.25, 23.25], [-23.25, 23.25], [-23.25, -23.25], [23.25, -23.25]]}
+      pilot: 22
+  - code: CYL-C21287-50x50
+    design_role: compact_cylinder
+    title: ISO 21287 紧凑气缸 缸径50 行程50
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "ISO21287-50x50"
+    mass_kg: 0.826
+    bbox: [-32, 32, -32, 32, -8, 95]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -8]}
+      CS_RodEndExt: {origin: [0, 0, -58]}
+    properties: {规格: "Φ50×50", 理论推力(0.5MPa): "伸出 982 N / 缩回 825 N", 活塞杆: "Φ20 内螺纹 M10", 螺孔: "4×M8 深15", 螺孔深度: "15", 使用压力: "≤1.0 MPa", 尺寸核对: "SMC C55 与 AVENTICS CCI 两来源"}
+    mount: *iso21287_50
+  - code: CYL-C21287-63x25
+    design_role: compact_cylinder
+    title: ISO 21287 紧凑气缸 缸径63 行程25
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "ISO21287-63x25"
+    mass_kg: 0.837
+    bbox: [-37, 37, -37, 37, -8, 74]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -8]}
+      CS_RodEndExt: {origin: [0, 0, -33]}
+    properties: {规格: "Φ63×25", 理论推力(0.5MPa): "伸出 1560 N / 缩回 1400 N", 活塞杆: "Φ20 内螺纹 M10", 螺孔: "4×M8 深15", 螺孔深度: "15", 使用压力: "≤1.0 MPa", 尺寸核对: "SMC C55 与 AVENTICS CCI 两来源"}
+    mount: &iso21287_63
+      frame: CS_Mount
+      screw: M8
+      holes: {positions: [[28.25, 28.25], [-28.25, 28.25], [-28.25, -28.25], [28.25, -28.25]]}
+      pilot: 22
+  - code: CYL-C21287-63x50
+    design_role: compact_cylinder
+    title: ISO 21287 紧凑气缸 缸径63 行程50
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "ISO21287-63x50"
+    mass_kg: 1.036
+    bbox: [-37, 37, -37, 37, -8, 99]
+    references:
+      CS_Mount: {origin: [0, 0, 0]}
+      CS_RodEnd: {origin: [0, 0, -8]}
+      CS_RodEndExt: {origin: [0, 0, -58]}
+    properties: {规格: "Φ63×50", 理论推力(0.5MPa): "伸出 1560 N / 缩回 1400 N", 活塞杆: "Φ20 内螺纹 M10", 螺孔: "4×M8 深15", 螺孔深度: "15", 使用压力: "≤1.0 MPa", 尺寸核对: "SMC C55 与 AVENTICS CCI 两来源"}
+    mount: *iso21287_63
+  # ---- 带导杆薄型气缸 SMC MGPM（滑动轴承），单一制造商样本（CAT.ES20-219 p.11、p.26），按 draft。
+  # 坐标：动板外端面中心为原点（缩回），本体沿 -z；x 为宽度方向（导杆排列方向）。mount 是动板上接工装的 4 个螺孔。
+  # 缸体底面/侧面安装孔位随行程变化，未录入。----
+  - code: CYL-MGPM20-50
+    design_role: guided_cylinder
+    title: 导杆气缸 MGPM 缸径20 行程50
+    category: purchased
+    status: draft
+    vendor: SMC
+    model: "MGPM20-50Z"
+    mass_kg: 0.82
+    bbox: [-41.5, 41.5, -18, 18, -103, 0]
+    references:
+      CS_Plate: {origin: [0, 0, 0]}
+    properties: {规格: "Φ20×50", 动板螺孔: "4×M5，孔距 70×18", 理论推力: "按缸径与气压另算", 来源: "SMC MGP 样本 CAT.ES20-219（单一来源）"}
+    mount:
+      frame: CS_Plate
+      screw: M5
+      holes: {positions: [[35, 9], [-35, 9], [-35, -9], [35, -9]]}
+  - code: CYL-MGPM25-50
+    design_role: guided_cylinder
+    title: 导杆气缸 MGPM 缸径25 行程50
+    category: purchased
+    status: draft
+    vendor: SMC
+    model: "MGPM25-50Z"
+    mass_kg: 1.14
+    bbox: [-46.5, 46.5, -21, 21, -103.5, 0]
+    references:
+      CS_Plate: {origin: [0, 0, 0]}
+    properties: {规格: "Φ25×50", 动板螺孔: "4×M6，孔距 78×26", 理论推力: "按缸径与气压另算", 来源: "SMC MGP 样本 CAT.ES20-219（单一来源）"}
+    mount:
+      frame: CS_Plate
+      screw: M6
+      holes: {positions: [[39, 13], [-39, 13], [-39, -13], [39, -13]]}
+  # ---- 平行气爪 SMC MHZ2-16D（MHZ 样本 p.499、p.506），单一来源 draft；包围盒按样本外形最大值，安装孔位未建模。----
+  - code: GRP-MHZ2-16D
+    design_role: gripper
+    title: 平行气爪 MHZ2-16D 缸径16
+    category: purchased
+    status: draft
+    vendor: SMC
+    model: "MHZ2-16D"
+    mass_kg: 0.115
+    bbox: [-11.8, 11.8, -19, 19, 0, 67.3]
+    references:
+      CS_Rear: {origin: [0, 0, 0]}
+    properties: {夹持力(0.5MPa,单指): "外夹 34 N / 内撑 45 N（夹持点 L=20）", 开闭行程: "两指合计 6", 使用压力: "0.1–0.7 MPa", 安装螺纹: "本体 M4（位置见样本，未建模）", 来源: "SMC MHZ 样本（单一来源）"}
+  # ---- 液压缓冲器 SMC RB（基本型，RB 样本 5.1-2、5.1-5），单一来源 draft。螺纹安装，z=0 为尾端，撞击端 +z。----
+  - code: SHK-RB0806
+    design_role: shock_absorber
+    title: 缓冲器 RB0806（M8×1）
+    category: purchased
+    status: draft
+    vendor: SMC
+    model: "RB0806"
+    mass_kg: 0.015
+    bbox: [-6.95, 6.95, -6.95, 6.95, 0, 46.8]
+    references:
+      CS_Rear: {origin: [0, 0, 0]}
+      CS_Tip: {origin: [0, 0, 46.8]}
+    properties: {最大吸收能量: "2.94 J", 行程: "6", 最大允许推力: "245 N", 安装螺纹: "M8×1", 来源: "SMC RB 样本（单一来源）"}
+  - code: SHK-RB1007
+    design_role: shock_absorber
+    title: 缓冲器 RB1007（M10×1）
+    category: purchased
+    status: draft
+    vendor: SMC
+    model: "RB1007"
+    mass_kg: 0.023
+    bbox: [-8.1, 8.1, -8.1, 8.1, 0, 53.7]
+    references:
+      CS_Rear: {origin: [0, 0, 0]}
+      CS_Tip: {origin: [0, 0, 53.7]}
+    properties: {最大吸收能量: "5.88 J", 行程: "7", 最大允许推力: "422 N", 安装螺纹: "M10×1", 来源: "SMC RB 样本（单一来源）"}
+  - code: SHK-RB1412
+    design_role: shock_absorber
+    title: 缓冲器 RB1412（M14×1.5）
+    category: purchased
+    status: draft
+    vendor: SMC
+    model: "RB1412"
+    mass_kg: 0.065
+    bbox: [-10.95, 10.95, -10.95, 10.95, 0, 79.3]
+    references:
+      CS_Rear: {origin: [0, 0, 0]}
+      CS_Tip: {origin: [0, 0, 79.3]}
+    properties: {最大吸收能量: "19.6 J", 行程: "12", 最大允许推力: "814 N", 安装螺纹: "M14×1.5", 来源: "SMC RB 样本（单一来源）"}
+  # ---- 交流伺服电机（不带刹车）。法兰接口 LA/LB/S/LR：台达 ECMA 样本尺寸表；60/80 法兰另与 Anaheim KNC-SRV
+  # SMC60S/SMH80S 图纸一致（通孔 Φ4.5/6.5 与台达 Φ5.5/6.6 略有差别），按 verified；40、130 只有台达一个来源，按 draft。
+  # 长度 LL、质量、扭矩取台达（单一来源）。坐标：法兰安装面 z=0，机身 +z，轴与止口朝 -z（伸入安装板）。----
+  - code: SRV-ECMA-C0401
+    title: 伺服电机 100W 40法兰（台达 ECMA-C0401）
+    category: purchased
+    status: draft
+    vendor: Delta
+    model: "ECMA-C0401"
+    mass_kg: 0.5
+    bbox: [-20, 20, -20, 20, -25, 100.6]
+    references:
+      CS_Flange: {origin: [0, 0, 0]}
+      AX_Shaft: {origin: [0, 0, 0], direction: [0, 0, -1]}
+    properties: {额定功率: "100 W", 额定扭矩: "0.32 N·m", 额定转速: "3000 rpm", 轴: "Φ8 伸出25", 法兰孔: "4×Φ4.5，分布圆Φ46", 来源: "台达 ECMA 样本（单一来源）"}
+    fits:
+      - {role: shaft, d: 30, tol: h7, p0: [0, 0, -2.5], p1: [0, 0, 0], name: 定位止口}
+    mount:
+      frame: CS_Flange
+      screw: M4
+      holes: {kind: circular, radius: 23, count: 4, start_angle: 45}
+      pilot: 30
+      pilot_tolerance: H7
+  - code: SRV-ECMA-C0602
+    title: 伺服电机 200W 60法兰（台达 ECMA-C0602）
+    category: purchased
+    status: verified
+    vendor: Delta
+    model: "ECMA-C0602"
+    mass_kg: 1.2
+    bbox: [-30, 30, -30, 30, -30, 105.5]
+    references:
+      CS_Flange: {origin: [0, 0, 0]}
+      AX_Shaft: {origin: [0, 0, 0], direction: [0, 0, -1]}
+    properties: {额定功率: "200 W", 额定扭矩: "0.64 N·m", 额定转速: "3000 rpm", 轴: "Φ14 伸出30", 法兰孔: "4×Φ5.5，分布圆Φ70", 来源: "台达 ECMA 样本＋Anaheim 图纸核对法兰"}
+    fits:
+      - {role: shaft, d: 50, tol: h7, p0: [0, 0, -3], p1: [0, 0, 0], name: 定位止口}
+    mount:
+      frame: CS_Flange
+      screw: M5
+      holes: {kind: circular, radius: 35, count: 4, start_angle: 45}
+      pilot: 50
+      pilot_tolerance: H7
+  - code: SRV-ECMA-C0604
+    title: 伺服电机 400W 60法兰（台达 ECMA-C0604）
+    category: purchased
+    status: verified
+    vendor: Delta
+    model: "ECMA-C0604"
+    mass_kg: 1.6
+    bbox: [-30, 30, -30, 30, -30, 130.7]
+    references:
+      CS_Flange: {origin: [0, 0, 0]}
+      AX_Shaft: {origin: [0, 0, 0], direction: [0, 0, -1]}
+    properties: {额定功率: "400 W", 额定扭矩: "1.27 N·m", 额定转速: "3000 rpm", 轴: "Φ14 伸出30", 法兰孔: "4×Φ5.5，分布圆Φ70", 来源: "台达 ECMA 样本＋Anaheim 图纸核对法兰"}
+    fits:
+      - {role: shaft, d: 50, tol: h7, p0: [0, 0, -3], p1: [0, 0, 0], name: 定位止口}
+    mount:
+      frame: CS_Flange
+      screw: M5
+      holes: {kind: circular, radius: 35, count: 4, start_angle: 45}
+      pilot: 50
+      pilot_tolerance: H7
+  - code: SRV-ECMA-C0807
+    title: 伺服电机 750W 80法兰（台达 ECMA-C0807）
+    category: purchased
+    status: verified
+    vendor: Delta
+    model: "ECMA-C0807"
+    mass_kg: 3
+    bbox: [-40, 40, -40, 40, -35, 138.3]
+    references:
+      CS_Flange: {origin: [0, 0, 0]}
+      AX_Shaft: {origin: [0, 0, 0], direction: [0, 0, -1]}
+    properties: {额定功率: "750 W", 额定扭矩: "2.39 N·m", 额定转速: "3000 rpm", 轴: "Φ19 伸出35", 法兰孔: "4×Φ6.6，分布圆Φ90", 来源: "台达 ECMA 样本＋Anaheim 图纸核对法兰"}
+    fits:
+      - {role: shaft, d: 70, tol: h7, p0: [0, 0, -3], p1: [0, 0, 0], name: 定位止口}
+    mount:
+      frame: CS_Flange
+      screw: M6
+      holes: {kind: circular, radius: 45, count: 4, start_angle: 45}
+      pilot: 70
+      pilot_tolerance: H7
+  - code: SRV-ECMA-E1310
+    title: 伺服电机 1000W 130法兰（台达 ECMA-E1310）
+    category: purchased
+    status: draft
+    vendor: Delta
+    model: "ECMA-E1310"
+    mass_kg: 7
+    bbox: [-65, 65, -65, 65, -55, 147.5]
+    references:
+      CS_Flange: {origin: [0, 0, 0]}
+      AX_Shaft: {origin: [0, 0, 0], direction: [0, 0, -1]}
+    properties: {额定功率: "1000 W", 额定扭矩: "4.77 N·m", 额定转速: "2000 rpm", 轴: "Φ22 伸出55", 法兰孔: "4×Φ9，分布圆Φ145", 来源: "台达 ECMA 样本（单一来源）"}
+    fits:
+      - {role: shaft, d: 110, tol: h7, p0: [0, 0, -6], p1: [0, 0, 0], name: 定位止口}
+    mount:
+      frame: CS_Flange
+      screw: M8
+      holes: {kind: circular, radius: 72.5, count: 4, start_angle: 45}
+      pilot: 110
+      pilot_tolerance: H7
+  # ---- 铝型材（欧标 8 槽）：3030 轻型，截面 311 mm²、约 0.84 kg/m（aluxprofile 3661、systeal 30 系列）两来源一致；
+  # 4080 各厂重量差异大（2.3～3.1 kg/m），按 aluxprofile 3620 记为 draft。----
+  - code: PRF-3030
+    title: 铝型材 30×30
+    category: purchased
+    status: verified
+    vendor: generic
+    model: "3030-L{L}"
+    parameters: {L: 500}
+    mass_per_mm: 0.00084
+    bbox: [-15, 15, -15, 15, 0, L]
+    references:
+      CS_End0: {origin: [0, 0, 0]}
+      CS_End1: {origin: [0, 0, L]}
+    properties: {规格: "30×30 欧标8槽（轻型）", 端面芯孔: "Φ7.3", 尺寸核对: "aluxprofile、systeal 两来源"}
+  - code: PRF-4080
+    title: 铝型材 40×80
+    category: purchased
+    status: draft
+    vendor: generic
+    model: "4080-L{L}"
+    parameters: {L: 500}
+    mass_per_mm: 0.00234
+    bbox: [-40, 40, -20, 20, 0, L]
+    references:
+      CS_End0: {origin: [0, 0, 0]}
+      CS_End1: {origin: [0, 0, L]}
+    properties: {规格: "40×80 欧标8槽", 端面芯孔: "2×Φ6.8（攻M8）", 来源: "aluxprofile 3620（单一来源；其他厂 2.7～3.1 kg/m）"}
+    mount:
+      frame: CS_End0
+      screw: M8
+      holes: {positions: [[20, 0], [-20, 0]]}
