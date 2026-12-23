@@ -268,8 +268,9 @@ def _com() -> str:
 
 def _processes() -> str:
     """启动 SolidWorks 前要查正在运行的 CAD 程序，查不到就不会启动。"""
-    from .win_processes import process_images
+    from .win_processes import elevated_by_uac, process_images
 
+    elevated_by_uac()
     images = process_images()
     if os.getpid() not in images:
         raise RuntimeError("进程列表里没有本程序，名单不完整")

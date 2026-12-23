@@ -233,10 +233,33 @@ def _privilege_hint(client_level, sw_level):
     return "SolidWorks 与 CadMCP 的登录身份不同，Windows 不让它们互相连接。" + fix
 
 
+def _registration_wait(pid):
+    """等 SolidWorks 登记的秒数。刚打开的还在加载，多等一会儿；权限不同时永远看不到，不空等。"""
+    import os
+    from datetime import datetime, timezone
+
+    from .adapter import _desktop_started
+
+    try:
+        if _token_context(os.getpid()) != _token_context(pid):
+            return .5
+    except Exception:  # noqa: BLE001  读不到权限就照常等，失败后由诊断说明
+        pass
+    try:
+        started = datetime.fromisoformat(_desktop_started(pid))
+        if started.tzinfo is None:
+            started = started.replace(tzinfo=timezone.utc)
+        age = (datetime.now(timezone.utc) - started).total_seconds()
+    except (CadError, ImportError, TypeError, ValueError):
+        return 5.
+    return 90. if 0 <= age < 180 else 5.
+
+
 def _existing_desktop(pid, progid):
     """Return an untrusted running object for read-only PID/version checks by the caller."""
+    wait = _registration_wait(pid)
     try:
-        return _wait_for_desktop(pid), "pid_rot"
+        return (_wait_for_desktop(pid) if wait == 5. else _wait_for_desktop(pid, wait)), "pid_rot"
     except CadError as exc:
         if (exc.details or {}).get("stage") != "rot_lookup":
             raise

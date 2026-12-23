@@ -940,3 +940,26 @@ def test_table_space_keeps_a_general_surface_finish_clear():
     assert not space.contains((.230, .090, .275, .109))
     x, y, _, _ = space.place((.230, .090), .045, .019, label="revision table")
     assert space.contains((x, y, x + .045, y + .019))
+
+
+def test_grade_missing_from_solidworks_uses_the_platform_density(tmp_path):
+    """SW 自带材料库没有 POM：按平台的密度建一个，不报错，也不用换成别的材料。"""
+    from xml.etree import ElementTree
+
+    ex = SwExecutor.__new__(SwExecutor)
+    ex.out_dir, ex.material_map = tmp_path, {}
+    ex.c = SimpleNamespace(swFileLocationsMaterialDatabases=28)
+    ex.sw = SimpleNamespace(GetUserPreferenceStringValue=lambda _: "", SetUserPreferenceStringValue=lambda *_: True)
+    applied = []
+
+    def apply_material(_, database, name):
+        if database.endswith(".sldmat"):
+            card = ElementTree.parse(database).find(f".//material[@name='{name}']/physicalproperties/DENS")
+            applied.append((name, float(card.get("value"))))
+
+    ex.model = SimpleNamespace(SetMaterialPropertyName2=apply_material,
+                               GetMaterialPropertyName2=lambda *_: (applied[-1][0], "x") if applied else ("", ""))
+    assert ex.op_set_material("company_materials", "POM") == {"material": "POM"} and applied == [("POM", 1410)]
+    applied.clear()
+    with pytest.raises(OpFailed, match="not found"):
+        ex.op_set_material("company_materials", "没有的牌号")

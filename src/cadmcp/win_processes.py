@@ -42,3 +42,23 @@ def process_images() -> dict[int, str]:
         return found
     finally:
         kernel.CloseHandle(snapshot)
+
+
+def elevated_by_uac() -> bool:
+    """本进程是否经 UAC 提成了管理员权限（系统关掉 UAC 时大家权限相同，不算）。"""
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    advapi = ctypes.WinDLL("advapi32", use_last_error=True)
+    kernel.GetCurrentProcess.restype = c_void_p
+    kernel.CloseHandle.argtypes = [c_void_p]
+    advapi.OpenProcessToken.argtypes = [c_void_p, c_uint32, ctypes.POINTER(c_void_p)]
+    advapi.GetTokenInformation.argtypes = [c_void_p, c_uint32, c_void_p, c_uint32, ctypes.POINTER(c_uint32)]
+    token, kind, size = c_void_p(), c_uint32(), c_uint32()
+    if not advapi.OpenProcessToken(kernel.GetCurrentProcess(), 8, ctypes.byref(token)):  # TOKEN_QUERY
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        # 18 = TokenElevationType；2 = TokenElevationTypeFull
+        if not advapi.GetTokenInformation(token, 18, ctypes.byref(kind), 4, ctypes.byref(size)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        return kind.value == 2
+    finally:
+        kernel.CloseHandle(token)

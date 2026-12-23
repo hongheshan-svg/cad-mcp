@@ -19,6 +19,9 @@ def test_core_guidance_names_only_reachable_things():
         assert set(re.findall(r"cad_[a-z_]+", text)) <= CORE
         assert set(re.findall(r"(?:method|data|module)/[a-z]+(?:-[a-z]+)*", text)) <= set(catalog().entries)
     assert 'topics=["main-flow"]' in core_server().instructions
+    # ChatGPT / Codex 优先看前 512 个字：先拆解、不动用户的 SolidWorks 要放在这一段
+    head = core_server().instructions[:512]
+    assert "先拆解再建模" in head and "不要关闭、重启或结束它的进程" in head
     assert "references/main-flow.md" in entry and "全部工具" in entry
 
 

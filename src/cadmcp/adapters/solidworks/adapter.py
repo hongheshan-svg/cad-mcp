@@ -3299,4 +3299,8 @@ class SolidWorksAdapter(CadAdapter):
                                hint="关闭引用该模型的文档后重试")
 
     def close_all(self) -> None:
-        self.sw.CloseAllDocuments(True)
+        """撤销修改前放开本程序打开的文件。用户自己打开的窗口和没存过的新文件一律不关：关掉就丢了。"""
+        order = {".slddrw": 0, ".sldasm": 1}  # 先关引用别人的，再关被引用的
+        own = getattr(self.sw, "own_files", None) or set()
+        ours = [path for path in self._open_documents() if str(path).casefold() in own]
+        self.unload_generated(sorted(ours, key=lambda p: (order.get(p.suffix.casefold(), 2), str(p))))
