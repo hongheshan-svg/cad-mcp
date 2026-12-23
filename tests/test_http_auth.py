@@ -26,6 +26,15 @@ def test_bearer_and_path_token(svc):
         assert c.get("/").status_code == 404
 
 
+def test_discovery_probe_with_right_token_is_not_logged_as_refused(svc, caplog):
+    """客户端会在地址后面拼 .well-known 探测 OAuth；令牌是对的，不能让用户以为接错了。"""
+    with _client(svc) as c:
+        assert c.get(f"/mcp/{TOKEN}/.well-known/openid-configuration").status_code == 404
+        assert "拒绝" not in caplog.text
+        assert c.get("/mcp/wrong/.well-known/openid-configuration").status_code == 404
+        assert "令牌不对" in caplog.text and TOKEN not in caplog.text
+
+
 def test_public_host_allowed_only_when_listed(svc):
     with _client(svc, base="https://cad.example.com") as c:  # 隧道转来的公网 Host：未放行被 SDK 拒绝
         assert c.post(f"/mcp/{TOKEN}", json=INIT, headers=HDR).status_code != 200

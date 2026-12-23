@@ -73,6 +73,8 @@ class TokenGuard:
             if tok and "/" not in tok and self._ok(tok):
                 scope = {**scope, "path": MCP_PATH, "raw_path": MCP_PATH.encode()}
                 return await self.app(scope, receive, send)
+            if self._ok(tok.partition("/")[0]):  # 令牌对，只是在后面拼了别的路径（如探测 OAuth 的 .well-known/…），不是接错
+                return await _deny(send, 404)
             _refused("地址里的令牌不对")
             return await _deny(send, 404)
         if path in (MCP_PATH, MCP_PATH + "/") or path == REST_PATH or path.startswith(REST_PATH + "/"):
