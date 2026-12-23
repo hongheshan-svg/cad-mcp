@@ -1,10 +1,7 @@
 """Windows commit limits for dedicated CAD worker processes."""
 
-import csv
 import logging
 import os
-from pathlib import Path
-import subprocess
 from threading import Event, Lock, Thread
 
 from ...memory_trend import CLIENT_COUNTERS, record_unload
@@ -19,16 +16,13 @@ HEADROOM_MESSAGE = "Windows memory is below the SolidWorks worker reserve"
 
 
 def cad_processes() -> dict[int, str]:
-    import win32con
+    from ...win_processes import process_images
 
-    tasklist = Path(os.environ["SystemRoot"]) / "System32" / "tasklist.exe"
     try:
-        result = subprocess.run([str(tasklist), "/FO", "CSV", "/NH"], check=True, capture_output=True,
-                                text=True, errors="replace", creationflags=win32con.CREATE_NO_WINDOW, timeout=15)
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise CadError(TARGET_UNAVAILABLE, "Cannot verify active CAD processes before starting SolidWorks") from exc
-    return {int(row[1]): row[0].casefold() for row in csv.reader(result.stdout.splitlines())
-            if len(row) > 1 and row[0].casefold() in _CAD_IMAGES}
+        images = process_images()
+    except OSError as exc:
+        raise CadError(TARGET_UNAVAILABLE, f"Cannot verify active CAD processes before starting SolidWorks: {exc}") from exc
+    return {pid: name for pid, name in images.items() if name in _CAD_IMAGES}
 
 
 def solidworks_snapshot():

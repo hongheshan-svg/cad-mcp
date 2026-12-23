@@ -266,6 +266,16 @@ def _com() -> str:
     return f"类型库缓存目录 {gencache.GetGeneratePath()}"
 
 
+def _processes() -> str:
+    """启动 SolidWorks 前要查正在运行的 CAD 程序，查不到就不会启动。"""
+    from .win_processes import process_images
+
+    images = process_images()
+    if os.getpid() not in images:
+        raise RuntimeError("进程列表里没有本程序，名单不完整")
+    return f"{len(images)} 个进程"
+
+
 def _step_worker() -> str:
     """几何检查另起子进程做：两个虚构方块隔 10 mm，走工具同一条路径。"""
     import hashlib
@@ -346,6 +356,7 @@ def run() -> list[dict[str, Any]]:
     checks = dict(CHECKS)
     if sys.platform == "win32":
         checks["SolidWorks 类型库支持"] = _com
+        checks["运行中的程序查询"] = _processes
     out = []
     for name, check in checks.items():
         try:

@@ -813,8 +813,8 @@ def test_registration_diagnostic_preserves_original_failure(monkeypatch, client,
 @pytest.mark.parametrize("other,entries,expected", [
     ((1, "medium"), [], "运行对象表为空"),
     ((1, "medium"), [object()], "启动对话框"),
-    ((2, "medium"), [], "完整性级别不同"),
-    ((1, "high"), [], "完整性级别不同"),
+    ((2, "medium"), [], "登录身份不同"),
+    ((1, "high"), [], "登录身份不同"),
 ])
 def test_registration_visibility(monkeypatch, other, entries, expected):
     monkeypatch.setattr(parallel, "_desktop_lock_state", lambda pid: "unlocked")
@@ -1221,3 +1221,15 @@ def test_files_the_user_opened_meanwhile_stay_open(tmp_path):
     adapter.sw = sw
     adapter._open_documents = lambda: documents
     assert adapter._opened_since({old}) == {ours, loaded}
+
+
+@pytest.mark.parametrize("client, desktop, expected", [
+    ("S-1-16-12288", "S-1-16-8192", "CadMCP 是管理员权限，SolidWorks 是普通权限"),
+    ("S-1-16-8192", "S-1-16-12288", "SolidWorks 是管理员权限，CadMCP 是普通权限"),
+    ("S-1-16-8192", "S-1-16-8192", "登录身份不同"),
+])
+def test_privilege_hint_names_the_elevated_program(client, desktop, expected):
+    from cadmcp.adapters.solidworks.parallel import _privilege_hint
+
+    hint = _privilege_hint(client, desktop)
+    assert expected in hint and "直接双击打开" in hint

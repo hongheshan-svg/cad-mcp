@@ -1,8 +1,6 @@
 """“状态”页的机械设计软件连接情况。只读服务里已有的登记和系统进程表：不调用 CAD、不启动软件，可在界面线程上算。"""
 from __future__ import annotations
 
-import csv
-import subprocess
 import sys
 from dataclasses import dataclass
 from typing import Any
@@ -25,12 +23,12 @@ def running_processes() -> set[str] | None:
     """正在运行的程序文件名（小写）。查不到或不是 Windows 返回 None（不据此判断软件是否关闭）。"""
     if sys.platform != "win32":
         return None
+    from ..win_processes import process_images
+
     try:
-        out = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], check=True, capture_output=True, text=True, errors="replace",
-                             creationflags=0x08000000, timeout=15).stdout  # CREATE_NO_WINDOW
-    except (OSError, subprocess.SubprocessError):
+        return set(process_images().values())
+    except OSError:
         return None
-    return {row[0].casefold() for row in csv.reader(out.splitlines()) if row}
 
 
 def _title(worker: dict[str, Any]) -> str:

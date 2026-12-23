@@ -64,7 +64,19 @@ def test_mfc_is_left_out_of_the_windows_package(tmp_path):
 def test_installer_moves_locked_files_and_only_closes_our_programs():
     script = (ROOT / "packaging" / "windows" / "cadmcp.iss").read_text(encoding="utf-8-sig")
     assert "BeforeInstall: MoveLockedFile" in script and "procedure MoveLockedFile();" in script
-    assert "\nCloseApplicationsFilter=*.exe\n" in script
+    assert "\nCloseApplicationsFilter=*.exe\n" in script and "\nSetupLogging=yes\n" in script
+    assert "Check: NeedsCopy" in script and '"{#HashFile}"' in script  # 杀毒软件占住、内容没变的文件跳过
+
+
+def test_hash_list_covers_every_packaged_file(tmp_path):
+    build = runpy.run_path(str(ROOT / "packaging" / "build.py"))
+    out = tmp_path / "out"
+    (out / "资料").mkdir(parents=True)
+    (out / "a.dll").write_bytes(b"abc")
+    (out / "资料" / "b.txt").write_bytes(b"")
+    rows = build["hash_list"](out, tmp_path / "files.sha256").read_text(encoding="utf-8-sig").splitlines()
+    assert rows == ["a.dll=ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                    "资料\\b.txt=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"]
 
 
 def test_other_programs_do_not_inherit_our_folder_on_path(monkeypatch, tmp_path):

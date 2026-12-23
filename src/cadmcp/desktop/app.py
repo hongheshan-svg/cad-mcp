@@ -79,6 +79,9 @@ def run_gui(argv: list[str]) -> int:
     single.listen(sock_name)
 
     _setup_logging()
+    from .. import __version__
+
+    logging.getLogger("cadmcp").info("CadMCP %s 启动", __version__)
     settings = Settings.load()
     if licensing.is_packaged():
         try:

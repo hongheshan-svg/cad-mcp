@@ -5,6 +5,8 @@
 
 通用要带回的：`winver` 版本号、SolidWorks 大版本和 SP、安装包文件名、`%APPDATA%\CadMCP\logs\cadmcp.log`（发之前删掉含令牌的地址）。
 
+> **杀毒、加密软件**：安装时提示文件被占用，先暂时退出这类软件再点“重试”；装完重新打开，并把 CadMCP 安装目录加入信任区。
+
 ## 0. 在本机构建安装包（可跳过）
 
 直接用[发布页](https://github.com/hongheshan-svg/cad-mcp/releases/latest)的安装包时跳过本步。

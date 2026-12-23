@@ -1,5 +1,5 @@
 ; CadMCP Windows 安装程序（Inno Setup 6）。由 packaging/build.py 调用：
-;   ISCC /DAppVersion=0.0.2 /DSourceDir=<nuitka 输出目录> /DOutputDir=dist /DCompany=... /DIconFile=... /DLicenseFile=... cadmcp.iss
+;   ISCC /DAppVersion=0.0.3 /DSourceDir=<nuitka 输出目录> /DOutputDir=dist /DHashFile=<files.sha256> /DCompany=... /DIconFile=... /DLicenseFile=... cadmcp.iss
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
@@ -32,6 +32,8 @@ CloseApplications=force
 ; 只关闭占用本程序 exe 的进程。默认还按 dll 找，会把加载了这里运行库的 SolidWorks 也强行关掉，丢掉没保存的图
 CloseApplicationsFilter=*.exe
 RestartApplications=no
+; 每次安装都留日志（%TEMP%\Setup Log 日期 #编号.txt），用户报错时能查
+SetupLogging=yes
 
 [Languages]
 Name: "chs"; MessagesFile: "ChineseSimplified.isl"
@@ -50,7 +52,9 @@ Type: files; Name: "{app}\mfc140u.dll"
 Type: files; Name: "{app}\win32ui.pyd"
 
 [Files]
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; BeforeInstall: MoveLockedFile
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; BeforeInstall: MoveLockedFile; Check: NeedsCopy
+; 各文件的 SHA-256，由 build.py 生成：被占用而内容没变的文件据此跳过
+Source: "{#HashFile}"; DestName: "files.sha256"; Flags: dontcopy
 
 [Icons]
 Name: "{group}\CadMCP"; Filename: "{app}\CadMCP.exe"
@@ -73,49 +77,103 @@ Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM CadMCP.exe"; Flags: runhidde
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM cadmcp-cli.exe"; Flags: runhidden; RunOnceId: "KillCadMCPCli"
 
 [Code]
-// 旧文件被别的程序加载着时替换不了，但 Windows 允许改名：改名让位，新文件照常写入，
-// 旧文件在下次安装或卸载时删除。不要登记“重启后删除”：没重启前再装一次会被 Inno 拦下，要求先重启。
-function IsLocked(const FileName: String): Boolean;
+// 覆盖安装时旧文件可能被别的程序占着：加载着的 dll 不能删但能改名；杀毒、加密、备份软件只读打开时连改名都不行。
+// 不去猜是哪种占用，直接试着把旧文件改名移开：
+//   移得开   → 新文件写到空出来的名字上，旧文件能删就删，删不掉的下次安装或卸载时清；
+//   移不开   → 等几秒再试；内容和新文件相同就跳过，不同才请用户关掉占用的程序。
+// 不要登记“重启后删除”：没重启前再装一次会被 Inno 拦下，要求先重启。
 var
-  Stream: TFileStream;
-  I: Integer;
+  Installing: Boolean;
+  Hashes: TStringList;
+  StuckCount: Integer;
+
+function MoveAway(const Target: String; var Old: String): Boolean;
+var
+  I, J, Tries: Integer;
+begin
+  Result := False;
+  Tries := 15;
+  if StuckCount >= 5 then  // 很多文件都移不开时不再逐个等
+    Tries := 1;
+  for J := 1 to Tries do
+  begin
+    for I := 1 to 50 do
+    begin
+      Old := Target + '.cadmcp-old' + IntToStr(I);
+      if not FileExists(Old) then
+      begin
+        Result := RenameFile(Target, Old);
+        break;
+      end;
+    end;
+    if Result then
+      exit;
+    if J < Tries then
+      Sleep(300);
+  end;
+  StuckCount := StuckCount + 1;
+end;
+
+function SameContent(const Target: String): Boolean;
+var
+  Name: String;
+begin
+  Result := False;
+  try
+    if Hashes = nil then
+    begin
+      ExtractTemporaryFile('files.sha256');
+      Hashes := TStringList.Create;
+      Hashes.LoadFromFile(ExpandConstant('{tmp}\files.sha256'));
+    end;
+    Name := Copy(Target, Length(ExpandConstant('{app}')) + 2, Length(Target));
+    Result := Hashes.IndexOf(Name + '=' + GetSHA256OfFile(Target)) >= 0;
+  except
+    Log('SameContent: ' + Target + ': ' + GetExceptionMessage);
+  end;
+end;
+
+function NeedsCopy(): Boolean;
+var
+  Target, Old: String;
 begin
   Result := True;
-  for I := 1 to 6 do  // 杀毒软件扫描等只占一小会儿：等约一秒再下结论
+  if not Installing then  // 向导阶段也会来问，那时不能动文件
+    exit;
+  Target := ExpandConstant(CurrentFileName);
+  if not FileExists(Target) then
+    exit;
+  if MoveAway(Target, Old) then
   begin
-    try
-      Stream := TFileStream.Create(FileName, fmOpenReadWrite or fmShareDenyNone);
-      Stream.Free;
-      Result := False;
-    except
-    end;
-    if not Result then
-      exit;
-    Sleep(200);
+    RenameFile(Old, Target);
+    exit;
+  end;
+  if SameContent(Target) then
+  begin
+    Log('NeedsCopy: in use but unchanged, skipped: ' + Target);
+    Result := False;
   end;
 end;
 
 procedure MoveLockedFile();
 var
   Target, Old: String;
-  I: Integer;
 begin
   Target := ExpandConstant(CurrentFileName);
-  if not FileExists(Target) then
-    exit;
-  if not IsLocked(Target) then
-    exit;
-  for I := 1 to 50 do
+  while FileExists(Target) do
   begin
-    Old := Target + '.cadmcp-old' + IntToStr(I);
-    if not FileExists(Old) then
+    if MoveAway(Target, Old) then
     begin
-      if RenameFile(Target, Old) then
-        Log('MoveLockedFile: ' + Target + ' -> ' + Old)
-      else
-        Log('MoveLockedFile failed: ' + Target);
+      if not DeleteFile(Old) then
+        Log('MoveLockedFile: ' + Target + ' -> ' + Old);
       exit;
     end;
+    Log('MoveLockedFile failed: ' + Target);
+    if SuppressibleMsgBox('文件正被其他程序占用，暂时不能更新：' + #13#10 + Target + #13#10#13#10 +
+        '请关闭 SolidWorks 和正在使用 CadMCP 的 AI 客户端（如 Claude、Codex），再点“重试”。' + #13#10 +
+        '仍然不行时，请重启电脑后先运行安装包，或暂时退出杀毒、加密软件。',
+        mbError, MB_RETRYCANCEL, IDCANCEL) <> IDRETRY then
+      exit;
   end;
 end;
 
@@ -143,7 +201,10 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssInstall then
+  begin
     RemoveOldFiles(ExpandConstant('{app}'));
+    Installing := True;
+  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

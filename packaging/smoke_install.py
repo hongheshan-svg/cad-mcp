@@ -1,4 +1,4 @@
-"""安装包验收（只在 Windows 打包机上跑）：干净安装 → 运行库被别的程序占用时覆盖安装 → 自检 → 卸载。
+"""安装包验收（只在 Windows 打包机上跑）：干净安装 → 文件被别的程序占用时覆盖安装 → 自检 → 卸载。
 
   python packaging/smoke_install.py dist/CadMCP-<版本>-windows-x64-setup.exe"""
 from __future__ import annotations
@@ -24,6 +24,13 @@ for path in sys.argv[1:]:
 print("ready", flush=True)
 sys.stdin.read()
 """
+# 像杀毒、加密软件那样只读打开、不许别人删除和改名
+OPEN = """
+import sys
+files = [open(path, "rb") for path in sys.argv[1:]]
+print("ready", flush=True)
+sys.stdin.read()
+"""
 
 
 def install(setup: Path, app: Path, log: Path, tasks: str = "") -> None:
@@ -43,12 +50,27 @@ def main() -> None:
         app = root / "app"
         install(setup, app, root / "first.log")
         targets = [p for name in LOCKED if (p := app / name).is_file()]
+        fresh = {p: p.read_bytes() for p in targets}
+        for p in targets:  # 装成“旧版本”：内容和安装包里的不同，必须换掉
+            p.write_bytes(fresh[p] + b"old")
+        scanned = next(p for p in sorted(app.glob("*.dll")) if p not in targets)
+        before = scanned.stat()
+        scanner = subprocess.Popen([sys.executable, "-c", OPEN, str(scanned)], stdin=subprocess.PIPE,
+                                   stdout=subprocess.PIPE, text=True)
         holder = subprocess.Popen([sys.executable, "-c", HOLD, *map(str, targets)], stdin=subprocess.PIPE,
                                   stdout=subprocess.PIPE, text=True, encoding="utf-8")
         try:
             held = [holder.stdout.readline().strip().lower() for _ in targets]
             if holder.stdout.readline().strip() != "ready" or str(targets[0]).lower() not in held:
                 raise SystemExit(f"没能占用安装目录里的运行库：{held}")
+            if scanner.stdout.readline().strip() != "ready":
+                raise SystemExit(f"没能只读占住 {scanned.name}")
+            try:
+                scanned.rename(scanned.with_suffix(".moved"))
+            except PermissionError:
+                pass
+            else:
+                raise SystemExit("只读占用没有挡住改名，测不出问题")
             try:
                 targets[0].unlink()
             except PermissionError:
@@ -56,14 +78,18 @@ def main() -> None:
             else:
                 raise SystemExit("运行库没有被真正占用，测不出问题")
             install(setup, app, root / "second.log")
-            if holder.poll() is not None:
+            if holder.poll() is not None or scanner.poll() is not None:
                 raise SystemExit("覆盖安装关掉了占用文件的其他程序")
             for target in (t for t in targets if str(t).lower() in held):
-                if not target.is_file() or not list(target.parent.glob(f"{target.name}.cadmcp-old*")):
+                if not target.is_file() or target.read_bytes() != fresh[target]:
                     raise SystemExit(f"被占用的 {target.name} 没有换成新文件")
+            after = scanned.stat()
+            if (after.st_ino, after.st_size) != (before.st_ino, before.st_size):
+                raise SystemExit(f"内容没变又被占住的 {scanned.name} 应当跳过")
         finally:
-            holder.stdin.close()
-            holder.wait(30)
+            for process in (holder, scanner):
+                process.stdin.close()
+                process.wait(30)
         install(setup, app, root / "third.log", "autostart")
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run") as key:
             command = winreg.QueryValueEx(key, "CadMCP")[0]

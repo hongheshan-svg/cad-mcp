@@ -12,6 +12,7 @@ CI 见 .github/workflows/desktop.yml。
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import os
 import platform
@@ -189,12 +190,21 @@ def smoke(binary: Path) -> None:
             print("未设置 CADMCP_LICENSE：没有做 stdio 服务冒烟（打包程序无授权拒绝启动服务）")
 
 
+def hash_list(out: Path, target: Path) -> Path:
+    """安装包里每个文件的 SHA-256（相对路径=摘要）：覆盖安装时，被占用而内容没变的文件据此跳过。"""
+    rows = [f"{str(p.relative_to(out)).replace('/', chr(92))}={hashlib.sha256(p.read_bytes()).hexdigest()}"
+            for p in sorted(out.rglob("*")) if p.is_file()]
+    target.write_text("\n".join(rows) + "\n", encoding="utf-8-sig")  # Inno 靠 BOM 认 UTF-8
+    return target
+
+
 def installer(out: Path) -> None:
     DIST.mkdir(exist_ok=True)
     arch = {"x86_64": "x64", "AMD64": "x64", "arm64": "arm64", "aarch64": "arm64"}.get(platform.machine(), platform.machine())
     if sys.platform == "win32":
         iscc = shutil.which("ISCC") or r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
         run([iscc, f"/DAppVersion={VERSION}", f"/DSourceDir={out}", f"/DOutputDir={DIST}", f"/DCompany={COMPANY}",
+             f"/DHashFile={hash_list(out, BUILD / 'files.sha256')}",
              f"/DIconFile={PKG / 'assets' / 'icon.ico'}", f"/DLicenseFile={ROOT / 'LICENSE'}",
              PKG / "windows" / "cadmcp.iss"])
         if os.environ.get("GITHUB_ACTIONS"):  # 会真的安装和卸载，只在打包机上做，不碰开发者电脑
