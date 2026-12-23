@@ -440,7 +440,7 @@ def _position_notes(a: ResolvedAssembly, row_of: dict[str, dict[str, Any]], limi
     """各件装好后占的范围，自总装最左、最前、最低处量起。斜装件的范围不是实测值，不写数。"""
     if not 2 <= len(a.instances) <= limit:
         return []
-    lines = ["安装位置（自总装最左、最前、最低处量起，mm）："]
+    lines = ["安装位置（自总装最左、最前、最低处量起，mm。模型改动后须重新出图）："]
     for i in sorted(a.instances, key=lambda i: row_of[i.id]["item"]):
         r = row_of[i.id]
         name = f"件{r['item']}" + (f"（{r['title']}）" if r["title"] else "")

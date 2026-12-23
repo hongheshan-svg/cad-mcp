@@ -285,7 +285,7 @@ def _notes_and_title(spec: DrawingSpec, p: ResolvedPart, sheet: str, scale: floa
 
         shapes = shape_pockets(p)
         if shapes:
-            notes.append(f"{n}. 异形凹槽各轮廓点到零件左边、下边的距离（X, Y），mm：")
+            notes.append(f"{n}. 异形凹槽各轮廓点到零件左边、下边的距离（X, Y），mm。模型改动后须重新出图：")
             n += 1
         for number, points in shapes.values():
             notes += wrap_note(f"轮廓{number}：" + " ".join(f"({x:g},{y:g})" for x, y in points))

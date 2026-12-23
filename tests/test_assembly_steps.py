@@ -35,7 +35,7 @@ def test_steps_use_the_item_numbers_of_the_parts_list(stand):
     p = plan_assembly_drawing(drawing(assembly_steps=STEPS), stand._models()["Stand"].resolved)
     item = {r["part_no"]: r["item"] for r in p.bom}
     at = p.notes.index("装配步骤：")
-    end = p.notes.index("安装位置（自总装最左、最前、最低处量起，mm）：")
+    end = p.notes.index("安装位置（自总装最左、最前、最低处量起，mm。模型改动后须重新出图）：")
     assert p.notes[end + 1:] == [
         f"件{item['Post']}（Post）：左右 5～35，前后 0～80，高低 10～20",
         f"件{item['Post']}（Post）：左右 65～95，前后 0～80，高低 10～20",
@@ -49,7 +49,7 @@ def test_long_step_wraps_without_losing_text(stand):
     do = "立柱底面贴紧底板上表面并对齐刻线" * 7
     p = plan_assembly_drawing(drawing(assembly_steps=[STEPS[0], dict(parts=["p1", "p2"], do=do)]),
                               stand._models()["Stand"].resolved)
-    lines = p.notes[p.notes.index("装配步骤：") + 2:p.notes.index("安装位置（自总装最左、最前、最低处量起，mm）：")]
+    lines = p.notes[p.notes.index("装配步骤：") + 2:p.notes.index("安装位置（自总装最左、最前、最低处量起，mm。模型改动后须重新出图）：")]
     assert len(lines) > 1 and all(text_width(line, 3.5) <= 171 for line in lines)
     assert "".join(line.strip() for line in lines).endswith(do)
 
