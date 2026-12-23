@@ -897,11 +897,29 @@ class CadService:
             applied["drawing_info"] = chosen
         return (spec.model_copy(update=update) if update else spec), applied
 
+    def _drawing_info(self):
+        from ..drawing_info import DrawingInfo
+
+        return DrawingInfo.load(self.drawing_info_file) if self.drawing_info_file is not None else DrawingInfo()
+
+    def naming_rules(self) -> dict[str, str]:
+        return self._drawing_info().naming()
+
+    def _check_naming(self, s, spec) -> None:
+        """用户设置的命名规范只管新建的自制件和装配。
+        已有文件、标准件、外购件、试制件不改名；设计项目发出的步骤带签署摘要，改名会使签署失效。"""
+        if (spec.kind == "drawing" or getattr(spec, "category", "") in ("purchased", "standard")
+                or spec.name in self.models[s.id] or spec.name in s.restored_native_models
+                or spec.name.startswith("Trial_") or "CADMCP_DESIGN" in spec.properties):
+            return
+        self._drawing_info().check_naming(spec, ascii_only=self._target(s.target_id).adapter.cad == "creo")
+
     def build(self, spec: PartSpec | AssemblySpec | DrawingSpec, *, include_casting_blank: bool = True) -> dict[str, Any]:
         s = self._session()
         applied = {}
         if spec.kind == "drawing":
             spec, applied = self._learned_drawing_defaults(spec)
+        self._check_naming(s, spec)
         result = self._build(spec, cascade=True)
         # Batch drawings already carry a paged journal. Avoid a second hash and
         # a separate receipt per file on that path.

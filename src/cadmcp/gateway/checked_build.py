@@ -207,6 +207,7 @@ def _plan(svc, session, target, request, sockets, workspace):
             taken.add(name.casefold())
             if spec.kind == "part" and spec.casting:
                 raise CadError(SPEC_INVALID, "use cad_build_part for coupled casting blanks")
+            svc._check_naming(session, spec)
             planned, refs = {}, {}
             if spec.kind == "assembly":
                 planned, refs = workspace.plan(spec, step.workspace_steps)

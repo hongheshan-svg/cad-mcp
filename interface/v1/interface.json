@@ -21032,7 +21032,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "开启隔离变更会话。必须传 output_dir，图纸保存到那里：填 AI 软件当前项目文件夹的绝对路径，没有就问用户存哪里。\n    返回的 model_dir（原生模型、工程图、规格）和 export_dir（PDF、STEP、BOM）是实际目录，发布版本在 output_dir/发布/ 下；\n    已有的同名项目文件夹不会被覆盖，会改用 项目名-2 等。续版不传时沿用上一版的 output_dir。\n    base_revision 从该项目的已发布版本恢复规格、原生文件和已归档的图纸 PDF。\n    restored_pdfs 返回经 SHA-256 校验后复制到工作区的 PDF 路径。sources 可导入其他已有文件。\n    restored_calculation_files 返回从归档或交付包校验后恢复的选型计算文件。\n    SolidWorks 新导入可用 reference_map 将旧版本保存的绝对引用路径映射到 sources 中已核实的源文件绝对路径。\n    include_references=true 时递归导入 SolidWorks 装配和图纸保存的模型引用，并核对工作副本重绑。自动导入的源路径见 imported_references。\n    base_delivery 可使用当地 cad_receive_delivery 返回的目录续改。使用该参数时留空 base_revision。\n    从交付包续改时，CAD 会重新导出工作区图纸并核对收到的 PDF。通过后返回 restored_drawing_print_verifications。\n    含形位公差核验记录的图纸会在工作区重读原生框格并核对已识别的引线目标，结果见 restored_drawing_tolerance_verifications。\n    含已核验 BOM 的交付包会在工作区重新核对原生明细。基准工作簿路径见 restored_bom_workbooks。\n    SolidWorks 和 Creo 的 restored_native_models 返回原生零件、装配和关联工程图的工作区相对路径。用 cad_edit_existing 修改零件或装配。\n    SolidWorks 和 Creo 按归档记录校验共享库件。external_native_references_verified 表示归档包含外部引用校验记录。",
+   "description": "开启隔离变更会话。必须传 output_dir，图纸保存到那里：填 AI 软件当前项目文件夹的绝对路径，没有就问用户存哪里。\n    返回的 model_dir（原生模型、工程图、规格）和 export_dir（PDF、STEP、BOM）是实际目录，发布版本在 output_dir/发布/ 下；\n    返回 naming 时，新零件和装配的图号（part_no）、文件名（name）必须照它取，project_name 是图纸标题栏的项目名称。\n    已有的同名项目文件夹不会被覆盖，会改用 项目名-2 等。续版不传时沿用上一版的 output_dir。\n    base_revision 从该项目的已发布版本恢复规格、原生文件和已归档的图纸 PDF。\n    restored_pdfs 返回经 SHA-256 校验后复制到工作区的 PDF 路径。sources 可导入其他已有文件。\n    restored_calculation_files 返回从归档或交付包校验后恢复的选型计算文件。\n    SolidWorks 新导入可用 reference_map 将旧版本保存的绝对引用路径映射到 sources 中已核实的源文件绝对路径。\n    include_references=true 时递归导入 SolidWorks 装配和图纸保存的模型引用，并核对工作副本重绑。自动导入的源路径见 imported_references。\n    base_delivery 可使用当地 cad_receive_delivery 返回的目录续改。使用该参数时留空 base_revision。\n    从交付包续改时，CAD 会重新导出工作区图纸并核对收到的 PDF。通过后返回 restored_drawing_print_verifications。\n    含形位公差核验记录的图纸会在工作区重读原生框格并核对已识别的引线目标，结果见 restored_drawing_tolerance_verifications。\n    含已核验 BOM 的交付包会在工作区重新核对原生明细。基准工作簿路径见 restored_bom_workbooks。\n    SolidWorks 和 Creo 的 restored_native_models 返回原生零件、装配和关联工程图的工作区相对路径。用 cad_edit_existing 修改零件或装配。\n    SolidWorks 和 Creo 按归档记录校验共享库件。external_native_references_verified 表示归档包含外部引用校验记录。",
    "input_schema": {
     "properties": {
      "base_delivery": {
@@ -97499,5 +97499,5 @@
   "time": "s",
   "torque": "N·m"
  },
- "version": "1.689.0"
+ "version": "1.690.0"
 }
