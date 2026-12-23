@@ -26,7 +26,7 @@ from ..ir import PartSpec
 from ..ir.resolve import resolve_part
 from .workbook import convert, unit_name
 
-_SUFFIXES = (("_kgm2", "kg·m²"), ("_Nm", "N·m"), ("_MPa", "MPa"), ("_mm_s", "mm/s"), ("_mm", "mm"), ("_kg", "kg"),
+_SUFFIXES = (("_kgm2", "kg·m²"), ("_deg", "°"), ("_Nm", "N·m"), ("_MPa", "MPa"), ("_mm_s", "mm/s"), ("_mm", "mm"), ("_kg", "kg"),
              ("_N", "N"), ("_J", "J"), ("_W", "W"), ("_s", "s"))
 _NAMED_UNITS = {"rpm": "rpm", "pv": "MPa·m/s", "bore": "mm", "rod": "mm", "stroke": "mm"}
 
@@ -257,6 +257,8 @@ class _Model:
         if bind.motion is not None:
             if bind.motion not in self.motions:
                 raise _fail(f"{where}: 本机构没有运动 {bind.motion!r}")
+            if "travel_mm" not in self.motions[bind.motion]:
+                raise _fail(f"{where}: 回转运动 {bind.motion!r} 没有直线行程，不能绑定到 mm 量")
             return self.motions[bind.motion]["travel_mm"]
         if bind.part not in self.parts:
             raise _fail(f"{where}: 本机构没有零件 {bind.part!r}，可用 {sorted(self.parts)}")
@@ -402,7 +404,8 @@ def _one(item: Any, model: _Model) -> dict[str, Any]:
 
 def evaluate_custom(spec: Any, parts: list[dict], motions: dict[str, Any]) -> dict[str, Any]:
     """执行一个 custom 实例的全部计算。返回展开结果里与校核有关的部分。"""
-    derived = {f"{name}.travel_mm": row["travel_mm"] for name, row in motions.items()}
+    derived = {f"{name}.{key}": abs(row[key]) for name, row in motions.items()
+               for key in ("travel_mm", "angle_deg") if key in row}
     checks, unlinked, report, loads, weak, shared = [], [], [], [], [], []
     if spec.calcs:
         model = _Model(parts, motions)
