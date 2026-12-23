@@ -78,13 +78,20 @@ Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM cadmcp-cli.exe"; Flags: runh
 function IsLocked(const FileName: String): Boolean;
 var
   Stream: TFileStream;
+  I: Integer;
 begin
-  Result := False;
-  try
-    Stream := TFileStream.Create(FileName, fmOpenReadWrite or fmShareExclusive);
-    Stream.Free;
-  except
-    Result := True;
+  Result := True;
+  for I := 1 to 6 do  // 杀毒软件扫描等只占一小会儿：等约一秒再下结论
+  begin
+    try
+      Stream := TFileStream.Create(FileName, fmOpenReadWrite or fmShareDenyNone);
+      Stream.Free;
+      Result := False;
+    except
+    end;
+    if not Result then
+      exit;
+    Sleep(200);
   end;
 end;
 

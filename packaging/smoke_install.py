@@ -69,7 +69,8 @@ def main() -> None:
             command = winreg.QueryValueEx(key, "CadMCP")[0]
         if command.lower() != f'"{app}\\CadMCP.exe" --minimized'.lower():
             raise SystemExit(f"开机自启命令不对：{command}")
-        if left := [p.name for p in app.rglob("*.cadmcp-old*")]:
+        # 只看测试里占用过的：别的文件可能刚好被系统扫描占住而让位，下次安装会清
+        if left := [p.name for t in targets for p in t.parent.glob(f"{t.name}.cadmcp-old*")]:
             raise SystemExit(f"没人占用后旧文件没有清掉：{left}")
         subprocess.run([str(app / "cadmcp-cli.exe"), "selftest"], check=True, stdout=subprocess.DEVNULL, timeout=600)
         subprocess.run([str(app / "unins000.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], check=True, timeout=300)

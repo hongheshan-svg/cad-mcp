@@ -389,7 +389,7 @@ class CadService:
         tid = tid or (self.sessions[self.current].target_id if self.current else self.active_target)
         if tid in self._on_demand:
             self._connect_on_demand(tid)
-        elif tid in self._pending_sw and tid not in self.targets:
+        elif tid not in self.targets and tid in self._pending_sw:
             self._retry_pending_sw(tid)
         if tid not in self.targets:
             raise CadError(TARGET_UNAVAILABLE, f"target {tid!r} not available",
