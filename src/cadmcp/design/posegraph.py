@@ -17,8 +17,8 @@ from typing import Any
 
 from ..errors import SPEC_INVALID, CadError
 from ..ir.assembly import AssemblySpec
-from ..ir.assembly_resolve import (Mat, component_frames, euler_xyz, identity, invert_rigid, matmul, rotate_xyz,
-                                   same_frame, translate)
+from ..ir.assembly_resolve import (Mat, component_frames, euler_xyz, identity, invert_rigid, matmul, motion_matrix,
+                                   rotate_xyz, same_frame, translate)
 from ..ir.resolve import ResolvedRef
 from .layout import Layout
 from .model import Concept
@@ -113,7 +113,9 @@ def _check_frames(out: Any, frames: dict, motions: dict, used: dict[str, str]) -
             if motion is None:
                 out.add("error", "pose_unknown_motion", path, f"接口 {ref} 随运动 {name}，但 {inst} 没有该运动",
                         "补充运动定义")
-            elif (abs(math.hypot(*motion["axis"]) - 1) > 1e-6 or not math.isfinite(motion["travel_mm"])
+            elif (abs(math.hypot(*motion["axis"]) - 1) > 1e-6
+                  or not all(map(math.isfinite, [motion["angle_deg"], *motion["center"]] if motion.get("kind") == "rotary"
+                                 else [motion["travel_mm"]]))
                   or motion["default"] not in motion["states"]
                   or any(not 0 <= v <= 1 for v in motion["states"].values())):
                 out.add("error", "pose_bad_motion", path,
@@ -230,8 +232,7 @@ def solve(layout: Layout, concept: Concept, frames: dict[str, dict], motions: di
         motion = motions[inst][name]
         wanted = chosen.get(inst)
         key = wanted if wanted in motion["states"] else motion["default"]
-        distance = motion["travel_mm"] * motion["states"][key]
-        return matmul(translate(*(v * distance for v in motion["axis"])), matrix)
+        return matmul(motion_matrix(motion, motion["states"][key]), matrix)
 
     # 引用都对不上时不做图搜索；仅自由度不足时继续，以便一次报出不可达和闭环问题
     blockers = {"pose_unknown_port", "pose_bad_frame", "pose_unknown_motion", "pose_bad_motion"}

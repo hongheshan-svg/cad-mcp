@@ -1,0 +1,149 @@
+entry:
+  id: module/servo-screw-axis
+  title: 伺服丝杠直线轴（伺服电机 + 滚珠丝杠 + 双直线导轨 + 滑台）
+  summary: 电机、联轴器、丝杠螺母、支撑座、导轨滑块是外购件，参数按厂家样本给出；生成底板、电机座、螺母座和滑台，校核电机转矩与惯量比、丝杠临界转速和压杆稳定、丝杠与导轨寿命、导轨静安全系数、限位余量。仅水平轴。
+  applies_when: ["horizontal_axis"]
+  stages: [concept, detail]
+  functions: [position, transfer]
+  tags: [直线轴, 伺服, 丝杠, 导轨, 滑台, 定位, 直线模组, 搬运]
+  related: [card/linear-guide, module/guided-push]
+  source: src/cadmcp/calc.py screw_drive（运动曲线与折算惯量）；欧拉压杆、梁横向振动固有频率、滚动轴承寿命基本式
+inputs:
+  - {name: motor_model, type: string, description: 伺服电机订货型号（外购件）}
+  - {name: motor_source, type: string, description: 电机参数出处（样本名称与页码）}
+  - {name: motor_flange_mm, type: number, unit: "mm", min: 25, max: 130, description: 电机方法兰边长}
+  - {name: motor_length_mm, type: number, unit: "mm", min: 30, max: 300, description: 电机本体长度（不含轴）}
+  - {name: motor_shaft_d_mm, type: number, unit: "mm", min: 4, max: 24, description: 电机轴径}
+  - {name: motor_shaft_l_mm, type: number, unit: "mm", min: 12, max: 60, description: 法兰安装面到轴端长度}
+  - {name: motor_pcd_mm, type: number, unit: "mm", min: 25, max: 150, description: 电机法兰安装孔分布圆直径（4 孔，45°）}
+  - {name: motor_pilot_d_mm, type: number, unit: "mm", min: 10, max: 110, description: 电机法兰定心凸台直径}
+  - {name: motor_flange_t_mm, type: number, unit: "mm", min: 3, max: 15, description: 电机法兰厚度（螺钉夹持厚度）}
+  - {name: motor_screw, type: string, choices: [M3, M4, M5, M6], description: 电机安装螺钉规格}
+  - {name: motor_mass_kg, type: number, unit: "kg", min: 0.1, max: 20, description: 电机质量}
+  - {name: motor_rated_Nm, type: number, unit: "N·m", min: 0.05, max: 50, description: 额定转矩}
+  - {name: motor_peak_Nm, type: number, unit: "N·m", min: 0.1, max: 150, description: 最大转矩}
+  - {name: motor_inertia_kgm2, type: number, unit: "kg·m²", min: 1e-06, max: 0.01, description: 转子惯量}
+  - {name: motor_rated_rpm, type: number, unit: "rpm", min: 500, max: 6000, description: 额定转速}
+  - {name: coupling_d_mm, type: number, unit: "mm", min: 12, max: 70, description: 联轴器外径}
+  - {name: coupling_l_mm, type: number, unit: "mm", min: 15, max: 80, description: 联轴器长度}
+  - {name: coupling_inertia_kgm2, type: number, unit: "kg·m²", min: 0, max: 0.002, description: 联轴器转动惯量}
+  - {name: screw_source, type: string, description: 滚珠丝杠、支撑座参数出处}
+  - {name: screw_d_mm, type: number, unit: "mm", min: 8, max: 40, description: 丝杠公称直径}
+  - {name: screw_root_d_mm, type: number, unit: "mm", min: 5, max: 38, description: 丝杠螺纹底径（临界转速与压杆稳定用）}
+  - {name: screw_end_d_mm, type: number, unit: "mm", min: 4, max: 30, description: 丝杠驱动端轴颈直径（接联轴器，经固定端轴承座）}
+  - {name: screw_lead_mm, type: number, unit: "mm", min: 2, max: 32, description: 导程}
+  - {name: screw_dynamic_N, type: number, unit: "N", min: 500, max: 100000, description: 丝杠螺母额定动载荷 Ca}
+  - {name: nut_body_d_mm, type: number, unit: "mm", min: 15, max: 80, description: 螺母圆柱体直径（装入螺母座孔）}
+  - {name: nut_flange_d_mm, type: number, unit: "mm", min: 20, max: 100, description: 螺母法兰外径}
+  - {name: nut_flange_t_mm, type: number, unit: "mm", min: 4, max: 20, description: 螺母法兰厚度}
+  - {name: nut_pcd_mm, type: number, unit: "mm", min: 18, max: 90, description: 螺母法兰安装孔分布圆直径（4 孔，45°）}
+  - {name: nut_screw, type: string, choices: [M3, M4, M5, M6], description: 螺母法兰螺钉规格}
+  - {name: brg_width_mm, type: number, unit: "mm", min: 20, max: 100, description: 固定端/支撑端轴承座宽（垂直丝杠）}
+  - {name: brg_height_mm, type: number, unit: "mm", min: 15, max: 80, description: 轴承座高}
+  - {name: brg_center_height_mm, type: number, unit: "mm", min: 12, max: 60, description: 轴承座安装面到丝杠轴线高度}
+  - {name: fixed_brg_length_mm, type: number, unit: "mm", min: 10, max: 60, description: 固定端轴承座沿轴向长度}
+  - {name: support_brg_length_mm, type: number, unit: "mm", min: 8, max: 50, description: 支撑端轴承座沿轴向长度}
+  - {name: brg_pitch_mm, type: number, unit: "mm", min: 12, max: 80, description: 轴承座两安装孔中心距（横向）}
+  - {name: brg_screw, type: string, choices: [M4, M5, M6, M8], description: 轴承座安装螺钉规格}
+  - {name: brg_screw_grip_mm, type: number, unit: "mm", min: 3, max: 80, description: 轴承座安装螺钉头下夹持厚度（按样本沉孔深度）}
+  - {name: guide_source, type: string, description: 直线导轨参数出处}
+  - {name: rail_width_mm, type: number, unit: "mm", min: 7, max: 45, description: 导轨宽}
+  - {name: rail_height_mm, type: number, unit: "mm", min: 5, max: 40, description: 导轨高}
+  - {name: rail_hole_pitch_mm, type: number, unit: "mm", min: 15, max: 120, description: 导轨安装孔沿长度的孔距}
+  - {name: rail_screw, type: string, choices: [M3, M4, M5, M6, M8], description: 导轨安装螺钉规格}
+  - {name: rail_screw_grip_mm, type: number, unit: "mm", min: 2, max: 40, description: 导轨安装螺钉头下夹持厚度（导轨高减沉孔深，按样本）}
+  - {name: rail_assembly_height_mm, type: number, unit: "mm", min: 15, max: 90, description: 导轨安装面到滑块顶面高度}
+  - {name: block_width_mm, type: number, unit: "mm", min: 15, max: 100, description: 滑块宽}
+  - {name: block_length_mm, type: number, unit: "mm", min: 20, max: 150, description: 滑块长}
+  - {name: block_hole_px_mm, type: number, unit: "mm", min: 8, max: 120, description: 滑块顶面螺孔沿导轨方向孔距}
+  - {name: block_hole_py_mm, type: number, unit: "mm", min: 8, max: 90, description: 滑块顶面螺孔横向孔距}
+  - {name: block_screw, type: string, choices: [M3, M4, M5, M6, M8], description: 滑块固定螺钉规格}
+  - {name: block_thread_depth_mm, type: number, unit: "mm", min: 3, max: 20, description: 滑块顶面螺孔有效深度}
+  - {name: block_mass_kg, type: number, unit: "kg", min: 0.02, max: 5, description: 单个滑块质量}
+  - {name: block_dynamic_N, type: number, unit: "N", min: 500, max: 100000, description: 单滑块额定动载荷 C}
+  - {name: block_static_N, type: number, unit: "N", min: 500, max: 200000, description: 单滑块额定静载荷 C0}
+  - {name: rail_spacing_mm, type: number, unit: "mm", min: 40, max: 400, description: 两导轨中心距}
+  - {name: block_spacing_mm, type: number, unit: "mm", min: 30, max: 400, description: 同一导轨两滑块中心距}
+  - {name: stroke_mm, type: number, unit: "mm", min: 20, max: 1500, description: 工艺行程}
+  - {name: speed_mm_s, type: number, unit: "mm/s", min: 1, max: 1500, description: 最高速度}
+  - {name: load_mass_kg, type: number, unit: "kg", min: 0.01, max: 200, description: 滑台上负载质量}
+  - {name: cg_x_mm, type: number, unit: "mm", min: -300, max: 300, description: 负载重心相对滑台中心沿运动方向的偏移}
+  - {name: cg_y_mm, type: number, unit: "mm", min: -300, max: 300, description: 负载重心横向偏移}
+  - {name: cg_z_mm, type: number, unit: "mm", min: 0, max: 400, description: 负载重心高出滑台上面}
+  - {name: process_axial_N, type: number, unit: "N", min: 0, max: 5000, description: 沿运动方向的工艺阻力（按整个周期作用计）}
+  - {name: process_down_N, type: number, unit: "N", min: 0, max: 5000, description: 向下工艺力（作用在负载重心处）}
+  - {name: tool_screw, type: string, choices: [M4, M5, M6, M8], description: 滑台上工装固定螺纹孔规格（4 个）}
+  - {name: tool_pitch_x_mm, type: number, unit: "mm", min: 10, max: 400, description: 工装螺孔沿运动方向孔距}
+  - {name: tool_pitch_y_mm, type: number, unit: "mm", min: 10, max: 300, description: 工装螺孔横向孔距}
+  - {name: carriage_t_mm, type: number, unit: "mm", min: 12, max: 30, required: false, default: 15, description: 滑台板厚}
+  - {name: limit_margin_mm, type: number, unit: "mm", min: 5, max: 100, required: false, default: 15, description: 行程两端机械余量（限位开关与缓冲所需）}
+  - {name: accel_time_s, type: number, unit: "s", min: 0.02, max: 2, required: false, default: 0.2, description: 加减速时间（假设值）}
+  - {name: dwell_s, type: number, unit: "s", min: 0, max: 60, required: false, default: 0.5, description: 每个单程后的停留时间}
+  - {name: emergency_stop_s, type: number, unit: "s", min: 0.01, max: 0.5, required: false, default: 0.05, description: 急停时从最高速停下的时间（假设值）}
+  - {name: friction, type: number, min: 0.002, max: 0.1, required: false, default: 0.01, description: 导轨摩擦系数（假设值）}
+  - {name: efficiency, type: number, min: 0.7, max: 0.98, required: false, default: 0.9, description: 丝杠传动效率}
+  - {name: motor_safety, type: number, min: 1, max: 3, required: false, default: 1.5, description: 电机转矩安全系数}
+  - {name: max_inertia_ratio, type: number, min: 1, max: 30, required: false, default: 10, description: 负载/转子惯量比上限（按样本）}
+  - {name: guide_safety, type: number, min: 1, max: 8, required: false, default: 3, description: 导轨静安全系数下限（经验取值）}
+  - {name: load_factor, type: number, min: 1, max: 3, required: false, default: 1.5, description: 运行载荷系数 fw（经验取值）}
+  - {name: required_life_km, type: number, unit: "km", min: 100, max: 100000, required: false, default: 10000, description: 要求寿命行程}
+  - {name: rating_distance_km, type: number, unit: "km", min: 50, max: 100, required: false, default: 50, description: 样本额定动载荷对应的额定寿命行程（50 或 100 km）}
+  - {name: horizontal_axis, type: boolean, description: 运动轴是否水平（本模板不含竖直轴与抱闸）}
+ports:
+  - name: base_face
+    kind: mounting
+    ref: base.MP_Bottom
+    description: 底板下面，四角 M8 沉头螺钉固定到机架
+    holes: {component: base, feature: FrameFix, screw: M8}
+    surface_mm: ["${ax_base_l}", "${ax_base_w}"]
+  - name: table_face
+    kind: output
+    ref: carriage.MP_Top
+    description: 滑台上面（在行程起点位置），装工装
+    holes: {component: carriage, feature: Tool, screw: "${tool_screw}"}
+    surface_mm: ["${ax_car_l}", "${ax_car_w}"]
+    moves_with: slide
+motions:
+  - name: slide
+    kind: linear
+    from: base.CS_Home
+    to: base.CS_End
+    states: {home: 0, end: 1}
+    default: home
+action_points:
+  - {name: table, ref: carriage.CS_Tool, function: position, moves_with: slide}
+select:
+  - name: ax
+    func: "sizing:axis"
+    args: {motor_flange_mm: motor_flange_mm, motor_length_mm: motor_length_mm, motor_shaft_d_mm: motor_shaft_d_mm, motor_shaft_l_mm: motor_shaft_l_mm, motor_pcd_mm: motor_pcd_mm, motor_pilot_d_mm: motor_pilot_d_mm, motor_flange_t_mm: motor_flange_t_mm, motor_screw: motor_screw, motor_mass_kg: motor_mass_kg, motor_rated_Nm: motor_rated_Nm, motor_peak_Nm: motor_peak_Nm, motor_inertia_kgm2: motor_inertia_kgm2, motor_rated_rpm: motor_rated_rpm, coupling_d_mm: coupling_d_mm, coupling_l_mm: coupling_l_mm, coupling_inertia_kgm2: coupling_inertia_kgm2, screw_d_mm: screw_d_mm, screw_root_d_mm: screw_root_d_mm, screw_end_d_mm: screw_end_d_mm, screw_lead_mm: screw_lead_mm, screw_dynamic_N: screw_dynamic_N, nut_body_d_mm: nut_body_d_mm, nut_flange_d_mm: nut_flange_d_mm, nut_flange_t_mm: nut_flange_t_mm, nut_pcd_mm: nut_pcd_mm, nut_screw: nut_screw, brg_width_mm: brg_width_mm, brg_height_mm: brg_height_mm, brg_center_height_mm: brg_center_height_mm, fixed_brg_length_mm: fixed_brg_length_mm, support_brg_length_mm: support_brg_length_mm, brg_pitch_mm: brg_pitch_mm, brg_screw: brg_screw, brg_screw_grip_mm: brg_screw_grip_mm, rail_screw_grip_mm: rail_screw_grip_mm, rail_width_mm: rail_width_mm, rail_height_mm: rail_height_mm, rail_hole_pitch_mm: rail_hole_pitch_mm, rail_screw: rail_screw, rail_assembly_height_mm: rail_assembly_height_mm, block_width_mm: block_width_mm, block_length_mm: block_length_mm, block_hole_px_mm: block_hole_px_mm, block_hole_py_mm: block_hole_py_mm, block_screw: block_screw, block_thread_depth_mm: block_thread_depth_mm, block_mass_kg: block_mass_kg, block_dynamic_N: block_dynamic_N, block_static_N: block_static_N, rail_spacing_mm: rail_spacing_mm, block_spacing_mm: block_spacing_mm, stroke_mm: stroke_mm, speed_mm_s: speed_mm_s, load_mass_kg: load_mass_kg, cg_x_mm: cg_x_mm, cg_y_mm: cg_y_mm, cg_z_mm: cg_z_mm, process_axial_N: process_axial_N, process_down_N: process_down_N, tool_screw: tool_screw, tool_pitch_x_mm: tool_pitch_x_mm, tool_pitch_y_mm: tool_pitch_y_mm, carriage_t_mm: carriage_t_mm, limit_margin_mm: limit_margin_mm, accel_time_s: accel_time_s, dwell_s: dwell_s, emergency_stop_s: emergency_stop_s, friction: friction, efficiency: efficiency, motor_safety: motor_safety, max_inertia_ratio: max_inertia_ratio, guide_safety: guide_safety, load_factor: load_factor, required_life_km: required_life_km, rating_distance_km: rating_distance_km, motor_model: motor_model, prefix: prefix}
+checks:
+  - {name: 电机转速, left: ax_rpm, op: "<=", right: motor_rated_rpm, unit: rpm}
+  - {name: 有效转矩（含安全系数）不超过额定转矩, left: ax_torque_rms_required, op: "<=", right: motor_rated_Nm, unit: N·m}
+  - {name: 峰值转矩（含安全系数）不超过最大转矩, left: ax_torque_peak_required, op: "<=", right: motor_peak_Nm, unit: N·m}
+  - {name: 电机惯量比, left: ax_inertia_ratio, op: "<=", right: max_inertia_ratio}
+  - {name: 丝杠临界转速（取 0.8）, left: ax_rpm, op: "<=", right: ax_critical_rpm, unit: rpm}
+  - {name: 丝杠压杆稳定（安全系数 2）, left: ax_axial_peak, op: "<=", right: ax_buckling_allow, unit: N}
+  - {name: 丝杠寿命, left: ax_screw_life_km, op: ">=", right: required_life_km, unit: km}
+  - {name: 导轨静安全系数, left: ax_static_safety, op: ">=", right: guide_safety}
+  - {name: 导轨寿命, left: ax_guide_life_km, op: ">=", right: required_life_km, unit: km}
+  - {name: 限位余量不小于急停滑行距离, left: limit_margin_mm, op: ">=", right: ax_overrun, unit: mm}
+acceptance:
+  - 两导轨平行度与等高按导轨样本精度要求调整后再紧固；滑台在全行程手推阻力均匀无卡滞
+  - 丝杠与导轨平行；固定端与支撑端轴承座对中后紧固，联轴器不受径向力
+  - 行程 ${stroke_mm} mm，两端各留机械余量 ${limit_margin_mm} mm；限位开关与机械挡块动作可靠
+assumptions:
+  - 电机参数出处 ${motor_source}；丝杠与支撑座参数出处 ${screw_source}；导轨参数出处 ${guide_source}。本模板不核实样本数值
+  - 加减速时间 ${accel_time_s} s、急停时间 ${emergency_stop_s} s、摩擦系数 ${friction}、效率 ${efficiency}、载荷系数 ${load_factor} 为假设或经验取值
+  - 丝杠按固定-支撑安装：临界转速取 λ=3.927、安全系数 0.8；压杆按欧拉式（固定-铰支 n=2.046）安全系数 2
+  - 导轨按两根轨各两个滑块、刚性滑台静力分配：偏心与惯性力矩化为滑块力偶，最大滑块载荷按各项同号叠加；不用单滑块额定力矩（单滑块布置不适用本模板）；横向力未计
+  - 工艺阻力与向下工艺力按整个周期作用计，偏保守
+  - 外购件占位块按外形建模（孔、滚道、密封未建模），与丝杠、轴的包围盒重叠需用精确模型复核
+  - 限位开关、机械挡块、拖链、防尘罩、接地未设计；电机螺钉未按装配顺序核对工具空间
+hardware:
+  - {code: "${ax_block_screw_code}", component: carriage, feature: BlockScrew}
+  - {code: "${ax_seat_screw_code}", component: carriage, feature: SeatScrew}
+  - {code: "${ax_bracket_screw_code}", component: bracket, feature: BaseScrew}
+specs:
+  parts: [base.yaml, bracket.yaml, carriage.yaml, nut_seat.yaml, rail.yaml, block.yaml, fixed_brg.yaml, support_brg.yaml, motor.yaml, coupling.yaml, screw.yaml, nut.yaml]
+  assembly: assembly.yaml
+  drawings: [base_drawing.yaml, bracket_drawing.yaml, carriage_drawing.yaml, seat_drawing.yaml, assembly_drawing.yaml]

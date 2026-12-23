@@ -1,0 +1,8 @@
+name: ${prefix}_Block
+part_no: GUIDE-BLOCK
+title: 直线导轨滑块（外购，外形占位）
+material: "45#"
+material_density_kg_m3: "${ax_block_density}"
+category: purchased
+parameters: {L: "${block_length_mm}", W: "${block_width_mm}", H: "${ax_block_h}"}
+base: {type: extrude, thickness: H, profile: {shape: rect, width: L, height: W}}

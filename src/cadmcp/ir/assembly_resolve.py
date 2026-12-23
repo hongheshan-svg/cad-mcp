@@ -33,6 +33,29 @@ def translate(x: float, y: float, z: float) -> Mat:
     return m
 
 
+def rotate_about(center: Iterable[float], axis: Iterable[float], deg: float) -> Mat:
+    """绕过 center、方向为 axis 的直线转 deg 度（右手定则）。"""
+    x, y, z = axis
+    n = math.hypot(x, y, z)
+    x, y, z = x / n, y / n, z / n
+    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    r = identity()
+    for i, row in enumerate(((c + x * x * (1 - c), x * y * (1 - c) - z * s, x * z * (1 - c) + y * s),
+                             (y * x * (1 - c) + z * s, c + y * y * (1 - c), y * z * (1 - c) - x * s),
+                             (z * x * (1 - c) - y * s, z * y * (1 - c) + x * s, c + z * z * (1 - c)))):
+        r[i][:3] = [0.0 if abs(v) < 1e-12 else v for v in row]
+    cx, cy, cz = center
+    return matmul(translate(cx, cy, cz), matmul(r, translate(-cx, -cy, -cz)))
+
+
+def motion_matrix(motion, fraction: float) -> Mat:
+    """运动件在行程比例 fraction 处相对比例 0 处的刚体变换（实例坐标）。
+    直线运动：沿 axis 平移 travel_mm×fraction；回转运动（kind=rotary）：绕过 center 的 axis 转 angle_deg×fraction。"""
+    if motion.get("kind") == "rotary":
+        return rotate_about(motion["center"], motion["axis"], motion["angle_deg"] * fraction)
+    return translate(*(v * motion["travel_mm"] * fraction for v in motion["axis"]))
+
+
 def rotate_xyz(rx: float, ry: float, rz: float) -> Mat:
     """依次绕 X、Y、Z（固定轴）旋转，角度为度。结果 = Rz·Ry·Rx。"""
     def r(axis: int, deg: float) -> Mat:

@@ -17,7 +17,7 @@ from typing import Any
 
 from .. import standards
 from ..approach import _pair, _vector
-from ..ir.assembly_resolve import apply, identity, matmul, translate, world_box
+from ..ir.assembly_resolve import apply, identity, matmul, motion_matrix, translate, world_box
 from ..ir.resolve import Box
 from ..process_order import ProcessRoute, check_process_order
 
@@ -221,6 +221,15 @@ def _state_rows(layout: Mapping, poses: Mapping) -> list[tuple[str, dict]]:
     return [(row["id"], dict(row.get("set") or {})) for row in layout["states"]]
 
 
+def _point(value) -> tuple | None:
+    """三个有限数（点坐标）。"""
+    try:
+        v = tuple(float(x) for x in value)
+    except (TypeError, ValueError):
+        return None
+    return v if len(v) == 3 and all(map(math.isfinite, v)) else None
+
+
 def _fraction(motion: Mapping, wanted: str | None) -> float | None:
     """与 posegraph 一致：实例指定的状态名该运动有就用，否则用 default。"""
     states = motion.get("states") or {}
@@ -370,12 +379,15 @@ def check_machine(layout: Mapping, poses: Mapping, instances: Mapping, products:
                 key = f"{inst}.{name}"
                 f = _fraction(motion, settings.get(inst))
                 axis = _direction(motion.get("axis"))
-                travel = motion.get("travel_mm")
-                if f is None or axis is None or not isinstance(travel, (int, float)) or not math.isfinite(travel):
+                rotary = motion.get("kind") == "rotary"
+                travel = motion.get("angle_deg" if rotary else "travel_mm")
+                if (f is None or axis is None or not isinstance(travel, (int, float)) or not math.isfinite(travel)
+                        or (rotary and _point(motion.get("center")) is None)):
                     out.add("error", "state_invalid", f"instances.{inst}.motions.{name}",
                             f"运动 {key} 的状态、轴或行程无法解释，随动件未检查", "改正状态名、axis 或 travel_mm", state)
                     continue
-                fractions[key] = (f, tuple(f * travel * v for v in axis))
+                fractions[key] = (f, motion_matrix(dict(motion, axis=axis), f) if rotary
+                                  else translate(*(f * travel * v for v in axis)))
         for inst, wanted in settings.items():
             motions = (instances.get(inst) or {}).get("motions") or {}
             if not any(wanted in (m.get("states") or {}) for m in motions.values()):
@@ -395,7 +407,7 @@ def check_machine(layout: Mapping, poses: Mapping, instances: Mapping, products:
                                 f"{name} 随动的运动 {moves} 不存在，未检查", "改正 moves_with")
                     broken.add(name)
                     continue
-                m = matmul(m, translate(*fractions[f"{owner}.{moves}"][1]))
+                m = matmul(m, fractions[f"{owner}.{moves}"][1])
             shapes[name] = shape(name, owner, kind, solid, local, matmul(m, rel))
         scenes.append((state, shapes, frames, fractions))
     if not states:
@@ -826,7 +838,7 @@ def _check_targets(layout, instances, scenes, out, report):
                 continue
             m = frames[inst]
             if moves:
-                m = matmul(m, translate(*fractions[f"{inst}.{moves}"][1]))
+                m = matmul(m, fractions[f"{inst}.{moves}"][1])
             m = matmul(m, matrix)
             goal = apply(frames[product], tuple(aim))
             miss = math.dist([m[k][3] for k in range(3)], goal)

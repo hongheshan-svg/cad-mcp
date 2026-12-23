@@ -1,0 +1,8 @@
+model: ${prefix}_SwingArm
+title_block: {Project: "${prefix}", designer: AI}
+dimensions: none
+sections: none
+views: [{type: front}, {type: top}, {type: iso}]
+notes:
+  - 摆动缸 ${actuator_model}，摆角 ${swing_angle_deg}°，单程 ${swing_time_s} s。
+  - 臂长 ${arm_length_mm}，回转扫掠半径约 ${ra_sweep_radius}。

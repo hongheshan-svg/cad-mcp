@@ -1,0 +1,18 @@
+name: ${prefix}_NutSeat
+part_no: ${prefix}-04
+title: 螺母座
+material: AL6061-T6
+surface_treatment: 阳极氧化黑
+parameters: {W: "${ax_seat_w}", H: "${ax_seat_h}", T: "${ax_seat_l}"}
+base: {type: extrude, thickness: T, profile: {shape: rect, width: W, height: H, center: [0, "${ax_seat_center}"]}}
+features:
+  - {feature: hole, name: Nut, type: simple, size: "${nut_body_d_mm}", tolerance: H7, positions: [[0, 0]]}
+  - {feature: hole, name: NutScrew, type: tapped, size: "${nut_screw}", depth: "${ax_nut_tap}", thread_depth: "${ax_nut_thread}", pattern: {kind: circular, radius: "${ax_nut_radius}", count: 4, start_angle: 45}}
+  - {feature: hole, name: Top, type: tapped, size: M5, face: back, depth: "${ax_seat_tap}", thread_depth: "${ax_seat_thread}", positions: [["-${ax_seat_y}", "${ax_seat_front}"], ["${ax_seat_y}", "${ax_seat_front}"]]}
+datums:
+  - {name: A, target: "face:back"}
+tolerances:
+  - {type: parallelism, value: 0.02, target: "hole:Nut", datums: [A]}
+roughness:
+  - {target: "face:back", ra: 1.6}
+  - {target: "hole:Nut", ra: 1.6}
