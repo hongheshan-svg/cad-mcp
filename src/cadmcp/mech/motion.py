@@ -48,7 +48,8 @@ def takt_buffer(q: TaktBuffer) -> dict:
         out["capacity_autonomy_s"] = runs * q.cycle_s
         out["capacity_sufficient"] = q.capacity_pieces >= loaded
     return noted(out, ["节拍恒为所给最快值", "补料在间隔末尾瞬时完成"],
-                 ["搭桥、卡料和分向效率", "料仓结构强度与人工搬运限重", "多工位不同步造成的缓存"])
+                 ["搭桥、卡料和分向效率", "料仓结构强度与人工搬运限重", "多工位不同步造成的缓存",
+                  "料仓进料口能否容下单件、料面余高与死区", "工艺链瓶颈与并行台数分配"])
 
 
 class RotatingMass(Strict):
@@ -102,7 +103,8 @@ def rotary_drive(q: RotaryDriveInput) -> dict:
         out["structure_torque_Nm"] = max(q.actuator_torque_max_Nm, peak)
     return noted(out, ["刚体、单轴、按所选运动规律", "摩擦和外力矩全程取上界且与运动反向", "重力矩取全周最大值"],
                  ["断电/失压后的保持（按 holding_torque_Nm 另选制动或自锁）", "到位冲击和缓冲",
-                  "轴承与轴的倾覆力矩", "电机热容量与惯量比", "气动摆缸不按给定运动规律运行"])
+                  "轴承与轴的倾覆力矩", "电机热容量与惯量比", "气动摆缸不按给定运动规律运行",
+                  "质量取值与目录、实称、材料密度的出入", "凸轮分度器的节拍与输出额定选型"])
 
 
 class Cylinder(Strict):
@@ -120,6 +122,17 @@ class Cylinder(Strict):
         return self
 
 
+class ExternalForce(Strict):
+    at_mm: tuple[Coord, Coord, Coord]
+    force_N: tuple[Coord, Coord, Coord]
+
+
+class GuideLoads(Strict):
+    cg_mm: tuple[Coord, Coord, Coord] = Field(description="运动部分合重心")
+    drive_mm: tuple[Coord, Coord, Coord] = Field(description="驱动力作用点")
+    forces: list[ExternalForce] = Field(max_length=64, description="工艺力等外力，没有填空列表")
+
+
 class SlideDriveInput(Strict):
     basis: Text
     moving_mass_kg: Pos = Field(description="运动部分总质量上界，含负载")
@@ -135,6 +148,27 @@ class SlideDriveInput(Strict):
     safety_factor: Safety
     safety_basis: Text
     cylinder: Cylinder | None = None
+    guide_loads: GuideLoads | None = Field(None, description="给出则算导向副所受力矩")
+
+
+def _cross(a, b):
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+
+
+def _guide_moments(q: SlideDriveInput, accel: float) -> dict:
+    """坐标：X 沿伸出方向，Z 为支承面法向，原点为导向副中心。伸缩、正负加速、有无外力逐一组合。"""
+    g, beta, m = q.guide_loads, math.radians(q.incline_deg), q.moving_mass_kg
+    peak = [0.0, 0.0, 0.0]
+    for a in (accel, -accel):
+        # 重力与惯性合成的体力
+        body = [-m * (G * math.sin(beta) + a), 0.0, -m * G * math.cos(beta)]
+        for forces in ([], g.forces):
+            drive_x = -(body[0] + math.fsum(f.force_N[0] for f in forces))
+            rows = [_cross(g.cg_mm, body), _cross(g.drive_mm, [drive_x, 0.0, 0.0])]
+            rows += [_cross(f.at_mm, f.force_N) for f in forces]
+            total = [math.fsum(r[i] for r in rows) for i in range(3)]
+            peak = [max(p, abs(t)) for p, t in zip(peak, total)]
+    return dict(Mx_Nmm=peak[0], My_Nmm=peak[1], Mz_Nmm=peak[2])
 
 
 def slide_drive(q: SlideDriveInput) -> dict:
@@ -155,6 +189,8 @@ def slide_drive(q: SlideDriveInput) -> dict:
     out = dict(speed_m_s=speed, accel_m_s2=accel, gravity_component_N=along, friction_N=friction,
                required_extend_N=extend, required_retract_N=retract, required_brake_N=brake,
                kinetic_energy_J=0.5 * m * speed ** 2)
+    if q.guide_loads is not None:
+        out["guide_moment_peak"] = _guide_moments(q, accel)
     if (c := q.cylinder) is not None:
         area = math.pi * c.bore_mm ** 2 / 4
         push = area * c.pressure_min_MPa * c.efficiency
@@ -163,4 +199,5 @@ def slide_drive(q: SlideDriveInput) -> dict:
                    extend_sufficient=push >= extend, retract_sufficient=pull >= retract)
     return noted(out, ["刚体直线运动，按所选运动规律", "回程不把重力净帮助计入（实际负载可能小于质量上界）", "夹持与导向件强度按 structure_force_N（最高气压、不扣效率）"],
                  ["气缸实际速度由节流决定，末端冲击另用缓冲器核算", "断气/断电后的防坠与保持",
-                  "导轨寿命和力矩额定", "丝杠、同步带的转矩与惯量另用 calc 方法"])
+                  "导轨寿命和力矩额定值比较", "滑块与导轨安装钉的单排受力分配", "使力矩最小的驱动线位置",
+                  "丝杠、同步带的转矩与惯量另用 calc 方法"])

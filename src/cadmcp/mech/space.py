@@ -69,7 +69,8 @@ def wrench_swing(q: WrenchSwing) -> dict:
     return noted(dict(status=status, max_free_deg=largest, free_arcs_deg=free, blockers=blockers,
                       guaranteed_free_deg=min(360.0, 2 * q.step_deg)),
                  ["障碍按外接圆（偏保守）", "六角初始朝向随机时需 2 个步距的自由角才保证可用"],
-                 ["沿轴向套入与退出（用 method/tool-access）", "手和手指的操作空间", "扳手力矩大小与打滑"])
+                 ["沿轴向套入与退出（用 method/tool-access）", "手和手指的操作空间", "扳手力矩大小与打滑",
+                  "L 形扳手的插入臂长、拔出行程和握持端受力"])
 
 
 class Fitting(Strict):
@@ -128,7 +129,8 @@ def fitting_spacing(q: FittingSpacing) -> dict:
     failed = [r for r in rows if r["margin_mm"] < -1e-9]
     return noted(dict(fits=not failed, checks=rows, failed=failed),
                  ["接头轴线平行且在同一安装面", "装任一接头时其余接头均已装好"],
-                 ["工具手柄摆角（用 method/wrench-swing）", "软管弯曲半径与快插拔管空间", "不在同一高度的接头"])
+                 ["工具手柄摆角（用 method/wrench-swing）", "软管弯曲半径与快插拔管空间", "不在同一高度的接头",
+                  "按装配顺序放宽间距（本方法要求任一件后装都装得上）", "非圆接头旋入时的整周外廓"])
 
 
 class DrillLimits(Strict):
@@ -146,6 +148,8 @@ class DrillLimits(Strict):
     edge_distance_mm: Pos = Field(description="孔轴线到最近侧壁/邻孔壁")
     position_error_mm: NonNeg
     entry_incline_deg: float = Field(strict=True, ge=0, lt=90, description="入口面法向与孔轴夹角")
+    thread_depth_max_mm: Pos | None = Field(None, description="盲螺纹孔的完整螺纹深度上限")
+    tap_reserve_mm: NonNeg | None = Field(None, description="丝锥导锥与容屑余量下限，须与 thread_depth_max_mm 同给")
     max_depth_ratio: Pos
     min_side_wall_mm: NonNeg
     min_bottom_wall_mm: NonNeg
@@ -155,6 +159,10 @@ class DrillLimits(Strict):
     def depth(self):
         if self.through == (self.depth_mm is not None):
             raise ValueError("通孔不填 depth_mm，盲孔必须填")
+        if (self.thread_depth_max_mm is None) != (self.tap_reserve_mm is None):
+            raise ValueError("thread_depth_max_mm 与 tap_reserve_mm 必须同时给出")
+        if self.through and self.thread_depth_max_mm is not None:
+            raise ValueError("丝锥余量只用于盲孔")
         tolerances = (self.depth_upper_mm, self.material_lower_mm)
         if not self.through and None in tolerances:
             raise ValueError("盲孔须给 depth_upper_mm 和 material_lower_mm")
@@ -179,9 +187,14 @@ def drill_limits(q: DrillLimits) -> dict:
         failures.append("bottom_wall")
     if q.entry_incline_deg > q.max_entry_incline_deg + 1e-12:
         failures.append("entry_incline")
+    if q.thread_depth_max_mm is not None:
+        out["tap_reserve_min_mm"] = q.depth_mm - q.thread_depth_max_mm
+        if out["tap_reserve_min_mm"] < q.tap_reserve_mm - 1e-12:
+            failures.append("tap_reserve")
     return noted(dict(out, failures=failures, passed=not failures),
-                 ["单个直孔，钻尖锥角按所给值", "壁厚按孔径、钻深上限、料厚下限和位置误差取最不利"],
-                 ["相交孔和断续切削", "钻头与夹头可达性", "攻丝退刀长度", "出口面倾斜与毛刺"])
+                 ["单个直孔，钻尖锥角按所给值", "丝锥余量按实际钻深不小于名义值", "壁厚按孔径、钻深上限、料厚下限和位置误差取最不利"],
+                 ["相交孔和断续切削", "钻头与夹头可达性", "出口面倾斜与毛刺", "对向盲孔之间的共用腹板",
+                  "钻尖穿出背面时的出口直径与进刀点设定", "侧向攻丝孔与已有孔的避让"])
 
 
 class VariantSupport(Strict):
@@ -231,4 +244,4 @@ def variant_supports(q: VariantSupports) -> dict:
     return noted(dict(supports=rows, all_fixed=all(r["mode"] == "fixed" for r in rows.values())),
                  ["允许接触区为矩形且由产品几何确认", "行程取能覆盖全部品种的最小直线行程"],
                  ["各品种重心是否落在支承多边形内（用 method/support-reactions）", "支承高度差",
-                  "换型定位与锁紧结构"])
+                  "换型定位与锁紧结构", "导向柱布置与防装反", "支承垫与曲面或带孔面的实际接触面积"])

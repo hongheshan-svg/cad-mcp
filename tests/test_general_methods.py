@@ -195,6 +195,24 @@ def test_slide_drive():
     reject("slide-drive", friction_basis="")
 
 
+def test_slide_drive_guide_moments():
+    loads = dict(cg_mm=[0, 30, 50], drive_mm=[0, 0, 0],
+                 forces=[dict(at_mm=[100, 0, 0], force_N=[0, 0, -40])])
+    r = run("slide-drive", guide_loads=loads)["guide_moment_peak"]
+    a = 4.5 * 0.2 / 0.8 ** 2
+    fx, fz = -10 * a, -10 * 9.81                      # 体力：惯性（取任一向）与重力
+    # Mx = y·Fz；My = z·Fx − x·Fz 加外力 −100·(−40)；Mz = −y·Fx
+    assert r["Mx_Nmm"] == near(30 * -fz) and r["Mz_Nmm"] == near(30 * abs(fx))
+    assert r["My_Nmm"] == near(50 * abs(fx) + 100 * 40)
+    reject("slide-drive", guide_loads=dict(loads, cg_mm=[0, 0]))
+
+
+def test_drill_tap_reserve():
+    r = run("drill-limits", thread_depth_max_mm=17, tap_reserve_mm=4)
+    assert r["tap_reserve_min_mm"] == near(3) and r["failures"] == ["tap_reserve"]
+    reject("drill-limits", tap_reserve_mm=4)
+
+
 def test_damper_duty():
     r = run("damper-duty")
     energy = 5 * 0.5 ** 2 / 2 + 100 * 10 / 1000

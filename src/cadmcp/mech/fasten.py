@@ -46,7 +46,8 @@ def screw_length(q: ScrewLength) -> dict:
     return noted(dict(candidates=rows, selected_length_mm=passing[0] if passing else None,
                       feasible=bool(passing)),
                  ["各尺寸按极限偏差独立取最不利", "钉尖伸出量按全长计，未扣端部倒角不完整牙"],
-                 ["强度、预紧与防松（用 method/joint-preload）", "通孔加螺母连接", "钉尖倒角造成的有效旋合损失"])
+                 ["强度、预紧与防松（用 method/joint-preload）", "通孔加螺母连接", "钉尖倒角造成的有效旋合损失",
+                  "多处接头共用同一规格", "侧向或切向螺钉"])
 
 
 class Carried(Strict):
@@ -83,4 +84,5 @@ def bolt_group(q: BoltGroup) -> dict:
                  transverse_N=max((x["transverse_N"] for x in loads), default=0.0))
     return noted(dict(result, per_bolt_envelope=loads, worst_per_bolt=worst),
                  ["法兰刚性、各钉等刚度，拉力按弹性线性分布", "剪力按直接剪切加扭转分配", "不计压合面分担（偏保守）"],
-                 ["预紧力、防松和单钉许用（用 method/joint-preload 或 method/calc-bolt）", "撬力与法兰变形", "疲劳"])
+                 ["预紧力、防松和单钉许用（用 method/joint-preload 或 method/calc-bolt）", "撬力与法兰变形", "疲劳",
+                  "单排共线钉列（如导轨安装钉）和滑动载荷位置"])
