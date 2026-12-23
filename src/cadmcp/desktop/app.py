@@ -50,6 +50,34 @@ def _icon():
     return QIcon(pm)
 
 
+def _reopen_unelevated() -> bool:
+    """以管理员权限打开时，经资源管理器换成普通权限重开：否则和普通权限的 SolidWorks 互相看不见，连不上。
+    返回 True 表示已另开，本进程应退出。勾了“以管理员身份运行”时重开后仍是管理员，一分钟内不再重复。"""
+    if sys.platform != "win32" or not licensing.is_packaged():
+        return False
+    import subprocess
+    import time
+
+    from ..win_processes import elevated_by_uac
+
+    log = logging.getLogger("cadmcp")
+    try:
+        if not elevated_by_uac():
+            return False
+        mark = log_path().with_name("reopen-unelevated")
+        if mark.is_file() and abs(time.time() - mark.stat().st_mtime) < 60:
+            log.warning("CadMCP 仍是管理员权限，可能连不上 SolidWorks。请在程序图标的“属性 → 兼容性”里取消“以管理员身份运行此程序”")
+            return False
+        mark.parent.mkdir(parents=True, exist_ok=True)
+        mark.write_text("", encoding="utf-8")
+        subprocess.Popen([os.path.join(os.environ["SystemRoot"], "explorer.exe"), str(program_path())])
+    except (OSError, KeyError):
+        log.exception("换成普通权限重开失败，继续以管理员权限运行")
+        return False
+    log.info("CadMCP 以管理员权限打开，已换成普通权限重开")
+    return True
+
+
 def run_gui(argv: list[str]) -> int:
     from PySide6.QtCore import Qt, QTimer
     from PySide6.QtGui import QAction, QGuiApplication
@@ -82,6 +110,9 @@ def run_gui(argv: list[str]) -> int:
     from .. import __version__
 
     logging.getLogger("cadmcp").info("CadMCP %s 启动", __version__)
+    if _reopen_unelevated():
+        single.close()  # 先让出“只开一个”的登记，新开的才不会以为已有实例
+        return 0
     settings = Settings.load()
     if licensing.is_packaged():
         try:

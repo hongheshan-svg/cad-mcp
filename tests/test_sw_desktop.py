@@ -719,6 +719,7 @@ def test_initial_stale_proxy_reacquired_only_for_same_process(monkeypatch, case)
         return app
 
     monkeypatch.setattr(adapter, "_desktop_started", started)
+    monkeypatch.setattr(parallel, "_registration_wait", lambda pid: 5.)
     monkeypatch.setattr(memory, "cad_processes", lambda: {42: "sldworks.exe", 43: "sldworks.exe"}
                         if case == "second" and lookups else {42: "sldworks.exe"})
     monkeypatch.setattr(adapter, "_api_library", lambda _: None)
@@ -1233,3 +1234,44 @@ def test_privilege_hint_names_the_elevated_program(client, desktop, expected):
 
     hint = _privilege_hint(client, desktop)
     assert expected in hint and "直接双击打开" in hint
+
+
+@pytest.mark.parametrize("age, same, expected", [(6, True, 90.), (3600, True, 5.), (6, False, .5)])
+def test_registration_wait_depends_on_age_and_privilege(monkeypatch, age, same, expected):
+    import os
+    from datetime import datetime, timedelta, timezone
+
+    from cadmcp.adapters.solidworks import adapter
+
+    started = (datetime.now(timezone.utc) - timedelta(seconds=age)).isoformat()
+    monkeypatch.setattr(adapter, "_desktop_started", lambda pid: started)
+    monkeypatch.setattr(parallel, "_token_context", lambda pid: "a" if same or pid == os.getpid() else "b")
+    assert parallel._registration_wait(-1) == expected
+
+
+def test_rollback_never_closes_the_users_documents(tmp_path):
+    """撤销修改只关本程序打开的文件，先关图纸和装配再关零件；用户的窗口、没存过的新文件都留着。"""
+    from types import SimpleNamespace
+    from cadmcp.adapters.solidworks.adapter import SolidWorksAdapter, _ApplicationDispatch
+
+    root = tmp_path.resolve()
+    names = ["ours.SLDPRT", "ours.SLDASM", "ours.SLDDRW", "users.SLDPRT", ""]
+    docs = [SimpleNamespace(GetPathName=lambda n=n: str(root / n) if n else "", GetTitle=lambda n=n: n or "零件1",
+                            Visible=True) for n in names]
+    closed = []
+
+    def close(title):
+        closed.append(title)
+        docs[:] = [d for d in docs if d.GetTitle() != title]
+
+    app = SimpleNamespace(OpenDoc6=lambda *a: None, CloseDoc=close, GetDocuments=lambda: tuple(docs),
+                          CloseAllDocuments=lambda _: pytest.fail("会丢掉用户没保存的图"))
+    adapter = SolidWorksAdapter.__new__(SolidWorksAdapter)
+    adapter.sw = _ApplicationDispatch(app, None, SimpleNamespace(swDocPART=1, swDocASSEMBLY=2, swDocDRAWING=3))
+    adapter.sw._bind_document = lambda document: document
+    adapter._observe_project_memory = lambda: None
+    for name in names[:3]:
+        adapter.sw.own_file(root / name)
+    adapter.close_all()
+    assert closed == ["ours.SLDDRW", "ours.SLDASM", "ours.SLDPRT"]
+    assert [d.GetTitle() for d in docs] == ["users.SLDPRT", "零件1"]

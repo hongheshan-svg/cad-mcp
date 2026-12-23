@@ -30,6 +30,7 @@ from ...drawing_quality import (ASSEMBLY_FRAME_LEFT, OVERALL_BINDINGS, OVERALL_R
                                 is_flat_dimension, verify_saved_face_notes)
 from ... import platform_files
 from ...ir.drawing import sheet_template_key
+from ...materials import MATERIALS
 from ...pdf_delivery import (HoleNotePrintError, ShaftBoreDepthPrintError, TitleMetadataPrintError,
                              drawing_sheet_sizes, drawing_view_with_native_outline, has_pdf_signature,
                              inspect_drawing_pdf, inspect_native_drawing_pdf,
@@ -490,6 +491,9 @@ class SwExecutor:
                 self.model.SetMaterialPropertyName2("", db, localized)
                 got = self.model.GetMaterialPropertyName2("", "")
         if not got or not got[0] or got[0] not in {mat, localized}:
+            known = MATERIALS.get(name, {}).get("density")
+            if density_kg_m3 is None and known and name not in self.material_map:
+                return self.op_set_material(database, name, known)  # SW 自带库没有的牌号（如 POM）：按平台的密度建一个
             raise OpFailed(f"material {mat!r} not found in {db!r}；请在节点配置 material_map 中映射")
         return {"material": got[0]}
 

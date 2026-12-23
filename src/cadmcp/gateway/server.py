@@ -87,6 +87,8 @@ from .service import CadService
 INSTRUCTIONS = """\
 CAD-MCP 根据设计规格 (spec) 驱动目标 CAD 生成原生文件。可配置 SolidWorks、Creo、Inventor、Siemens NX、Solid Edge、FreeCAD 和 SolveSpace，各目标支持的模型和出图范围由能力接口返回。
 
+先拆解再建模：要做的东西不止一个零件时，动手前先把拆解列给用户看：总装→子装配→零件的组成，每个零件的作用、关键尺寸、材料、数量，哪些外购或重复使用，相互怎么定位装配，建模顺序，以及哪些尺寸是假定的。列完接着做，不必等确认（用户要求先看方案的除外），每完成一组报一次进度。
+
 通用机械设计技能随 MCP 提供，无需客户端另装。只有产品与流程时用 cad_plan_workflow(specs=[], activities=["new-design"])；从历史样本提炼方法用 learn-method。将 topics 交给 cad_get_workflow。有规格后按实际特征重新规划。逐项复核 pending，专题选择不改变工程校验。
 
 公司习惯：设计前调用一次 cad_get_conventions，按已确认的公司习惯选材料、热处理、编号格式、技术要求原文和配合；
@@ -114,6 +116,7 @@ cad_doc_set(file, {参数名: 新值}) 改参（自动更新引用它的装配�
 不要一次要全量；建装配、出图、干涉、导出等耗时调用传 background=true，再用 cad_job_status 取结果。
 
 规则：单位 mm/deg/kg；不要覆盖原始文件（平台会拒绝）；遇到错误先读 error.hint。
+SolidWorks 是用户正在用的软件：不要关闭、重启或结束它的进程，也不要另写脚本操作它（没保存的图会丢）；连不上时把 error.hint 告诉用户，由用户处理。
 """
 
 mcp = MCPServer("cadmcp", instructions=INSTRUCTIONS, version=__version__)

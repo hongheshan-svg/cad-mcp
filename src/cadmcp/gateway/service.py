@@ -396,10 +396,8 @@ class CadService:
         return self.targets[tid]
 
     def _retry_pending_sw(self, tid: str) -> None:
-        """上次等 SolidWorks 就绪超时：窗口还在就接回原来那个，已经关掉就按首次使用重新启动。"""
-        from ..adapters.solidworks.memory import cad_processes
-
-        if tid in self._pending_connect and "sldworks.exe" not in cad_processes().values():
+        """上次等 SolidWorks 就绪失败：照首次使用的办法再连。窗口还在就接上它（开着图纸也行），已经关掉才重新启动。"""
+        if tid in self._pending_connect:
             del self._pending_sw[tid]
             self._on_demand[tid] = self._pending_connect.pop(tid)
             self._connect_on_demand(tid)
