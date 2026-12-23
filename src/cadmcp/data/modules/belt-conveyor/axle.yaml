@@ -1,0 +1,24 @@
+name: ${prefix}_IdlerAxle
+part_no: ${prefix}-05
+title: 惰轮固定轴
+material: "45#"
+surface_treatment: 发黑
+base:
+  type: shaft
+  steps:
+    - {length: "${conveyor_journal_l}", diameter: "${conveyor_journal_d}", tolerance: g6}
+    - {length: "${conveyor_axle_l}-2*${conveyor_journal_l}", diameter: "${conveyor_idler_mid_d}"}
+    - {length: "${conveyor_journal_l}", diameter: "${conveyor_journal_d}", tolerance: g6}
+  end_holes:
+    - {side: start, size: M8, depth: "${conveyor_axle_tap}"}
+    - {side: end, size: M8, depth: "${conveyor_axle_tap}"}
+datums:
+  - {name: A, target: "step:0"}
+  - {name: B, target: "step:2"}
+tolerances:
+  - {type: cylindricity, value: 0.006, target: "step:0"}
+  - {type: cylindricity, value: 0.006, target: "step:2"}
+  - {type: circular_runout, value: 0.03, target: "step:1", datums: [A, B]}
+roughness:
+  - {target: "step:0", ra: 0.8}
+  - {target: "step:2", ra: 0.8}

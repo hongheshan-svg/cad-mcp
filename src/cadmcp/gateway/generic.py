@@ -11,6 +11,7 @@ from pydantic import Field, StrictBool, StrictFloat, StrictInt, StrictStr, Valid
 
 from .. import calc
 from ..errors import POLICY_DENIED, SPEC_INVALID, CadError
+from ..library import Library
 from ..ir.common import Strict
 from ..registry import catalog as registry
 from ..registry.model import Entry, Kind, Method, Stage, Status, digest
@@ -54,7 +55,32 @@ def cad_find(query: str = "", kind: Kind | None = None, filters: FindFilters | N
             row |= applicability(entry, f.facts)
         found.append(((row.get("applicable") is False, _RANK[entry.status], -points, entry.id), row))
     found.sort(key=lambda item: item[0])
-    return {"ok": True, "total": len(found), "items": [row for _, row in found[:limit]]}
+    out = {"ok": True, "total": len(found), "items": [row for _, row in found[:limit]]}
+    # 库件不是能力库条目（不能 cad_describe），另列一栏；只在未限定类别和条目属性时附带。
+    if query.strip() and not kind and not (f.stage or f.function or f.status or f.tag or f.facts):
+        if parts := _library_rows(query):
+            out |= {"library_total": len(parts), "library_items": parts[:limit],
+                    "library_hint": "标准件/外购件库条目：用 cad_search_library 查参数和基准，装配组件写 source=ref"}
+    return out
+
+
+def _library_rows(query: str) -> list[dict[str, Any]]:
+    """按空格分词，每个词都命中编码、标题、型号或厂家才算。"""
+    from . import server
+
+    library = server._svc.library if server._svc is not None else Library.default()
+    terms = query.split()
+    rows = library.search(terms[0])
+    for term in terms[1:]:
+        codes = {row["code"] for row in library.search(term)}
+        rows = [row for row in rows if row["code"] in codes]
+    out = []
+    for row in rows:
+        args = "&".join(f"{k}={v:g}" for k, v in row["parameters"].items())
+        out.append({"kind": "library", "code": row["code"], "title": row["title"], "category": row["category"],
+                    "status": row["status"], "ref": f"lib:{row['code']}" + (f"?{args}" if args else "")}
+                   | ({"note": row["note"]} if "note" in row else {}))
+    return out
 
 
 def _metadata(entry: Entry) -> dict[str, Any]:

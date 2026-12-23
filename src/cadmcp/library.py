@@ -77,6 +77,9 @@ class Library:
             if k not in params:
                 raise CadError(SPEC_INVALID, f"{code} has no parameter {k!r}", hint=f"parameters: {sorted(params)}")
             params[k] = float(v)
+        for k, (lo, hi) in it.get("limits", {}).items():
+            if not lo <= params[k] <= hi:
+                raise CadError(SPEC_INVALID, f"{code} parameter {k}={params[k]:g} out of range {lo:g}..{hi:g}")
         ev = lambda v: evaluate(v, params)  # noqa: E731
         bb = Box(*[ev(v) for v in it["bbox"]])
         refs = {n: ResolvedRef(n, {"CS": "csys", "AX": "axis", "MP": "plane", "PT": "point"}[n[:2]],
@@ -84,11 +87,12 @@ class Library:
                                tuple(ev(c) for c in r["direction"]) if "direction" in r else None)
                 for n, r in it.get("references", {}).items()}
         refs.setdefault("CS_Origin", ResolvedRef("CS_Origin", "csys", (0.0, 0.0, 0.0), auto=True))
-        mass = it["mass_kg"] if "mass_kg" in it else it["mass_per_mm"] * params.get("L", 0)
-        model = it["model"].format(**{k: f"{v:g}" for k, v in params.items()})
+        mass = ev(it["mass_kg"]) if "mass_kg" in it else it["mass_per_mm"] * params.get("L", 0)
+        text = {k: f"{v:g}" for k, v in params.items()}
+        model = it["model"].format(**text)
         fits = [{"role": f["role"], "d": ev(f["d"]), "tol": f.get("tol"), "name": f.get("name", f["role"]),
                  "p0": tuple(ev(c) for c in f["p0"]), "p1": tuple(ev(c) for c in f["p1"])} for f in it.get("fits", [])]
         return LibraryPart(code, it["title"], it["category"], model, mass, bb, refs, params,
-                           {k: str(v) for k, v in it.get("properties", {}).items()}, it.get("vendor", ""),
+                           {k: str(v).format(**text) if params else str(v) for k, v in it.get("properties", {}).items()}, it.get("vendor", ""),
                            [tuple(float(ev(c)) for c in seg) for seg in it.get("revolve", [])],
                            [tuple(float(ev(c)) for c in seg) for seg in it.get("threads", [])], fits)

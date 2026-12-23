@@ -1,0 +1,16 @@
+name: ${prefix}_Bed
+part_no: ${prefix}-06
+title: 托板
+material: AL6061-T6
+surface_treatment: 硬质氧化
+parameters: {L: "${conveyor_bed_l}", W: "${conveyor_bed_w}", T: "${conveyor_bed_t}"}
+base: {type: extrude, thickness: T, profile: {shape: rect, width: L, height: W}}
+features:
+  - {feature: hole, name: SideA, type: tapped, size: M5, face: front, depth: 15, thread_depth: 12, positions: "${conveyor_bed_side}"}
+  - {feature: hole, name: SideB, type: tapped, size: M5, face: back, depth: 15, thread_depth: 12, positions: "${conveyor_bed_side}"}
+datums:
+  - {name: A, target: "face:top"}
+tolerances:
+  - {type: flatness, value: 0.2, target: "face:top"}
+roughness:
+  - {target: "face:top", ra: 1.6}

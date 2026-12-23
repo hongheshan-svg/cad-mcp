@@ -1,0 +1,7 @@
+name: ${prefix}_FixedBearing
+part_no: BRG-fixed
+title: 固定端轴承座（外购，外形占位）
+material: "45#"
+category: purchased
+parameters: {L: "${fixed_brg_length_mm}", W: "${brg_width_mm}", H: "${brg_height_mm}"}
+base: {type: extrude, thickness: H, profile: {shape: rect, width: L, height: W}}

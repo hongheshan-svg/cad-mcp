@@ -1,0 +1,7 @@
+name: ${prefix}_Rail
+part_no: GUIDE-RAIL
+title: 直线导轨（外购，外形占位）
+material: "45#"
+category: purchased
+parameters: {L: "${ax_rail_l}", W: "${rail_width_mm}", H: "${rail_height_mm}"}
+base: {type: extrude, thickness: H, profile: {shape: rect, width: L, height: W}}

@@ -1,0 +1,9 @@
+name: ${prefix}_Belt
+part_no: "${belt_model}"
+title: 输送带（外购，仅画承载段）
+material: AL6061-T6
+material_density_kg_m3: "${conveyor_belt_density}"
+category: purchased
+base: {type: extrude, thickness: "${belt_thickness_mm}", profile: {shape: rect, width: "${centre_mm}", height: "${belt_width_mm}"}}
+references:
+  - {name: CS_Carry, origin: [0, 0, "${belt_thickness_mm}"]}

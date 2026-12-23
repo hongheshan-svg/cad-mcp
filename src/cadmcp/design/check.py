@@ -10,10 +10,12 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from ..calc import G
 from ..errors import CadError
 from ..registry import catalog as registry
 from ..registry import modules
 from ..registry.model import digest
+from .custom_calc import unit_of
 from .expand import expand_instance
 from .inputs import changed_files
 from . import machine, workbook
@@ -23,7 +25,7 @@ from .model import _Sourced
 from .store import Project
 
 EXCEPTIONS = {"assumed_value", "draft_entry", "custom_mechanism", "single_candidate", "unread_input", "pose_absolute",
-              "calculation_unverified", "cell_unverified", "cell_bound", "cell_converted"}
+              "calculation_unverified", "cell_unverified", "cell_bound", "cell_converted", "custom_calculation"}
 
 
 class Findings(list):
@@ -505,8 +507,21 @@ def _capability(item: Any, expanded: dict[str, Any], ref: str) -> tuple[float, s
     kind, _, name = ref.partition(".")
     value, unit = None, ""
     if item.template == "custom":
-        return "自定义机构没有计算结果"
-    if kind == "input":
+        if "derived" not in expanded or not (expanded["derived"] or expanded["checks"]):
+            return "自定义机构没有计算结果"
+        rows = [r for r in expanded["checks"] if r["name"] == name]
+        if kind == "check" and rows:
+            if not all(r["passed"] for r in rows):
+                return f"{ref} 校核不通过"
+            value, unit = rows[0]["actual"], rows[0]["unit"]
+        elif kind == "derived" and name in expanded["derived"]:
+            calc_name = name.partition(".")[0] + "."
+            if any(not r["passed"] for r in expanded["checks"] if r["name"].startswith(calc_name)):
+                return f"{ref} 所在计算校核不通过"
+            value, unit = expanded["derived"][name], unit_of(name.rpartition(".")[2])
+        else:
+            return f"自定义机构没有 {ref}（可用 derived.<计算名或运动名>.<结果>、check.<计算名>.<结果>）"
+    elif kind == "input":
         spec = modules.read(item.template)["input_schema"]["properties"].get(name)
         if spec is None:
             return f"模板没有输入 {name}"
@@ -604,6 +619,87 @@ def _covers(out: Findings, req: Any, concept: Any, expansions: dict[str, Any]) -
                 f"未检查：验收项 {'、'.join(rest)} 与机构没有对应关系", "工程师人工复核")
 
 
+# 按单位判断工艺量类别：力、扭矩、质量须有不小于它的计算载荷；长度、角度对照运动行程
+_LOAD_UNITS = {"N": "N", "kN": "N", "kgf": "N", "N·m": "N·m", "kgf·cm": "N·m", "g": "kg", "kg": "kg"}
+_DIMENSION = {"N": "force", "N·m": "torque", "kg": "mass"}
+_TRAVEL_UNITS = {"mm", "cm", "m", "°", "deg"}
+_STROKE_NAME = re.compile(r"stroke|travel|行程", re.I)  # 长度量只有这样命名才认定是行程
+
+
+def _covering_load(loads: list, dimension: str) -> list[tuple[float, str]]:
+    """能与该量纲比较的计算载荷 (折算值×分担数, 计算名)；力和质量按重力换算。"""
+    factors = {"force": {"force": 1.0, "mass": G}, "mass": {"mass": 1.0, "force": 1 / G},
+               "torque": {"torque": 1.0}}[dimension]
+    return [(row["value"] * factors[row["dimension"]] * row["share"], row["calc"])
+            for row in loads if row["dimension"] in factors]
+
+
+def _custom_unchecked(out: Findings, processes: dict, item: Any, expanded: dict[str, Any], path: str) -> None:
+    missing = []
+    travels = [row["travel_mm"] for row in expanded.get("motions", {}).values()]
+    for ident in dict.fromkeys(s.process for s in item.serves):
+        for name, q in (processes[ident].quantities if ident in processes else {}).items():
+            unit, label = workbook.unit_name(q.unit), f"{ident}.{name}（要求 {q.value:g} {q.unit}）"
+            if base := _LOAD_UNITS.get(unit):
+                demand = abs(workbook.convert(q.value, unit, base))
+                found = _covering_load(expanded.get("loads", []), _DIMENSION[base])
+                if not found:
+                    missing.append(f"{label}没有同类载荷的计算")
+                    continue
+                largest, calc_name = max(found)
+                if largest < demand * (1 - 1e-9):
+                    out.add("error", "calc_load_too_small", f"{path}.custom.calcs",
+                            f"{item.id} 的 {label}大于现有计算载荷，最大为 {calc_name} 的 {largest:.6g} {base}",
+                            "把计算载荷改到不小于工艺值；确由几处相同结构分担时在该计算上写 share（分担数和依据）")
+            elif unit in _TRAVEL_UNITS:
+                demand = workbook.convert(q.value, unit, "mm")
+                if not travels:
+                    missing.append(f"{label}没有 motions")
+                elif demand is None:
+                    missing.append(f"{label}是角度量，直线运动无法核对")
+                elif max(travels) < demand * (1 - 1e-9):
+                    said = f"{label}大于运动最大行程 {max(travels):g} mm"
+                    if _STROKE_NAME.search(name):
+                        out.add("error", "motion_stroke_too_small", f"{path}.custom.motions", f"{item.id} 的 {said}",
+                                "加大运动两端基准的距离到不小于工艺行程")
+                    else:
+                        missing.append(said + "，该量是否行程无法判定")
+    if missing:
+        out.add("pending", "custom_unchecked", path, f"{item.id} 承担的工艺量没有校核：" + "；".join(missing),
+                "在 custom.calcs、custom.motions 补计算和运动，或工程师人工复核")
+    if weak := expanded.get("weak"):
+        out.add("pending", "calc_strength_missing", f"{path}.custom.calcs",
+                f"{item.id} 计算了但没有强度判据：" + "；".join(weak), "在 criteria 补应力或安全系数判据")
+    if shared := expanded.get("shared"):
+        out.add("pending", "calc_load_shared", f"{path}.custom.calcs",
+                f"{item.id} 的载荷按分担计：" + "；".join(shared), "工程师确认分担数和受力均匀的依据")
+
+
+def _custom_results(out: Findings, item: Any, expanded: dict[str, Any], path: str) -> None:
+    for row in expanded.get("checks", []):
+        if not row["passed"]:
+            calc_name = row["name"].partition(".")[0]
+            out.add("error", "calc_failed", f"{path}.custom.calcs",
+                    f"{item.id} 校核 {row['name']} 不通过：{row['actual']:g} 应 {row['op']} {row['limit']:g} {row['unit']}",
+                    f"改计算 {calc_name} 绑定的几何（加大截面、缩短跨度）、降低载荷或换材料后重交 concept；"
+                    "不要放宽许用值来消除")
+    if unlinked := expanded.get("unlinked"):
+        out.add("pending", "calc_geometry_unlinked", f"{path}.custom.calcs",
+                f"{item.id} 的几何量未与模型关联：{'、'.join(unlinked)}",
+                "用 {part, path} 或 {motion} 绑定到规格里的实际尺寸，或工程师核对手填值")
+    if calculations := expanded.get("calculations"):
+        out.add("warning", "custom_calculation", f"{path}.custom.calcs",
+                f"{item.id} 的计算（基本式，仍须工程师复核工况和绑定是否对应）：" + " | ".join(calculations),
+                "工程师核对载荷、约束条件、绑定尺寸和材料取值")
+    for i, row in enumerate(item.custom.calcs):
+        rows = [*row.inputs.items(), ("share", row.share), *((f"criteria[{k}]", c.limit or c.safety_factor)
+                                       for k, c in enumerate(row.criteria))]
+        for name, value in rows:
+            if getattr(value, "origin", None) == "assumed":
+                out.add("warning", "assumed_value", f"{path}.custom.calcs[{i}].{name}",
+                        f"假定值 {value.value!r}：{value.basis}", "工程师确认")
+
+
 def _concept(out: Findings, req: Any, concept: Any, anchors: set[str], expansions: dict[str, Any],
              names: dict[tuple[str, str], str], has_layout: bool) -> None:
     _duplicates(out, concept.instances, "concept.instances", "机构实例", "concept")
@@ -627,6 +723,9 @@ def _concept(out: Findings, req: Any, concept: Any, anchors: set[str], expansion
             if value.origin == "assumed":
                 out.add("warning", "assumed_value", f"{path}.inputs.{name}", f"假定值 {value.value!r}：{value.basis}",
                         "工程师确认")
+        if item.custom:
+            for where, value in _sourced(item.custom.calcs, f"{path}.custom.calcs"):
+                _anchors(out, anchors, value.anchor, where + ".anchor", "concept")
         if not item.candidates:
             out.add("warning", "single_candidate", path + ".candidates", f"{item.id} 只有一个候选，没有比较记录",
                     "补充比较过的候选和淘汰原因")
@@ -670,6 +769,9 @@ def _concept(out: Findings, req: Any, concept: Any, anchors: set[str], expansion
             out.add("error", "expand_failed", path, "；".join(map(str, reasons)), "按原因改输入、规格或换模板")
             continue
         expansions[item.id] = expanded
+        if item.template == "custom":
+            _custom_results(out, item, expanded, path)
+            _custom_unchecked(out, processes, item, expanded, path)
         ports.update({f"{item.id}.{p['name']}": p["kind"] for p in expanded["ports"]})
         many.update(f"{item.id}.{p['name']}" for p in expanded["ports"] if p.get("capacity") == "many")
         specs = expanded["parts"] + ([expanded["assembly"]] if expanded["assembly"] else [])

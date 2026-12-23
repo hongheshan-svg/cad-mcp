@@ -1,0 +1,12 @@
+name: ${prefix}_PowerClamp
+part_no: ${prefix}-00
+title: 气动旋转夹紧组件
+components:
+  - {id: base, source: "part:${prefix}_ClampRiser"}
+  - {id: cyl, source: "part:${prefix}_ClampCyl", place: {offset: [0, 0, "${clamp_base_h}"], mode: fixed}}
+  - {id: arm, source: "part:${prefix}_ClampArm", place: {to: cyl.CS_RodClamp}}
+  - {id: pad, source: "part:${prefix}_ClampPad", place: {to: arm.CS_Origin, offset: ["${reach_mm}", 0, "-${clamp_pad_h}"]}}
+  - {id: nut, source: "lib:${clamp_nut_code}", place: {to: arm.CS_Origin, offset: [0, 0, "${clamp_arm_t}"]}}
+bom_extras:
+  - {source: "lib:${clamp_bottom_screw_code}", qty: 4, note: 安装座下面拧入缸底}
+  - {source: "lib:${clamp_pad_screw_code}", qty: 1, note: 压臂上面固定压块}

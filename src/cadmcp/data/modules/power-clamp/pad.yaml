@@ -1,0 +1,10 @@
+name: ${prefix}_ClampPad
+part_no: ${prefix}-03
+title: 压块
+material: "45#"
+surface_treatment: 淬火发黑
+base:
+  type: shaft
+  steps: [{length: "${clamp_pad_h}", diameter: "${pad_d_mm}"}]
+  end_holes:
+    - {side: end, size: M6, depth: 10}

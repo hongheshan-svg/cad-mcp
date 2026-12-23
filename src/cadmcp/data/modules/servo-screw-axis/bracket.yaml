@@ -1,0 +1,15 @@
+name: ${prefix}_MotorBracket
+part_no: ${prefix}-02
+title: 电机座
+material: AL6061-T6
+surface_treatment: 阳极氧化黑
+parameters: {W: "${ax_brk_w}", H: "${ax_brk_h}", T: "${ax_brk_t}"}
+base: {type: extrude, thickness: T, profile: {shape: rect, width: W, height: H, center: [0, "${ax_brk_center}"]}}
+features:
+  - {feature: hole, name: Pilot, type: simple, size: "${motor_pilot_d_mm}", tolerance: H7, positions: [[0, 0]]}
+  - {feature: hole, name: Motor, type: tapped, size: "${motor_screw}", pattern: {kind: circular, radius: "${ax_motor_radius}", count: 4, start_angle: 45}}
+  - {feature: hole, name: BaseScrew, type: counterbore, size: M6, face: bottom, positions: [["-${ax_brk_y}", "${ax_brk_screw_y}"], ["${ax_brk_y}", "${ax_brk_screw_y}"]]}
+roughness:
+  - {target: "face:top", ra: 1.6}
+  - {target: "face:bottom", ra: 1.6}
+  - {target: "hole:Pilot", ra: 1.6}

@@ -1,0 +1,15 @@
+name: ${prefix}_IdlerDrum
+part_no: ${prefix}-04
+title: 惰轮滚筒（两端装轴承）
+material: "45#"
+surface_treatment: 发黑
+base:
+  type: shaft
+  steps: [{length: "${conveyor_drum_len}", diameter: "${drum_d_mm}"}]
+  bores:
+    - {diameter: "${conveyor_bearing_od}", length: "${conveyor_bearing_w}", side: start, tolerance: H7}
+    - {diameter: "${conveyor_bearing_od}", length: "${conveyor_bearing_w}", side: end, tolerance: H7}
+    - {diameter: "${conveyor_idler_bore_d}"}
+roughness:
+  - {target: "bore:0", ra: 1.6}
+  - {target: "bore:1", ra: 1.6}

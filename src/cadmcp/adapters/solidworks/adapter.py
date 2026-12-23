@@ -3258,7 +3258,7 @@ class SolidWorksAdapter(CadAdapter):
         """这一步新出现、可以关掉的文件。用户同时在这个 SolidWorks 里打开的留着：关掉会丢没保存的修改。
 
         随装配或图纸载入的零件没有自己的窗口（Visible 为 False），照常关闭。"""
-        own = getattr(self.sw, "own_files", None)
+        own = getattr(getattr(self, "sw", None), "own_files", None)
         opened = {path: doc for path, doc in self._open_documents().items() if path not in before}
         if not isinstance(own, set):
             return set(opened)

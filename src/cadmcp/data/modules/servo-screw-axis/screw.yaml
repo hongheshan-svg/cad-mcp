@@ -1,0 +1,10 @@
+name: ${prefix}_Screw
+part_no: BALLSCREW
+title: 滚珠丝杠（外购，外形占位）
+material: "45#"
+category: purchased
+base:
+  type: shaft
+  steps:
+    - {length: "${ax_screw_journal}", diameter: "${screw_end_d_mm}"}
+    - {length: "${ax_screw_thread}", diameter: "${screw_d_mm}"}

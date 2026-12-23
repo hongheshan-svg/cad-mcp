@@ -1,0 +1,15 @@
+name: ${prefix}_Screwdriving
+part_no: ${prefix}-00
+title: 竖直拧紧模组
+components:
+  - {id: back, source: "part:${prefix}_SlideBack", place: {offset: [0, "${screwdriver_back_t}", "${screwdriver_back_h}/2"], rotate: [90, 0, 0], mode: fixed}}
+  - {id: slide, source: "part:${prefix}_Slide", place: {offset: [0, "-${slide_body_d_mm}/2", 0], mode: fixed}}
+  - {id: carriage, source: "part:${prefix}_Carriage", place: {to: slide.CS_Up, offset: [0, "-${carriage_t_mm}/2", 0]}}
+  - {id: adapter, source: "part:${prefix}_ReactionPlate", place: {to: slide.CS_Up, offset: [0, "-${carriage_t_mm}", "${screwdriver_plate_z}-${screwdriver_car_z}"], rotate: [90, 0, 0]}}
+  - {id: block, source: "part:${prefix}_ToolClamp", place: {to: slide.CS_Up, offset: [0, "-${carriage_t_mm}-${screwdriver_plate_t}-${screwdriver_block_d}/2", "${screwdriver_block_z}-${screwdriver_car_z}"]}}
+  - {id: tool, source: "part:${prefix}_Screwdriver", place: {to: slide.CS_Up, offset: [0, "-${carriage_t_mm}-${screwdriver_plate_t}-${screwdriver_block_d}/2", "${screwdriver_tool_z}-${screwdriver_car_z}"]}}
+bom_extras:
+  - {source: "lib:${screwdriver_carr_screw_code}", qty: 4, note: 安装板固定滑架}
+  - {source: "lib:${screwdriver_block_screw_code}", qty: 4, note: 安装板背面固定抱紧座}
+  - {source: "lib:${screwdriver_pinch_screw_code}", qty: 1, note: 抱紧座前面顶紧电批}
+  - {source: "lib:${screwdriver_slide_screw_code}", qty: 4, note: 背板固定滑台本体}

@@ -3,10 +3,10 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import Field, StrictBool, StrictFloat, StrictInt, StrictStr, model_validator
+from pydantic import Field, StrictBool, StrictFloat, StrictInt, StrictStr, model_serializer, model_validator
 
 from ..ir.common import Strict
-from ..registry.modules import PortSpec
+from ..registry.modules import ActionPointSpec, MotionSpec, PortSpec
 
 Id = Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_-]{0,47}$")]
 InstanceId = Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_]{0,23}$")]  # 同时用作展开前缀
@@ -140,12 +140,83 @@ class Candidate(Strict):
     rejected_because: Text
 
 
+# ---------------- custom 机构的计算 ----------------
+class CalcValue(_Sourced):
+    """计算输入或许用值：带来源的数值或字符串（如螺栓规格）。"""
+    value: Number | StrictStr
+    unit: str = ""
+
+
+class Bind(Strict):
+    """几何量取自本机构规格：零件里的尺寸（part + path），或某个运动的行程（motion）。"""
+    part: str | None = Field(None, description="custom.parts 里的零件名")
+    path: str | None = Field(None, description="base.* / features.<名>.* / parameters.<名> / bbox.x|y|z / thickness")
+    motion: str | None = Field(None, description="custom.motions 里的运动名，取行程 mm")
+
+    @model_validator(mode="after")
+    def _one_source(self):
+        if (self.part is None) != (self.path is None) or (self.part is None) == (self.motion is None):
+            raise ValueError("绑定须给 part + path，或单给 motion")
+        return self
+
+
+class Criterion(Strict):
+    result: str = Field(description="计算结果字段名，如 stress_MPa、deflection_mm")
+    op: Literal[">=", "<="]
+    limit: CalcValue | None = Field(None, description="许用值（带单位和来源）")
+    safety_factor: CalcValue | None = Field(None, description="仅应力结果：许用值取材料库内屈服强度 / 安全系数")
+
+    @model_validator(mode="after")
+    def _one_limit(self):
+        if (self.limit is None) == (self.safety_factor is None):
+            raise ValueError("limit 与 safety_factor 二选一")
+        return self
+
+
+class Calc(Strict):
+    name: InstanceId
+    kind: str = Field(description=(
+        "beam_cantilever / beam_simple / plate_circular_clamped / plate_circular_simple / shaft_combined / "
+        "pin_joint / column_buckling / guide_unit / gripper_grip / strap_clamp / cylinder / screw_drive / "
+        "belt_drive / bolt"))
+    inputs: dict[str, CalcValue | Bind] = Field(min_length=1, description="几何量尽量绑定模型，其余给带来源的值")
+    criteria: list[Criterion] = Field(min_length=1, max_length=16)
+    material: str | None = Field(None, description="取材料性能的零件名；缺省取绑定到的零件")
+    share: CalcValue | None = Field(None, description=(
+        "载荷分担数（≥1，无单位，带来源）：几处相同结构分担工艺载荷时，按 计算载荷×分担数 与工艺量比较"))
+
+    @model_serializer(mode="wrap")
+    def _sparse(self, handler):
+        return {k: v for k, v in handler(self).items() if k != "share" or v is not None}
+
+
 class Custom(Strict):
     note: Text = Field(description="说明为何不用模板。本机构未经模板校核")
     parts: list[dict] = Field(min_length=1, max_length=32, description="PartSpec")
     assembly: dict | None = Field(None, description="AssemblySpec")
     drawings: list[dict] = Field(default_factory=list, max_length=32, description="DrawingSpec")
     ports: list[PortSpec] = []
+    motions: list[MotionSpec] = Field(default_factory=list, max_length=16, description="同模板 module.yaml 的 motions")
+    action_points: list[ActionPointSpec] = Field(default_factory=list, max_length=32,
+                                                 description="同模板 module.yaml 的 action_points")
+    calcs: list[Calc] = Field(default_factory=list, max_length=32, description="受力、强度、行程校核，由程序执行")
+
+    @model_validator(mode="after")
+    def _literals(self):
+        for m in self.motions:
+            if any(isinstance(v, str) for v in (*m.states.values(), m.section_mm, m.tip_mm)):
+                raise ValueError(f"motions.{m.name}: custom 里 states、section_mm、tip_mm 须是数值")
+        if len({c.name for c in self.calcs}) != len(self.calcs):
+            raise ValueError("calcs 名称重复")
+        return self
+
+    @model_serializer(mode="wrap")
+    def _sparse(self, handler):
+        # 没用到的新字段不输出；motions 按别名 from 输出，存盘后能原样读回。
+        out = handler(self)
+        out["motions"] = [m.model_dump(mode="json", by_alias=True, exclude_none=True) for m in self.motions]
+        out["action_points"] = [a.model_dump(mode="json", exclude_none=True) for a in self.action_points]
+        return {k: v for k, v in out.items() if k not in ("motions", "action_points", "calcs") or v}
 
 
 class Instance(Strict):

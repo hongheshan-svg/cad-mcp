@@ -47,7 +47,7 @@ select:
   - name: screw_long
     func: screw_from_library
     args: {size: clamp_size, grip_mm: clamp_grip, min_engagement_d: 1.2, max_engagement_mm: clamp_base_t - 1}
-  - {name: post, func: screw_from_library, args: {size: "'M8'", grip_mm: clamp_post_grip, min_engagement_d: 1, max_engagement_mm: 16}}
+  - {name: post, func: screw_from_library, args: {size: "'M8'", grip_mm: clamp_post_grip, min_engagement_d: 1, max_engagement_mm: clamp_heel_thread}}
 derived:
   - {name: off_support, expr: "sqrt((press_x - support_x) ** 2 + (press_y - support_y) ** 2)", unit: mm, description: 压点到支承中心的水平距离}
 checks:

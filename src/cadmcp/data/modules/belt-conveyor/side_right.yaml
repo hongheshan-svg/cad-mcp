@@ -1,0 +1,16 @@
+name: ${prefix}_SideRight
+part_no: ${prefix}-02
+title: 输送侧板（惰侧）
+material: AL6061-T6
+surface_treatment: 阳极氧化
+parameters: {L: "${conveyor_side_l}", H: "${conveyor_side_h}", T: "${conveyor_side_t}"}
+base: {type: extrude, thickness: T, profile: {shape: rect, width: L, height: H}}
+features:
+  - {feature: hole, name: DriveBore, type: simple, size: "${conveyor_bearing_od}", tolerance: H7, positions: [["${conveyor_bore_x}", "${conveyor_bore_y}"]]}
+  - {feature: hole, name: AxleSlot, type: slot, face: bottom, size: 9, slot_length: "${conveyor_slot_l}-9", positions: [["${conveyor_slot_x}", "${conveyor_slot_y}"]]}
+  - {feature: hole, name: Bed, type: counterbore, size: M5, face: bottom, positions: "${conveyor_bed_holes}"}
+  - {feature: hole, name: Mount, type: tapped, size: M8, face: front, depth: 20, thread_depth: 16, positions: "${conveyor_mount_holes}"}
+references:
+  - {name: MP_Base, face: front}
+roughness:
+  - {target: "hole:DriveBore", ra: 1.6}

@@ -1,0 +1,4 @@
+model: ${prefix}_PressPost
+title_block: {Project: "${prefix}", Quantity: "4", designer: AI}
+notes:
+  - 四件同批加工，长度配磨一致（差不大于0.02）。

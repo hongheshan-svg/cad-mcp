@@ -1,0 +1,28 @@
+name: ${prefix}_ScrewAxis
+part_no: ${prefix}-00
+title: 伺服丝杠直线轴
+components:
+  - {id: base, source: "part:${prefix}_AxisBase"}
+  - {id: rail1, source: "part:${prefix}_Rail", place: {to: base.CS_Origin, offset: ["${ax_rail_x}", "${ax_rail_neg_y}", "${ax_base_t}"]}}
+  - {id: rail2, source: "part:${prefix}_Rail", place: {to: base.CS_Origin, offset: ["${ax_rail_x}", "${ax_rail_y}", "${ax_base_t}"]}}
+  - {id: fixed, source: "part:${prefix}_FixedBearing", place: {to: base.CS_Origin, offset: ["${ax_bk_x}", 0, "${ax_base_t}"]}}
+  - {id: support, source: "part:${prefix}_SupportBearing", place: {to: base.CS_Origin, offset: ["${ax_bf_x}", 0, "${ax_base_t}"]}}
+  - {id: bracket, source: "part:${prefix}_MotorBracket", place: {to: base.CS_Origin, offset: ["${ax_bracket_x}", 0, "${ax_axis_z}"], rotate: [90, 0, 90]}}
+  - {id: motor, source: "part:${prefix}_Motor", place: {to: base.CS_Origin, offset: ["${ax_motor_x}", 0, "${ax_axis_z}"], rotate: [0, 90, 0]}}
+  - {id: coupling, source: "part:${prefix}_Coupling", place: {to: base.CS_Origin, offset: ["${ax_coupling_x}", 0, "${ax_axis_z}"], rotate: [0, 90, 0]}}
+  - {id: screw, source: "part:${prefix}_Screw", place: {to: base.CS_Origin, offset: ["${ax_screw_x}", 0, "${ax_axis_z}"], rotate: [0, 90, 0]}}
+  - {id: block1, source: "part:${prefix}_Block", place: {to: base.CS_Home, offset: ["-${ax_block_px}", "${ax_rail_neg_y}", "${rail_height_mm}"]}}
+  - {id: block2, source: "part:${prefix}_Block", place: {to: base.CS_Home, offset: ["${ax_block_px}", "${ax_rail_neg_y}", "${rail_height_mm}"]}}
+  - {id: block3, source: "part:${prefix}_Block", place: {to: base.CS_Home, offset: ["-${ax_block_px}", "${ax_rail_y}", "${rail_height_mm}"]}}
+  - {id: block4, source: "part:${prefix}_Block", place: {to: base.CS_Home, offset: ["${ax_block_px}", "${ax_rail_y}", "${rail_height_mm}"]}}
+  - {id: carriage, source: "part:${prefix}_Carriage", place: {to: base.CS_Home, offset: [0, 0, "${rail_assembly_height_mm}"]}}
+  - {id: seat, source: "part:${prefix}_NutSeat", place: {to: base.CS_Home, offset: ["${ax_seat_back}", 0, "${brg_center_height_mm}"], rotate: [90, 0, 90]}}
+  - {id: nut, source: "part:${prefix}_Nut", place: {to: base.CS_Home, offset: ["${ax_seat_front}", 0, "${brg_center_height_mm}"], rotate: [0, 90, 0]}}
+bom_extras:
+  - {source: "lib:${ax_block_screw_code}", qty: 16, note: 滑台板固定滑块}
+  - {source: "lib:${ax_seat_screw_code}", qty: 2, note: 滑台板固定螺母座}
+  - {source: "lib:${ax_bracket_screw_code}", qty: 2, note: 电机座固定到底板端面}
+  - {source: "lib:${ax_motor_screw_code}", qty: 4, note: 电机固定到电机座}
+  - {source: "lib:${ax_nut_screw_code}", qty: 4, note: 螺母固定到螺母座}
+  - {source: "lib:${ax_rail_screw_code}", qty: "${ax_rail_screw_qty}", note: 导轨固定到底板}
+  - {source: "lib:${ax_brg_screw_code}", qty: 4, note: 轴承座固定到底板}

@@ -1,0 +1,9 @@
+model: ${prefix}_RotaryTable
+sheet: "${rt_asm_sheet}"
+title_block: {Project: "${prefix}", designer: AI}
+dimensions: none
+sections: none
+views: [{type: front}, {type: top}, {type: iso}]
+notes:
+  - 转台 ${indexer_model}，${stations} 工位，分度角 ${rt_angle}°，分度时间 ${index_time_s} s。
+  - 盘径 Φ${disc_diameter_mm}，工位半径 R${station_radius_mm}。

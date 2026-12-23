@@ -1,0 +1,110 @@
+entry:
+  id: module/rotary-table
+  title: 转台分度（外购分割器或气动/伺服转台 + 圆转盘 + 安装底座）
+  summary: 转台是外购件，外形、输出法兰、允许扭矩/载荷/惯量按厂家样本给出；生成圆转盘和安装底座，校核负载惯量、分度扭矩、倾覆力矩、轴向载荷、转盘挠度和节拍。回转轴竖直、等分度。
+  applies_when: ["axis_vertical", "equal_index"]
+  excludes_when: ["impact_on_disc"]
+  stages: [concept, detail]
+  functions: [index, position]
+  tags: [转台, 分度盘, 分割器, 旋转工作台, 分度, 多工位, 回转]
+  related: [module/rotary-gripper-arm]
+  source: 刚体转动 T=J·α、梯形/三角形速度曲线、悬臂梁基本式；转台参数全部由调用方按样本给出
+inputs:
+  - {name: indexer_model, type: string, description: 转台（分割器/气动分度台/伺服中空旋转平台）订货型号，外购件}
+  - {name: indexer_source, type: string, description: 下列转台参数的出处（厂家样本名称与页码或图号）}
+  - {name: body_w_mm, type: number, unit: "mm", min: 40, max: 500, description: 转台本体外形 X，回转轴在本体中心}
+  - {name: body_d_mm, type: number, unit: "mm", min: 40, max: 500, description: 转台本体外形 Y}
+  - {name: body_h_mm, type: number, unit: "mm", min: 20, max: 300, description: 安装底面到输出法兰面的高度}
+  - {name: indexer_mass_kg, type: number, unit: "kg", min: 0.1, max: 200, description: 转台质量}
+  - {name: output_flange_d_mm, type: number, unit: "mm", min: 20, max: 300, description: 输出法兰外径}
+  - {name: output_pcd_mm, type: number, unit: "mm", min: 12, max: 280, description: 输出法兰螺孔分布圆直径}
+  - {name: output_screw, type: string, choices: [M4, M5, M6, M8], description: 输出法兰螺孔规格}
+  - {name: output_holes, type: integer, min: 3, max: 8, description: 输出法兰螺孔个数（从 X 轴 45° 起均布，按样本核对相位）}
+  - {name: output_thread_depth_mm, type: number, unit: "mm", min: 4, max: 30, description: 输出法兰螺孔有效深度}
+  - {name: pilot_d_mm, type: number, unit: "mm", min: 5, max: 200, description: 输出法兰定心止口直径（凸台）}
+  - {name: pilot_h_mm, type: number, unit: "mm", min: 0.5, max: 10, description: 定心止口高度}
+  - {name: mount_screw, type: string, choices: [M4, M5, M6, M8, M10], description: 转台底面螺孔规格（4 个）}
+  - {name: mount_pitch_x_mm, type: number, unit: "mm", min: 20, max: 450, description: 底面螺孔 X 向孔距}
+  - {name: mount_pitch_y_mm, type: number, unit: "mm", min: 20, max: 450, description: 底面螺孔 Y 向孔距}
+  - {name: mount_thread_depth_mm, type: number, unit: "mm", min: 5, max: 40, description: 底面螺孔有效深度}
+  - {name: rated_torque_Nm, type: number, unit: "N·m", min: 0.1, max: 2000, description: 样本在本分度时间下的允许输出扭矩}
+  - {name: allow_axial_N, type: number, unit: "N", min: 10, max: 100000, description: 样本允许轴向载荷}
+  - {name: allow_moment_Nm, type: number, unit: "N·m", min: 0.5, max: 5000, description: 样本允许倾覆力矩}
+  - {name: allow_inertia_kgm2, type: number, unit: "kg·m²", min: 0.0001, max: 200, description: 样本允许负载转动惯量}
+  - {name: min_index_time_s, type: number, unit: "s", min: 0.05, max: 30, description: 样本在本惯量下的最短分度时间}
+  - {name: friction_torque_Nm, type: number, unit: "N·m", min: 0, max: 200, description: 样本之外的附加阻力矩（密封、滑环、拖链等），无则填 0}
+  - {name: stations, type: integer, min: 2, max: 12, description: 工位数（等分度）}
+  - {name: load_mass_kg, type: number, unit: "kg", min: 0, max: 30, description: 单个工位的工装与工件质量}
+  - {name: load_inertia_kgm2, type: number, unit: "kg·m²", min: 0, max: 5, description: 单个工位负载绕自身中心的转动惯量（没有算过就按长方体估算后填入，写出处）}
+  - {name: station_radius_mm, type: number, unit: "mm", min: 30, max: 400, description: 工位中心到回转轴的半径}
+  - {name: station_width_mm, type: number, unit: "mm", min: 15, max: 200, description: 单个工装沿切向的占地宽，也是挠度计算的板带宽}
+  - {name: station_screw, type: string, choices: [M4, M5, M6, M8], description: 工位固定螺纹孔规格（每工位两个）}
+  - {name: station_hole_pitch_mm, type: number, unit: "mm", min: 10, max: 150, description: 工位两螺孔中心距（切向）}
+  - {name: disc_diameter_mm, type: number, unit: "mm", min: 80, max: 800, description: 圆转盘直径}
+  - {name: disc_thickness_mm, type: number, unit: "mm", min: 10, max: 40, description: 圆转盘厚度（6061-T6）}
+  - {name: process_force_N, type: number, unit: "N", min: 0, max: 3000, description: 停位时对单工位向下的工艺力（压装等），无则 0；冲击力不适用}
+  - {name: index_time_s, type: number, unit: "s", min: 0.05, max: 30, description: 分度（转动）时间}
+  - {name: work_time_s, type: number, unit: "s", min: 0, max: 300, description: 停位后的工艺时间}
+  - {name: cycle_time_s, type: number, unit: "s", min: 0.1, max: 600, description: 要求节拍}
+  - {name: lock_time_s, type: number, unit: "s", min: 0, max: 5, required: false, default: 0.1, description: 到位锁定/稳定时间（假设值）}
+  - {name: accel_coefficient, type: number, min: 4, max: 8, required: false, default: 4, description: 峰值角加速度系数 Am（α=Am·θ/t²）；等加速三角形为 4，凸轮分割器按样本曲线取值（如修正正弦 5.53）}
+  - {name: safety_factor, type: number, min: 1, max: 5, required: false, default: 1.5, description: 扭矩安全系数（经验取值）}
+  - {name: max_deflection_mm, type: number, unit: "mm", min: 0.01, max: 1, required: false, default: 0.05, description: 工位处允许下垂}
+  - {name: allow_stress_MPa, type: number, unit: "MPa", min: 10, max: 120, required: false, default: 60, description: 转盘许用应力（6061-T6 保守取值）}
+  - {name: axis_vertical, type: boolean, description: 回转轴是否竖直}
+  - {name: equal_index, type: boolean, description: 各工位是否等分度、整周循环}
+  - {name: impact_on_disc, type: boolean, description: 是否有冲击工艺（冲压、铆接冲击）直接作用在盘面上}
+ports:
+  - name: base_face
+    kind: mounting
+    ref: base.MP_Bottom
+    description: 底座下面，用四角 M8 沉头螺钉固定到机架
+    holes: {component: base, feature: FrameFix, screw: M8}
+    surface_mm: ["${rt_base_l}", "${rt_base_w}"]
+  - name: station_face
+    kind: output
+    ref: disc.CS_Station1
+    description: 1 号工位（X 轴正向）的工装安装位置；其余工位随转盘按 ${rt_angle}° 均布
+    holes: "${rt_station1_holes}"
+    moves_with: index
+motions:
+  - name: index
+    kind: rotary
+    from: indexer.CS_Axis
+    angle_deg: "${rt_angle}"
+    states: {home: 0, indexed: 1}
+    default: home
+action_points:
+  - {name: station1, ref: disc.CS_Station1, function: index, moves_with: index}
+select:
+  - name: rt
+    func: "sizing:table"
+    args: {indexer_model: indexer_model, body_w_mm: body_w_mm, body_d_mm: body_d_mm, body_h_mm: body_h_mm, indexer_mass_kg: indexer_mass_kg, output_flange_d_mm: output_flange_d_mm, output_pcd_mm: output_pcd_mm, output_screw: output_screw, output_holes: output_holes, output_thread_depth_mm: output_thread_depth_mm, pilot_d_mm: pilot_d_mm, pilot_h_mm: pilot_h_mm, mount_screw: mount_screw, mount_pitch_x_mm: mount_pitch_x_mm, mount_pitch_y_mm: mount_pitch_y_mm, mount_thread_depth_mm: mount_thread_depth_mm, friction_torque_Nm: friction_torque_Nm, stations: stations, load_mass_kg: load_mass_kg, load_inertia_kgm2: load_inertia_kgm2, station_radius_mm: station_radius_mm, station_width_mm: station_width_mm, station_screw: station_screw, station_hole_pitch_mm: station_hole_pitch_mm, disc_diameter_mm: disc_diameter_mm, disc_thickness_mm: disc_thickness_mm, process_force_N: process_force_N, index_time_s: index_time_s, work_time_s: work_time_s, lock_time_s: lock_time_s, accel_coefficient: accel_coefficient, safety_factor: safety_factor, prefix: prefix}
+checks:
+  - {name: 负载转动惯量不超过样本允许值, left: rt_inertia, op: "<=", right: allow_inertia_kgm2, unit: kg·m²}
+  - {name: 分度扭矩（含安全系数）不超过允许扭矩, left: rt_torque_required, op: "<=", right: rated_torque_Nm, unit: N·m}
+  - {name: 偏心载荷倾覆力矩, left: rt_moment, op: "<=", right: allow_moment_Nm, unit: N·m}
+  - {name: 轴向载荷, left: rt_axial, op: "<=", right: allow_axial_N, unit: N}
+  - {name: 工位处转盘挠度, left: rt_deflection, op: "<=", right: max_deflection_mm, unit: mm}
+  - {name: 转盘弯曲应力, left: rt_stress, op: "<=", right: allow_stress_MPa, unit: MPa}
+  - {name: 分度时间不小于样本最短值, left: index_time_s, op: ">=", right: min_index_time_s, unit: s}
+  - {name: 分度+锁定+工艺时间不超过节拍, left: rt_busy, op: "<=", right: cycle_time_s, unit: s}
+acceptance:
+  - 转盘定心通孔套入输出法兰定心止口无间隙卡滞，端面贴合后拧紧法兰螺钉
+  - 盘面对底座安装面的平行度和外缘端面跳动按零件图检查；分度 ${stations} 次回到原位，各工位停位重复
+  - 按节拍连续运行，转台温升与定位无异常
+assumptions:
+  - 转台参数出处：${indexer_source}。本模板不核实样本数值，须由人核对（尤其扭矩是否对应本分度时间和惯量）
+  - 峰值角加速度按 α = ${accel_coefficient}·θ/t²（θ = ${rt_angle}°，t = ${index_time_s} s）计，扭矩安全系数 ${safety_factor}
+  - 倾覆力矩按最不利工况：只有一个工位装载并受向下工艺力 ${process_force_N} N；转盘自重对称不计力矩
+  - 挠度按宽 = 工装占地宽、从输出法兰外缘悬臂到工位中心的板带计，不计整盘的分载和自重，偏保守
+  - 转台占位块按质量折算密度（规则 R018 会提示密度与铝材不同，属预期）；止口凸台、气口/电机、感应器未建模
+  - 工艺力较大时应在工位下方另设支承块，本模板未设计
+  - 转盘与转台之间的定位销（角向相位）、防护罩未设计
+hardware:
+  - {code: "${rt_out_screw_code}", component: disc, feature: Out}
+  - {code: "${rt_mount_screw_code}", component: base, feature: Mount}
+specs:
+  parts: [indexer.yaml, disc.yaml, base.yaml]
+  assembly: assembly.yaml
+  drawings: [disc_drawing.yaml, base_drawing.yaml, assembly_drawing.yaml]

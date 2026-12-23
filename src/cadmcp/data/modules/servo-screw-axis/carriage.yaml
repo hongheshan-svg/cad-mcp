@@ -1,0 +1,21 @@
+name: ${prefix}_Carriage
+part_no: ${prefix}-03
+title: 滑台板
+material: AL6061-T6
+surface_treatment: 阳极氧化黑
+parameters: {L: "${ax_car_l}", W: "${ax_car_w}", T: "${carriage_t_mm}"}
+base: {type: extrude, thickness: T, profile: {shape: rect, width: L, height: W}}
+features:
+  - {feature: hole, name: BlockScrew, type: counterbore, size: "${block_screw}", positions: "${ax_block_points}"}
+  - {feature: hole, name: SeatScrew, type: counterbore, size: M5, positions: [[0, "-${ax_seat_y}"], [0, "${ax_seat_y}"]]}
+  - {feature: hole, name: Tool, type: tapped, size: "${tool_screw}", positions: "${ax_tool_points}"}
+references:
+  - {name: CS_Tool, origin: [0, 0, T]}
+datums:
+  - {name: A, target: "face:bottom"}
+tolerances:
+  - {type: flatness, value: 0.03, target: "face:bottom"}
+  - {type: parallelism, value: 0.05, target: "face:top", datums: [A]}
+roughness:
+  - {target: "face:bottom", ra: 1.6}
+  - {target: "face:top", ra: 1.6}

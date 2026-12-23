@@ -1,0 +1,10 @@
+name: ${prefix}_Coupling
+part_no: COUPLING
+title: 联轴器（外购，外形占位）
+material: AL6061-T6
+category: purchased
+base:
+  type: shaft
+  steps:
+    - {length: "${coupling_l_mm}", diameter: "${coupling_d_mm}"}
+  bores: [{diameter: "${ax_coupling_bore}"}]

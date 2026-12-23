@@ -1,0 +1,22 @@
+name: ${prefix}_Arm
+part_no: ${prefix}-01
+title: 转臂
+material: AL6061-T6
+surface_treatment: 阳极氧化黑
+parameters: {L: "${ra_arm_l}", W: "${ra_arm_w}", T: "${ra_arm_t}"}
+base: {type: extrude, thickness: T, profile: {shape: rect, width: L, height: W, center: ["${ra_arm_center}", 0]}}
+features:
+  - {feature: hole, name: Pilot, type: simple, size: "${pilot_d_mm}", tolerance: H7, positions: [[0, 0]]}
+  - {feature: hole, name: Out, type: counterbore, size: "${output_screw}", pattern: {kind: circular, radius: "${ra_out_radius}", count: "${output_holes}", start_angle: 45}}
+  - {feature: hole, name: Tool, type: tapped, size: "${tool_screw}", positions: [["${ra_tool_x0}", "-${ra_tool_y}"], ["${ra_tool_x1}", "-${ra_tool_y}"], ["${ra_tool_x0}", "${ra_tool_y}"], ["${ra_tool_x1}", "${ra_tool_y}"]]}
+references:
+  - {name: CS_Tool, origin: ["${arm_length_mm}", 0, T]}
+datums:
+  - {name: A, target: "face:bottom"}
+tolerances:
+  - {type: flatness, value: 0.05, target: "face:bottom"}
+  - {type: parallelism, value: 0.05, target: "face:top", datums: [A]}
+roughness:
+  - {target: "face:bottom", ra: 1.6}
+  - {target: "face:top", ra: 1.6}
+  - {target: "hole:Pilot", ra: 1.6}

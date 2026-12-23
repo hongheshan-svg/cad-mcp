@@ -1,0 +1,10 @@
+name: ${prefix}_RotaryTable
+part_no: ${prefix}-00
+title: 分度转台单元
+components:
+  - {id: base, source: "part:${prefix}_TableBase"}
+  - {id: indexer, source: "part:${prefix}_Indexer", place: {to: base.CS_Origin, offset: [0, 0, "${rt_base_t}"]}}
+  - {id: disc, source: "part:${prefix}_Disc", place: {to: indexer.CS_Axis}}
+bom_extras:
+  - {source: "lib:${rt_out_screw_code}", qty: "${output_holes}", note: 转盘固定到输出法兰}
+  - {source: "lib:${rt_mount_screw_code}", qty: 4, note: 底座下面拧入转台}

@@ -1,0 +1,17 @@
+name: ${prefix}_ArmBase
+part_no: ${prefix}-02
+title: 摆动缸安装底座
+material: Q235
+surface_treatment: 发黑
+parameters: {L: "${ra_base_l}", W: "${ra_base_w}", T: "${ra_base_t}"}
+base: {type: extrude, thickness: T, profile: {shape: rect, width: L, height: W}}
+features:
+  - {feature: hole, name: Mount, type: counterbore, size: "${mount_screw}", face: bottom, positions: [["-${ra_mount_x}", "-${ra_mount_y}"], ["${ra_mount_x}", "-${ra_mount_y}"], ["-${ra_mount_x}", "${ra_mount_y}"], ["${ra_mount_x}", "${ra_mount_y}"]]}
+  - {feature: hole, name: FrameFix, type: counterbore, size: M8, positions: [["-${ra_frame_x}", "-${ra_frame_y}"], ["${ra_frame_x}", "-${ra_frame_y}"], ["-${ra_frame_x}", "${ra_frame_y}"], ["${ra_frame_x}", "${ra_frame_y}"]]}
+datums:
+  - {name: A, target: "face:bottom"}
+tolerances:
+  - {type: flatness, value: 0.05, target: "face:top"}
+roughness:
+  - {target: "face:top", ra: 1.6}
+  - {target: "face:bottom", ra: 3.2}

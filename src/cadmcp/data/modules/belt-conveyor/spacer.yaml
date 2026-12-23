@@ -1,0 +1,11 @@
+name: ${prefix}_Spacer
+part_no: ${prefix}-07
+title: 轴承隔套
+material: "45#"
+surface_treatment: 发黑
+base:
+  type: shaft
+  steps: [{length: 4, diameter: "${conveyor_spacer_od}"}]
+  bores: [{diameter: "${conveyor_shaft_d}", tolerance: H8}]
+roughness:
+  - {target: "bore:0", ra: 1.6}

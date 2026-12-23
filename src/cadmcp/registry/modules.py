@@ -189,9 +189,11 @@ class PortSpec(Strict):
 
 class MotionSpec(Strict):
     name: str = Field(pattern=_NAME)
-    kind: Literal["linear"] = "linear"
-    start: str = Field(alias="from", pattern=_REF, description="比例 0 处的基准 <组件id>.<基准名>")
-    to: str = Field(pattern=_REF, description="比例 1 处的基准，与 from 同一组件")
+    kind: Literal["linear", "rotary"] = "linear"
+    start: str = Field(alias="from", pattern=_REF, description="比例 0 处的基准 <组件id>.<基准名>；"
+                       "回转运动时它的原点在回转轴上、+Z 为回转轴（右手定则为正转向）")
+    to: str | None = Field(None, pattern=_REF, description="直线运动：比例 1 处的基准，与 from 同一组件；回转运动不给")
+    angle_deg: float | str | None = Field(None, description="回转运动从比例 0 到 1 转过的角度，带符号，绝对值不超过 360")
     states: dict[str, Annotated[float, Field(ge=0, le=1)] | str] = Field(min_length=1,
                                                                        description="字符串只能是整个 ${变量}")
     default: str
@@ -202,11 +204,22 @@ class MotionSpec(Strict):
     def _consistent(self):
         if self.default not in self.states:
             raise ValueError(f"motions.{self.name}.default: {self.default!r} 不在 states {sorted(self.states)} 里")
-        if self.start.partition(".")[0] != self.to.partition(".")[0] or self.start == self.to:
+        if self.kind == "rotary":
+            if self.to is not None or self.angle_deg is None or self.section_mm is not None or self.tip_mm is not None:
+                raise ValueError(f"motions.{self.name}: 回转运动只给 from 和 angle_deg，不给 to、section_mm、tip_mm")
+            return self
+        if self.angle_deg is not None:
+            raise ValueError(f"motions.{self.name}.angle_deg: 只用于回转运动")
+        if self.to is None or self.start.partition(".")[0] != self.to.partition(".")[0] or self.start == self.to:
             raise ValueError(f"motions.{self.name}.to: 须是与 from 同一组件的另一个基准")
         if (self.section_mm is None) != (self.tip_mm is None):
             raise ValueError(f"motions.{self.name}: section_mm 与 tip_mm 须同时给出")
         return self
+
+    @model_serializer(mode="wrap")
+    def _sparse(self, handler):
+        # 未用的可选目标字段不出现在数据里，旧模板的目录内容不变。
+        return {k: v for k, v in handler(self).items() if not (k in ("angle_deg", "to") and v is None)}
 
 
 class ActionPointSpec(Strict):
@@ -424,6 +437,16 @@ def _bad(field: str, message: str) -> CadError:
     return CadError(SPEC_INVALID, message, details={"reasons": [message], "field": field})
 
 
+def _finite(value: Any, field: str) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise _bad(field, f"应为数值，收到 {value!r}") from None
+    if type(value) is bool or not math.isfinite(number):
+        raise _bad(field, f"应为数值，收到 {value!r}")
+    return number
+
+
 def _positive(value: Any, field: str) -> float:
     try:
         number = float(value)
@@ -544,6 +567,14 @@ class _Assembled:
 
     def motion(self, spec: MotionSpec, index: int) -> dict[str, Any]:
         field = f"motions[{index}]"
+        if spec.kind == "rotary":
+            angle = _finite(spec.angle_deg, f"{field}.angle_deg")
+            if not 1e-6 < abs(angle) <= 360:
+                raise _bad(f"{field}.angle_deg", f"回转角须非零且绝对值不超过 360，收到 {angle:g}")
+            frame = self.frame(spec.start, None, f"{field}.from")
+            return dict(kind="rotary", axis=_clean(frame[i][2] for i in range(3)),
+                        center=_clean(frame[i][3] for i in range(3)), angle_deg=angle,
+                        states=dict(spec.states), default=spec.default, section_mm=None, tip_mm=None)
         start, end = self.origin(spec.start, f"{field}.from"), self.origin(spec.to, f"{field}.to")
         travel = math.dist(start, end)
         if travel < 1e-6:
@@ -667,7 +698,7 @@ def assembly_geometry(library: Library, parts: Sequence[Mapping[str, Any]], asse
         if spec.name in motion_rows:
             raise _bad(f"motions[{i}].name", f"运动名 {spec.name} 重复")
         motion_rows[spec.name] = built.motion(spec, i)
-        ends[spec.name] = spec.to
+        ends[spec.name] = spec.to  # 回转运动没有终点基准
     carried = built.carried(motions)
 
     def moving(row, field) -> None:

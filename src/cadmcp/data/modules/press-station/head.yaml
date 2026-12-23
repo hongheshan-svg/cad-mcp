@@ -1,0 +1,11 @@
+name: ${prefix}_PressHead
+part_no: ${prefix}-05
+title: 压头
+material: "45#"
+surface_treatment: 淬火发黑
+parameters: {H: "${press_head_l}", D: "${head_d_mm}"}
+base:
+  type: shaft
+  steps: [{length: H, diameter: D}]
+  end_holes:
+    - {side: start, size: "${rod_thread}", depth: "${press_rod_thread_depth}", drill_depth: "${press_rod_tap_depth}"}

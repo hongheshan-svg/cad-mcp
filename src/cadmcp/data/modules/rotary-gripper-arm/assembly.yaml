@@ -1,0 +1,10 @@
+name: ${prefix}_SwingArm
+part_no: ${prefix}-00
+title: 摆动臂单元
+components:
+  - {id: base, source: "part:${prefix}_ArmBase"}
+  - {id: actuator, source: "part:${prefix}_Actuator", place: {to: base.CS_Origin, offset: [0, 0, "${ra_base_t}"]}}
+  - {id: arm, source: "part:${prefix}_Arm", place: {to: actuator.CS_Axis}}
+bom_extras:
+  - {source: "lib:${ra_out_screw_code}", qty: "${output_holes}", note: 转臂固定到输出台}
+  - {source: "lib:${ra_mount_screw_code}", qty: 4, note: 底座下面拧入摆动缸}

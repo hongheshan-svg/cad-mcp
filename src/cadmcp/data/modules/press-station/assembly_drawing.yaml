@@ -1,0 +1,10 @@
+model: ${prefix}_PressStation
+title_block: {Project: "${prefix}", designer: AI}
+dimensions: none
+sections: none
+views: [{type: front}, {type: top}, {type: iso}]
+notes:
+  - 压机 ${actuator_model}，行程 ${stroke_mm}，压装力不超过 ${press_force_N} N。
+  - 缩回时开口高度 ${press_daylight}，空行程 ${press_gap}，压入 ${press_travel_mm}。
+  - 找正：压头与承压座偏移不大于 ${align_tol_mm}，再紧固立柱和压机螺钉。
+  - 压装区须设双手启动或光栅和急停。
