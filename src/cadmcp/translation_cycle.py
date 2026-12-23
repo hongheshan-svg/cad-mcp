@@ -329,11 +329,8 @@ def _trial(q, snapshot, occurrences, owners, start, end, stage):
     return dict(info, stage=t.stage, issue_index=t.issue_index, poses=poses)
 
 
-def plan_translation_cycle(request, snapshot, load=None, *, imprint=None):
+def plan_translation_cycle(request, snapshot, load=None):
     q = TranslationCycle.model_validate(request)
-    if imprint is not None and (not q.gripper_trial or q.gripper_trial.pose_at != "start"
-                                or q.gripper_trial.stage != q.stages[0].name):
-        raise ValueError("finger imprint requires gripper_trial at the first stage start")
     root, occurrences = installed_occurrences(q, snapshot)
     if snapshot.get("file", root) != root:
         raise ValueError("capture root differs from assembly")
@@ -374,7 +371,7 @@ def plan_translation_cycle(request, snapshot, load=None, *, imprint=None):
         ends = {s.name: s.end_mm for s in q.stages}
         if any(end.keys() != start.keys() for end in ends.values()):
             raise ValueError("specify every group on every stage")
-        result = assess_pose(spec, scene, owners, body_groups, ends, load, imprint=imprint)
+        result = assess_pose(spec, scene, owners, body_groups, ends, load)
         pose, info = _pose_builder(spec, snapshot, occurrences, {k: owners[k] for k in spec.paths},
                                    shifted_drive=spec.drive)
         if not result["pose_blockers"]:

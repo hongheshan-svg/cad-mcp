@@ -1,6 +1,6 @@
 """Check planar contact radii in the part frame, independently of assembly pose."""
 import math
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import Field, model_validator
 
@@ -71,49 +71,3 @@ def compare(probe, hits, tolerance):
                 step_sha256=probe.step_sha256, tolerance_mm=tolerance,
                 matched=all(x["status"] == "matched" for x in rows), production_release=False,
                 lifting_verified=False)
-
-
-class ProbeReading(FaceSample):
-    status: Literal["matched", "unresolved", "mismatch"]
-    nearest_mm: Point | None = None
-    radius_mm: Radius | None = None
-    difference_mm: Coordinate | None = None
-
-
-class ProbeReadback(Strict):
-    ok: Literal[True]
-    native_sha256: Digest
-    step_sha256: Digest
-    configuration: Label
-    tolerance_mm: Radius
-    matched: bool
-    samples: list[ProbeReading] = Field(min_length=1, max_length=128)
-    production_release: Literal[False]
-    lifting_verified: Literal[False]
-
-
-def probe_delta(probe: FaceProbe, prior: FaceProbe, readback: ProbeReadback, tolerance_mm: float):
-    """Replay paired historical evidence. Only plan measurements, never certify a live file."""
-    same = (probe.native_sha256, probe.step_sha256, probe.configuration, probe.normal) == (
-        prior.native_sha256, prior.step_sha256, prior.configuration, prior.normal)
-    verified = False
-    if same:
-        try:
-            hits = [list(r.nearest_mm) if r.nearest_mm is not None else None for r in readback.samples]
-            replay = compare(prior, hits, readback.tolerance_mm)
-            verified = dict(ok=True, **replay) == readback.model_dump(mode="json", exclude_none=True)
-        except ValueError:
-            pass
-    history = {r.center_mm: r for r in readback.samples} if verified else {}
-    pending, reused = [], []
-    for s in probe.samples:
-        r = history.get(s.center_mm)
-        if (r and r.status == "matched" and r.expected_radius_mm == s.expected_radius_mm
-                and abs(r.difference_mm) <= tolerance_mm):
-            reused.append(r.model_dump(mode="json"))
-        else:
-            pending.append(s)
-    remaining = probe.model_copy(update={"samples": pending}) if pending else None
-    return dict(reused=reused, measure=remaining.model_dump(mode="json") if remaining else None,
-                history_verified=verified, tolerance_mm=tolerance_mm, live_file_checked=False,
-                production_release=False, lifting_verified=False)

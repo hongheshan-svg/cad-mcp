@@ -4,19 +4,12 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 
-from pydantic import Field, StrictInt
 
-from .ir.common import Strict
 
 P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
 A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 ARROWS = {"rightArrow": (0, 1), "leftArrow": (0, -1), "downArrow": (1, 1), "upArrow": (1, -1)}
 BRACES = {"leftBrace": (0, 1), "rightBrace": (0, -1)}
-
-
-class FlowDiagram(Strict):
-    page: StrictInt = Field(gt=0)
-    group_id: StrictInt | None = Field(default=None, ge=0)
 
 
 def linked_labels(slide, page, paragraphs, hidden):

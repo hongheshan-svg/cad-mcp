@@ -7,9 +7,8 @@ import pytest
 
 pytest.importorskip("OCP")
 
-from cadmcp.adapters.solidworks.bend_review import prepare_bend_review, verify_bend_review
+from cadmcp.adapters.solidworks.bend_review import verify_bend_review
 from cadmcp.adapters.solidworks.executor import OpFailed
-from cadmcp.bend_guide import trial_bend_guide
 from test_bend_guide import scene
 
 

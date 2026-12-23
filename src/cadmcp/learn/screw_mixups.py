@@ -2,23 +2,12 @@
 from collections import defaultdict
 import math
 
-from ..drawing_delivery import Digest, Label
-from ..drawing_set import ReviewFile
 from ..interference_evidence import confirmed_hits
 from ..ir.assembly_resolve import same_frame
-from ..ir.common import Strict
 from .screw_routes import flat_parts
 from .screw_substitution import _align, _measure
 from .step_pair import _bounds, _common, _mounted, _overlap
 from .step_scene import EPS, _enclosing_box, _near
-
-
-class MixupReplay(Strict):
-    target: Label
-    candidate: Label
-    assembly_sha256: Digest
-    structure: ReviewFile
-    interference: ReviewFile
 
 
 def _axial(site, candidate):

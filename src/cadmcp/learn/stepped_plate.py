@@ -15,53 +15,6 @@ from .step_pair import _bounds, _mounted, _read, _volume
 from .trial_plate import _slot_tool
 
 
-def perimeter(board):
-    """Read the unstepped planar face at Z=0 and one common rear milling level."""
-    from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
-    from OCP.BRepTools import BRepTools, BRepTools_WireExplorer
-    from OCP.GeomAbs import GeomAbs_Circle, GeomAbs_Line, GeomAbs_Plane
-    from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED
-
-    bottom, steps = [], []
-    zmax = _bounds(board)[1][2]
-    for face in _items(board, TopAbs_FACE, "Face"):
-        if BRepAdaptor_Surface(face).GetType() != GeomAbs_Plane:
-            continue
-        lo, hi = _bounds(face)
-        if hi[2]-lo[2] > 1e-6:
-            continue
-        if abs(lo[2]) < 1e-6:
-            bottom.append(face)
-        elif lo[2] < zmax-1e-6:
-            steps.append((round(lo[2], 6), round(hi[1], 6)))
-    if len(bottom) != 1 or len(set(steps)) != 1:
-        raise ValueError("expected a full planar underside and one rear step level")
-    face, = bottom
-    wire = BRepTools_WireExplorer(BRepTools.OuterWire_s(face), face)
-    points, rounds = [], {}
-    while wire.More():
-        edge = wire.Current()
-        curve = BRepAdaptor_Curve(edge)
-        a, b = curve.FirstParameter(), curve.LastParameter()
-        if edge.Orientation() == TopAbs_REVERSED:
-            a, b = b, a
-        u, v = [curve.Value(t).Coord()[:2] for t in (a, b)]
-        if curve.GetType() == GeomAbs_Line:
-            points.append(tuple(round(k, 6) for k in u))
-        elif curve.GetType() == GeomAbs_Circle and abs(abs(b-a)-math.pi/2) < 1e-6:
-            arc = curve.Circle()
-            center = arc.Location().Coord()
-            # The following line starts at the other tangent point. Replace it below.
-            corner = tuple(round(u[i]+v[i]-center[i], 6) for i in (0, 1))
-            rounds[tuple(round(k, 6) for k in v)] = (corner, round(arc.Radius(), 6))
-        else:
-            raise ValueError("expected a straight perimeter with optional quarter rounds")
-        wire.Next()
-    if not 3 <= len(points) <= 128 or not set(rounds) <= set(points):
-        raise ValueError("invalid or unsupported plate perimeter")
-    return [rounds.get(p, (p, 0.)) for p in points], steps[0]
-
-
 def _blank(points, rounds, thickness):
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakePolygon
     from OCP.BRepPrimAPI import BRepPrimAPI_MakePrism

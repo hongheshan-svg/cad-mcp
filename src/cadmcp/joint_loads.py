@@ -10,9 +10,8 @@ from typing import Annotated
 
 from pydantic import Field, model_validator
 
-from .ir.assembly_resolve import apply
 from .ir.common import Strict
-from .joint_preload import JointPreload, Source, screen_joint_preload
+from .joint_preload import Source
 from .part_comparison import MassFrame
 from .stepped_joint import _dot, _rigid_matrix, _unit
 
@@ -82,31 +81,6 @@ class LoadState(Strict):
     gravity_m_s2: Vector = Field(description="重力加速度向量。无重力时显式填零")
     base_acceleration_m_s2: Vector = (0., 0., 0.)
     rotation: Rotation | None = None
-
-
-class JointLoadPlan(Strict):
-    template: JointPreload = Field(description="一组沉孔和工艺输入，loads 留空，自动分配的结果仅供试算")
-    parts: list[CarriedPart] = Field(max_length=64, description="经过本接合面传力的部件。纯外力分析填空列表")
-    states: list[LoadState] = Field(min_length=1, max_length=64)
-
-    @model_validator(mode="after")
-    def compatible(self):
-        sites = self.template.joint.sites
-        if self.template.loads:
-            raise ValueError("provide simultaneous loads in states, leave template.loads empty")
-        if len({s.case.strip().casefold() for s in self.states}) != len(self.states):
-            raise ValueError("load cases must be distinct")
-        ids = {p.instance for p in self.parts}
-        if len(ids) != len(self.parts) or sites[0].tap in ids or (ids and sites[0].plate not in ids):
-            raise ValueError("include the carried plate once and exclude its tapped support")
-        if not self.parts and any(s.rotation or any(s.gravity_m_s2+s.base_acceleration_m_s2) for s in self.states):
-            raise ValueError("mass loads require measured carried parts")
-        if len(sites) < 3:
-            raise ValueError("at least three non-collinear sites required")
-        for site in sites:
-            if math.dist(site.inward, sites[0].inward) > 1e-9:
-                raise ValueError("split joints with different directions")
-        return self
 
 
 def _cross(a, b):
@@ -203,23 +177,3 @@ def distribute_loads(points, outward, states, parts, *, include_compression=Fals
                           shear_site=shear["site"] if load["transverse_N"] else None))
     return dict(center_mm=center, outward=normal, cases=cases,
                 not_screened=[c["case"] for c in cases if c["opening_site"] is None and c["shear_site"] is None]), loads
-
-
-def carried_frames(parts):
-    return [dict(instance=p.instance, sha256=p.frame.sha256, configuration=p.frame.configuration,
-                  center_mm=apply(p.assembly_from_part_mm, tuple(p.frame.center_mm)),
-                  mass_kg=p.frame.mass_kg, inertia_bound_kg_m2=math.fsum(p.frame.inertia_diagonal_kg_m2)/2)
-             for p in parts]
-
-
-def plan_joint_loads(request: JointLoadPlan) -> dict:
-    sites = request.template.joint.sites
-    parts = carried_frames(request.parts)
-    distribution, loads = distribute_loads([s.entry_mm for s in sites], _scale(sites[0].inward, -1),
-                                          request.states, parts)
-    params = request.template.model_dump(mode="json")
-    params.update(loads=loads, evidence="trial")
-    report = screen_joint_preload(JointPreload.model_validate(params))
-    return dict(status="trial_only", production_release=False, **distribution, parts=parts, preload=report,
-                pending=["load_path", "actual_stiffness_and_contact", "prying_and_fatigue",
-                         "motion_extremes", "compression_and_bearing", "retention"])

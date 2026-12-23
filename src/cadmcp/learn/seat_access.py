@@ -108,20 +108,6 @@ def _path(seat, tool, solids, boxes, margin):
                 stroke_mm=stroke, hits=hits)
 
 
-def device_probe(solid):
-    from .step_scene import _enclosing_box
-
-    solids = {"host": solid}
-    boxes = {"host": _enclosing_box(solid)}
-
-    def probe(seat, radius, reserve, depth):
-        tool = SeatTool(basis="device-side cylindrical envelope", start_mm=0., radial_allowance_mm=reserve,
-                        bands=[ToolBand(outer_mm=2*radius, inner_mm=0., length_mm=depth)])
-        return _path(seat, tool, solids, boxes, 1.)
-
-    return probe
-
-
 def check_access(solid, measured, access, load):
     from .step_pair import _read
     from .step_scene import EPS, _enclosing_box

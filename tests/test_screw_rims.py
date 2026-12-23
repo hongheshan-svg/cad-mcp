@@ -3,7 +3,6 @@ from dataclasses import replace
 
 import pytest
 
-from cadmcp.learn.screw_substitution import _compare_profiles, _step_faces
 from cadmcp.screw_geometry import ScrewGeometry, measure_screw
 from cadmcp.screw_rims import Arc, reconstruct_faces
 
@@ -42,7 +41,6 @@ def test_split_surfaces_crossing_angle_wrap_and_reversed_edges():
     report = measure_screw(native)
     assert report["length_mm"] == 10 and report["root_mm"] == 4
     assert report["head_height_mm"] == 4 and report["tip_chamfer_mm"] == .5
-    assert _compare_profiles(native, profile(reconstruct_faces(patches())))["surfaces"] == 8
 
 
 @pytest.mark.parametrize("bad", ["duplicate", "gap", "off_axis", "wrong_area", "wrong_round"])
@@ -63,43 +61,3 @@ def test_reject_same_total_angle_with_duplicate_and_other_inconsistencies(bad):
                     arcs[i] = replace(a, center=(0., 0., .6), samples=tuple((x, y, .6) for x, y, _ in a.samples))
     with pytest.raises(ValueError, match="gap or overlap|tilted|area|rounding"):
         measure_screw(profile(reconstruct_faces(rows)))
-
-
-def rounded_blank():
-    pytest.importorskip("OCP")
-    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakeWire
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeRevol
-    from OCP.GC import GC_MakeArcOfCircle
-    from OCP.gp import gp_Ax1, gp_Dir, gp_Pnt
-
-    wire = BRepBuilderAPI_MakeWire()
-
-    def line(a, b):
-        wire.Add(BRepBuilderAPI_MakeEdge(gp_Pnt(*a), gp_Pnt(*b)).Edge())
-
-    def corner(a, mid, b):
-        wire.Add(BRepBuilderAPI_MakeEdge(GC_MakeArcOfCircle(gp_Pnt(*a), gp_Pnt(*mid), gp_Pnt(*b)).Value()).Edge())
-
-    d = .5/math.sqrt(2)
-    line((0, 0, 0), (2.5, 0, 0))
-    corner((2.5, 0, 0), (2.5+d, 0, .5-d), (3, 0, .5))
-    line((3, 0, .5), (3, 0, 4))
-    line((3, 0, 4), (2, 0, 4))
-    corner((2, 0, 4), (2-d, 0, 4.5-d), (1.5, 0, 4.5))
-    line((1.5, 0, 4.5), (1.5, 0, 13.5))
-    line((1.5, 0, 13.5), (1, 0, 14))
-    line((1, 0, 14), (0, 0, 14))
-    line((0, 0, 14), (0, 0, 0))
-    section = BRepBuilderAPI_MakeFace(wire.Wire()).Face()
-    return BRepPrimAPI_MakeRevol(section, gp_Ax1(gp_Pnt(), gp_Dir(0, 0, 1))).Shape()
-
-
-def test_step_profile_matches_native_and_rejects_changed_local_frame():
-    from cadmcp.learn.step_pair import _mounted
-
-    solid = rounded_blank()
-    native = profile(reconstruct_faces(patches()))
-    assert _compare_profiles(native, profile(_step_faces(solid)))["status"] == "matched"
-    moved = _mounted(solid, [[1, 0, 0, 10], [0, 1, 0, 0], [0, 0, 1, 0]])
-    with pytest.raises(ValueError, match="profiles differ"):
-        _compare_profiles(native, profile(_step_faces(moved)))

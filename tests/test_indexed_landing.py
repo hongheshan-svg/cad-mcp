@@ -6,7 +6,6 @@ import hashlib
 import pytest
 
 from cadmcp.ir.assembly_resolve import identity, rotate_xyz
-from cadmcp.learn.contact_sweep import contact_sweep
 from test_guide_travel import box
 
 
@@ -36,19 +35,3 @@ def _request(tmp_path):
                             fixed=dict(plate=seat, stop=end), support="plate"),
                 slide=dict(component="Bottle", fixture="stop", toward="-X", limit_mm=4))
     return route, spec
-
-
-def test_curved_box_can_be_disproved_only_with_interval_coverage():
-    pytest.importorskip("OCP")
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeSphere
-
-    ball = BRepPrimAPI_MakeSphere(5).Shape()
-    corner = box(4, 4, 9, 1, 1, 1)
-    path = (0., 0., 20.)
-    assert contact_sweep(ball, corner, path)["status"] == "unresolved"
-    assert contact_sweep(ball, corner, path, curve_budget=1)["status"] == "unresolved"
-    clear = contact_sweep(ball, corner, path, curve_budget=128)
-    assert clear["status"] == "no_nominal_overlap" and clear["separated_curves"]
-    assert not clear["clearance_verified"]
-    conflict = contact_sweep(ball, box(2, 2, 9, 1, 1, 1), path, curve_budget=128)
-    assert conflict["status"] != "no_nominal_overlap"

@@ -114,7 +114,7 @@ def _seating(spec, local, seats, fingers):
                 minimum_area_mm2=spec.support_mm2, assembly_source_modified=False)
 
 
-def assess_pose(spec, scene, owners, body_groups, stages, load, *, imprint=None):
+def assess_pose(spec, scene, owners, body_groups, stages, load):
     definitions, matrices, _, boxes = scene
     if load is None or not set(spec.paths) <= owners.keys() or spec.stage not in stages:
         raise ValueError("missing gripper occurrence, stage or STEP loader")
@@ -203,22 +203,10 @@ def assess_pose(spec, scene, owners, body_groups, stages, load, *, imprint=None)
         stroke["issues"].append("product_still_touching")
     directions = dict(zip(sliders, (-1, 1)))
     initial = [[v*directions.get(i, 0)*correction for v in axis] for i in mapping]
-    extra = {}
-    if imprint is not None:
-        from .finger_imprint import compare_imprints
-
-        if reasons:
-            raise ValueError("resolve gripper pose blockers before profiling fingers")
-        paths = {owners[k]: k for k in spec.fingers}
-        ordered = [paths[groups[i]] for i in sliders]
-        obstacles = [(k, j, box, body_groups[k][j]) for k, rows in boxes.items() if k != spec.product
-                     for j, box in enumerate(rows)]
-        extra["imprint"] = compare_imprints(imprint, spec, ordered, owners, matrices, installed, stages,
-                                             local, directions, tip, seat, stroke, obstacles, scene, load)
     return dict(stage=spec.stage, pose_at=spec.pose_at, offsets_mm=shifts, drive_copy=plan, drive=spec.drive,
                 stroke=stroke, seating=seat, pairs=pairs, initial_body_shifts_mm=initial,
                 axis_world=axis, pose_blockers=sorted(set(reasons)), status="review_required",
-                production_release=False, purchase_authorized=False, motion_authorized=False, **extra,
+                production_release=False, purchase_authorized=False, motion_authorized=False,
                 unresolved=["effective_grip_force_at_pressure_and_reach", "closing_stop_and_compliance",
                             "load_retention", "mount_and_fasteners", "continuous_motion"]
                            + (["required_seat_area"] if spec.support_mm2 is None else []))

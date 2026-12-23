@@ -19,26 +19,6 @@ class ClosureStudy(Strict):
                                  description="首次接触包围区间的最大宽度，仅作数值筛查")
 
 
-def _route_binding(report, anchor):
-    service = report["service"]
-    target = service["assumptions"]["operation_anchor"]
-    for route in report["scenarios"]:
-        if route["name"] not in service["routes"]:
-            continue
-        steps = {s["id"]: s for s in route["steps"]}
-        pending = [i for i, s in steps.items() if s["anchor"] == target]
-        seen = set()
-        while pending:
-            step = pending.pop()
-            if step not in seen:
-                seen.add(step)
-                pending.extend(steps[step]["after"])
-        if not any(steps[i]["anchor"] == anchor for i in seen):
-            raise ValueError("closure operation must be at or upstream of the service in every routed scenario")
-    return dict(operation_anchor=anchor, operation=report["paragraphs"][anchor], service_anchor=target,
-                service=report["paragraphs"][target], routes=service["routes"])
-
-
 def regions(intersection):
     from OCP.TopAbs import TopAbs_SOLID
     from OCP.TopExp import TopExp_Explorer
@@ -106,50 +86,3 @@ def _approach(moving, fixed, study, *, budget=16):
                     near_moving_mm=list(query.PointOnShape1(1).Coord()),
                     near_fixed_mm=list(query.PointOnShape2(1).Coord()))
     return dict(result, reason="distance_budget")
-
-
-def screen_closure(row, report, bodies, overlaps):
-    study = row.closure
-    binding = _route_binding(report, study.operation_anchor)
-    results = {}
-    fixed = bodies[-1]
-    for part, body in zip(row.variants, bodies[:-1], strict=True):
-        result = results[part.name] = _approach(body, fixed, study)
-        if result["status"] == "clear_to_saved_pose" and any(part.name in p["parts"] for p in overlaps):
-            result.update(status="unresolved", reason="contradicts_saved_intersection")
-        if study.separation_axis == "+Z" and result["status"] == "bracketed":
-            delta = result["first_contact_offset_mm"]
-            height = _bounds(body)[1][2]-_bounds(fixed)[0][2]
-            result.update(saved_top_from_base_mm=height, first_top_from_base_mm=[height+d for d in delta])
-    return dict(binding=binding, fixed=row.shared[0].name, variants=results,
-                process_state_verified=False, production_release=False, status="hold")
-
-
-def compare_probe_heights(row, layout, out):
-    """Show absolute readout errors even when a two-channel difference stays unchanged."""
-    study = layout["closure"]
-    q = row.probe
-    comparisons = out["closure_comparison"] = {}
-    if row.closure.separation_axis != "+Z" or row.rest.shared_contact != study["fixed"]:
-        return "closure_datum"
-    uncertainty = q.channel_error_mm + q.common_height_error_mm + q.differential_error_mm
-    issue = None
-    for name, trial in study["variants"].items():
-        if trial["status"] != "bracketed":
-            issue = issue or "closure_unresolved"
-            continue
-        low, high = trial["first_contact_offset_mm"]
-        site = out["selected"]["variants"][name]
-        flat, recess = site["flat_distance_mm"], site["recess_distance_mm"]
-        gap = flat-high-q.common_height_error_mm
-        # Consider either orientation at each channel, not just the flat-to-flat shift.
-        saved_band = [flat-uncertainty, recess+uncertainty]
-        first_band = [flat-high-uncertainty, recess-low+uncertainty]
-        comparisons[name] = dict(first_flat_mm=[flat-high, flat-low], first_recess_mm=[recess-high, recess-low],
-                                 unchanged_delta_mm=site["depth_mm"], minimum_gap_mm=gap,
-                                 outside_height_budget=low > q.common_height_error_mm,
-                                 saved_channel_band_mm=saved_band, first_channel_band_mm=first_band,
-                                 channel_separation_mm=saved_band[0]-first_band[1])
-        if gap < q.minimum_gap_mm:
-            issue = "closure_clearance"
-    return issue

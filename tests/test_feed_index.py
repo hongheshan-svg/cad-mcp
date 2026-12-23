@@ -4,7 +4,6 @@ import pytest
 pytest.importorskip("OCP")
 from pydantic import ValidationError
 
-from cadmcp.feed_index import FeedIndex, _pin_trial
 from cadmcp.learn.slot_bridge import _box
 from test_trial_feed_seat import scene
 

@@ -51,18 +51,12 @@ def test_direct_and_missing_drawing_keep_reviewers_and_original(svc, monkeypatch
     assert result["ok"] and svc._models()["StandSleeve_DRW"].spec.title_block["designer"] == "AI"
 
 
-def test_brief_and_batch_stamp_assembly_and_parts_before_scheduling(svc, monkeypatch):
+def test_batch_stamps_assembly_and_parts_before_scheduling(svc, monkeypatch):
     monkeypatch.setattr(server, "_svc", svc)
-    request, jobs, template = project()
+    _, jobs, template = project()
     template.drawing.title_block["designer"] = "historical"
     jobs[0].drawing.title_block["designer"] = "CADMCP"
     del jobs[1].drawing.title_block["designer"]
-    result = retired.cad_compile_project_brief(request, jobs, template)
-    assert result["ok"] and result["assembly_drawing"]["title_block"]["designer"] == "AI"
-    assert all(row["drawing"]["title_block"]["designer"] == "AI" for row in result["jobs"])
-    assert result["assembly_review"]["size_mm"] == [136, 40, 50]
-    assert [row["qty"] for row in result["assembly_review"]["bom"]] == [1, 2]
-
     def capture(service, items, asm, sheet, **kwargs):
         return {"ok": True, "authors": [s.title_block["designer"] for s in [sheet, *(j.drawing for j in items)]]}
 

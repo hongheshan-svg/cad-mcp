@@ -1,15 +1,13 @@
 """Resolve authorised local inputs without starting a CAD or Office process."""
 import hashlib
 import json
-import math
 from pathlib import Path
 from xml.etree.ElementTree import ParseError
 from zipfile import BadZipFile
 
-
 from ..changeset import _sha256
 from ..errors import CadError, CHECKS_NOT_PASSED, DOC_NOT_FOUND, SPEC_INVALID
-from ..station_input import compile_station_input, read_slides
+from ..station_input import read_slides
 from .thread_review import _source_path
 
 
@@ -165,16 +163,13 @@ def file_learning(policy, request):
         raise CadError(SPEC_INVALID, str(exc)) from exc
 
 
-def translation_cycle(policy, request, *, imprint=None):
+def translation_cycle(policy, request):
     from ..translation_cycle import plan_translation_cycle
 
     checked = {}
     try:
         snapshot = _installed_snapshot(policy, request, checked=checked, max_files=4096)
-        result = plan_translation_cycle(request, snapshot, load=lambda ref: _part_export(policy, ref), imprint=imprint)
-        if imprint is not None:
-            result = dict(assembly_sha256=request.assembly_sha256, structure_sha256=request.structure_sha256,
-                          configuration=request.configuration, **result["gripper_trial"]["imprint"])
+        result = plan_translation_cycle(request, snapshot, load=lambda ref: _part_export(policy, ref))
         for path, (state, _) in checked.items():
             _check(_file_state(path) == state, "native reference changed during motion screening")
         return dict(result, native_files_checked=len(checked))
@@ -204,82 +199,6 @@ def assembly_learning(policy, request):
         raise CadError(DOC_NOT_FOUND, "cannot read layout or native reference") from exc
     except (ValueError, KeyError, AttributeError, IndexError, TypeError, ArithmeticError, RuntimeError) as exc:
         raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-def hex_key(policy, request):
-    from ..hex_key import plan_hex_key
-
-    return _installed_joint(policy, request, plan_hex_key)
-
-
-def _installed_joint(policy, request, review):
-    checked = {}
-    try:
-        snapshot = _installed_snapshot(policy, request, checked=checked, max_files=4096)
-        result = review(request, snapshot, lambda ref: _part_export(policy, ref))
-        for path, (state, _) in checked.items():
-            _check(_file_state(path) == state, "native reference changed during joint review")
-        return dict(result, native_files_checked=len(checked))
-    except ImportError as exc:
-        from ..errors import CAPABILITY_UNSUPPORTED
-        raise CadError(CAPABILITY_UNSUPPORTED, "STEP joint checks require offline geometry support") from exc
-    except OSError as exc:
-        raise CadError(DOC_NOT_FOUND, "cannot read joint or assembly references") from exc
-    except (ValueError, KeyError, AttributeError, IndexError, TypeError, ArithmeticError, RuntimeError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-def _jaw_scene(policy, route):
-    from ..learn.step_leaf import _measure
-    from ..learn.step_pair import _read
-
-    def route_part(item):
-        data = _part_export(policy, item.source)
-        if item.bodies == 1:
-            return _read(data)
-        bodies = []
-        _measure(item.bodies, data, _capture=bodies)
-        return bodies
-
-    obstacles = {k: route_part(v) for k, v in route.obstacles.items()}
-    members = ({k: route_part(v) for k, v in route.mechanism.members.items()} if route.mechanism else None)
-    return obstacles, members
-
-
-def parallel_jaws(policy, request):
-    from ..jaw_fit import design_jaws, verify_jaws
-    from ..learn.step_leaf import _measure
-    from ..learn.step_pair import _read
-
-    def read_export(source):
-        return _part_export(policy, source)
-
-    try:
-        solids = []
-        _measure(3, read_export(request.drive), _capture=solids)
-        observed = _read(read_export(request.observation.finger)) if request.observation else None
-        products = {k: _read(read_export(item.source)) for k, item in
-                    (request.pickup.products.items() if request.pickup else ())}
-        report = design_jaws(request, solids, observed, products=products)
-        if capture := request.readback:
-            verify_jaws(request, report, solids, _read(read_export(capture.finger)),
-                        _guide_records(policy, capture), products=products)
-        if request.contact and (capture := request.contact.readback):
-            from ..jaw_contact import verify_contact
-            moved = []
-            _measure(3, read_export(capture.drive), _capture=moved)
-            route = request.contact.route
-
-            obstacles, members = _jaw_scene(policy, route) if route else (None, None)
-            verify_contact(request, report, solids, moved, _read(read_export(capture.finger)),
-                           _read(read_export(capture.product)), products[request.contact.product],
-                           _guide_records(policy, capture), obstacles=obstacles, members=members)
-        return report
-    except ImportError as exc:
-        from ..errors import CAPABILITY_UNSUPPORTED
-        raise CadError(CAPABILITY_UNSUPPORTED, "STEP inspection requires Open CASCADE") from exc
-    except (ValueError, RuntimeError, KeyError, TypeError, IndexError) as exc:
-        raise CadError(CHECKS_NOT_PASSED, str(exc)) from exc
 
 
 def mounting_seats(policy, source, access=None):
@@ -389,401 +308,6 @@ def _screw_study(policy, study, evaluate, candidate=None, *, interference=None):
         raise CadError(SPEC_INVALID, f"invalid screw study or assembly structure: {exc}") from exc
 
 
-def _product(policy, path, row, digest):
-    if not isinstance(row, dict) or not isinstance(row.get("readback_snapshot"), dict):
-        raise ValueError("expected a saved SolidWorks survey record")
-    proof = row["readback_snapshot"]
-    assembly = path.suffix.lower() == ".sldasm"
-    _check(row.get("source") == "solidworks" and row.get("status") == "ok" and not row.get("errors")
-           and row.get("kind") == ("assembly" if assembly else "part")
-           and row.get("name") == path.stem and proof.get("source_sha256") == digest
-           and row.get("size") == path.stat().st_size and _sha256(path) == digest,
-           "product and saved readback disagree")
-    sizes = row.get("bbox_mm")
-    _check(isinstance(sizes, list) and len(sizes) == 3
-           and all(type(v) in (int, float) and math.isfinite(v) and v > 0 for v in sizes),
-           "missing product envelope")
-    result = dict(model=path.stem, configuration=row.get("configuration"), saved_bbox_mm=sizes,
-                  components=[], sha256=digest, configuration_verified=False)
-    if not assembly:
-        _check(proof.get("method") == "standalone_part", "requires standalone part readback")
-        if not isinstance(result["configuration"], str) or not result["configuration"].strip():
-            result["configuration"] = "未核实"
-        return result
-    loaded = proof.get("loaded_part_sha256")
-    components = row.get("components")
-    _check(proof.get("method") == "flat_assembly_mirror" and row.get("unresolved_references") == []
-           and isinstance(loaded, dict) and isinstance(components, list) and 0 < len(components) <= 2048
-           and isinstance(row.get("configuration"), str) and row["configuration"].strip(),
-           "requires resolved flat assembly readback")
-    used, names = set(), set()
-    roots = [*policy.read_allow, policy.workspace_root, policy.release_root]
-    for item in components:
-        _check(isinstance(item, dict) and item.get("suppressed") is False
-               and all(isinstance(item.get(k), str) and item[k].strip() for k in ("file", "name", "configuration"))
-               and item["name"] not in names and item["file"] in loaded, "ambiguous or inactive component")
-        file = item["file"]
-        if file not in used:
-            # A snapshot is data, not permission to probe arbitrary network shares.
-            raw = Path(file)
-            _check(raw.is_absolute() and ".." not in raw.parts
-                   and any(raw == root or root in raw.parents for root in roots),
-                   "component outside authorised source roots")
-            child = _source_path(policy, file, (".sldprt",))
-            _check(_sha256(child) == loaded[file], "product component changed")
-            used.add(file)
-        names.add(item["name"])
-        result["components"].append(dict(occurrence=item["name"], model=Path(file).stem,
-                                         configuration=item["configuration"], sha256=loaded[file]))
-    _check(used == set(loaded) == set(row.get("references") or []), "unaccounted product references")
-    return result
-
-
-def _stack_capture(policy, capture, inputs):
-    from ..learn.screw_routes import flat_parts
-    from ..learn.step_scene import _StepSources
-
-    record = _source_path(policy, capture.structure, (".json",))
-    snapshot = json.loads(_bytes(record, 8 << 20, capture.structure_sha256))
-    if not isinstance(snapshot, dict):
-        raise ValueError("expected structure record")
-    assembly, parts = flat_parts(snapshot, capture.configuration, capture.assembly_sha256)
-    digests = snapshot["native_sha256"]
-    expected = {capture.board_native_sha256, capture.riser_native_sha256, capture.assembly_sha256}
-    gauge_step = None
-    if gauge := capture.gauge:
-        expected.add(gauge.native_sha256)
-        path = _source_path(policy, gauge.step, (".step", ".stp"))
-        inputs.append((path, gauge.step_sha256))
-        gauge_step = _StepSources()[path, gauge.step_sha256]
-    rest_step = None
-    if rest := capture.rest:
-        expected.add(rest.native_sha256)
-        path = _source_path(policy, rest.step, (".step", ".stp"))
-        inputs.append((path, rest.step_sha256))
-        rest_step = _StepSources()[path, rest.step_sha256]
-    if (len(expected) != 3 + int(bool(gauge)) + int(bool(rest))
-            or len(digests) != len(expected) or set(digests.values()) != expected):
-        raise ValueError("expected one assembly and one unique file per part")
-    inputs.append((record, capture.structure_sha256))
-    for path, digest in digests.items():
-        inputs.append((_source_path(policy, path, (".sldasm",) if path == assembly else (".sldprt",)), digest))
-    step = _source_path(policy, capture.riser_step, (".step", ".stp"))
-    inputs.append((step, capture.riser_step_sha256))
-    return _StepSources()[step, capture.riser_step_sha256], parts, digests, gauge_step, rest_step
-
-
-def _axis_capture(policy, drive, inputs, adapter_export):
-    from ..learn.screw_routes import flat_parts
-    from ..learn.step_scene import _StepSources
-
-    capture = drive.trial.capture
-    record = _source_path(policy, capture.structure, (".json",))
-    snapshot = json.loads(_bytes(record, 8 << 20, capture.structure_sha256))
-    inputs.append((record, capture.structure_sha256))
-    assembly, parts = flat_parts(snapshot, capture.configuration, capture.assembly_sha256)
-    inputs.append((_source_path(policy, assembly, (".sldasm",)), capture.assembly_sha256))
-    exports = {k: getattr(capture, k) for k in ("carriage", "adapter", "tool")}
-    identities = {(path, config, snapshot["native_sha256"][path]) for path, config, _ in parts.values()}
-    if (len(parts) != 3 or len({d for _, _, d in identities}) != 3 or
-            identities != {(e.native, e.configuration, e.native_sha256) for e in exports.values()}):
-        raise ValueError("expected all three distinct native interface components")
-    solids = {}
-    for key, item in exports.items():
-        native = _source_path(policy, item.native, (".sldprt",))
-        step = _source_path(policy, item.step, (".step", ".stp"))
-        inputs.extend([(native, item.native_sha256), (step, item.sha256)])
-        if key == "adapter":
-            built = drive.adapter.built
-            if item.sha256 != built.sha256 or step != _source_path(policy, built.file, (".step", ".stp")):
-                raise ValueError("adapter export differs from assembly capture")
-            solids[key] = adapter_export
-        else:
-            solids[key] = _StepSources()[step, item.sha256]
-    return parts, solids
-
-
-def _register_rows(policy, request, report, snapshot, model):
-    from ..learn.step_scene import _StepSources
-    from ..learn.step_shoulders import _LIMIT
-    from ..line_plan import register_observation, registration_scope
-
-    obs = request.service.observation
-    study = obs.registration
-    sources = [(_source_path(policy, obs.module_model, (".sldasm", ".sldprt")), study.module_sha256)]
-    parts = [study.plate, study.support]
-    if study.work_seat:
-        parts.append(study.work_seat)
-    if study.work_contact:
-        parts.append(study.work_contact)
-    for part in parts:
-        sources.append((_source_path(policy, part.model, (".sldprt",)), part.native_sha256))
-    if ref := study.contact_hardware:
-        hardware_path = _source_path(policy, ref.model, (".sldprt",))
-        sources.append((hardware_path, ref.native_sha256))
-    _check(all(_sha256(path) == digest for path, digest in sources), "registered component digest changed")
-    scope = registration_scope(request, report, snapshot)
-    saved = None
-    if study.saved_parent_sha256:
-        from ..adapters.solidworks.saved_poses import cross_check
-
-        index, modules, posts, base, seat, contacts, hardware = scope
-        data = snapshot[obs.section] if obs.section else snapshot
-        if not obs.parent or data.get("configurations") != [obs.configuration]:
-            raise ValueError("saved pose comparison needs a parent and a single root configuration")
-        parent = _source_path(policy, index[obs.parent]["loaded"], (".sldasm",))
-        if parent == model or study.saved_parent_sha256 == obs.assembly_sha256:
-            raise ValueError("expected separate parent and root assemblies")
-        sources.append((parent, study.saved_parent_sha256))
-        selected = [*modules, *posts, base, *contacts.values(), *hardware]
-        if seat:
-            selected.append(seat)
-        saved = cross_check(model, parent, obs.parent, index, selected,
-                            lambda path, digest: _bytes(path, 256 << 20, digest),
-                            obs.assembly_sha256, study.saved_parent_sha256,
-                            hardware=(hardware, hardware_path, study.contact_hardware.native_sha256)
-                            if hardware else None)
-
-    def step(item):
-        path = _source_path(policy, item.file, (".step", ".stp"))
-        sources.append((path, item.sha256))
-        return _bytes(path, _LIMIT, item.sha256)
-
-    def readback(spec):
-        if not spec or not spec.built:
-            return None
-        export = spec.built
-        key = _source_path(policy, export.file, (".step", ".stp")), export.sha256
-        sources.append(key)
-        return _StepSources()[key]
-
-    seat_data = step(study.work_seat.step) if study.work_seat else None
-    contact_data = step(study.work_contact.step) if study.work_contact else None
-    register_observation(request, report, scope, step(study.plate.step), step(study.support.step),
-                         readback(study.gauge), saved, seat_data, contact_data, readback(study.contact_panel),
-                         step(study.contact_hardware.step) if study.contact_hardware else None)
-    return sources
-
-
-def process_line(policy, request):
-    from ..line_plan import plan_process_line
-
-    process = _source_path(policy, request.process, (".pptx",))
-    try:
-        rows, draft = read_slides(_bytes(process, 128 << 20, request.process_sha256),
-                                  request.pages, request.flow_diagram)
-        snapshot = None
-        observation = request.service and request.service.observation
-        if observation:
-            model = _source_path(policy, observation.assembly, (".sldasm",))
-            record = _source_path(policy, observation.snapshot, (".json",))
-            _check(_sha256(model) == observation.assembly_sha256, "observed assembly digest changed")
-            snapshot = json.loads(_bytes(record, 32 << 20, observation.snapshot_sha256))
-        report = plan_process_line(request, rows, draft, snapshot=snapshot)
-        if observation and observation.registration:
-            registered = _register_rows(policy, request, report, snapshot, model)
-        if request.board:
-            from ..learn.step_scene import _StepSources
-            from ..learn.step_shoulders import _LIMIT
-            from ..module_board import measure_end, plan_board
-
-            inputs = []
-            ends = []
-            adapter_export = None
-            if drive := request.board.drive:
-                from ..row_drive import choose_drive, finish_drive
-
-                measured = {}
-                mounts_by_hash = {}
-
-                def measure_mount(face):
-                    path = _source_path(policy, face.file, (".step", ".stp"))
-                    key = (path, face.sha256, face.outward)
-                    if key not in measured:
-                        inputs.append((path, face.sha256))
-                        raw = _bytes(path, _LIMIT, face.sha256)
-                        measured[key] = measure_end(raw, face.outward)
-                        if drive.transfer and face.sha256 not in mounts_by_hash:
-                            from ..learn.step_pair import _read
-                            mounts_by_hash[face.sha256] = _read(raw)
-                    return measured[key]
-
-                report["drive_interfaces"] = dict(
-                    tool=measure_mount(drive.adapter.tool),
-                    carriages={model: measure_mount(spec.carriage) for model, spec in drive.ratings.items()})
-                if check := drive.adapter.built:
-                    path = _source_path(policy, check.file, (".step", ".stp"))
-                    adapter_export = _StepSources()[path, check.sha256]
-                    inputs.append((path, check.sha256))
-            if request.board.stack and len(request.board.interfaces) != 1:
-                raise ValueError("select one complete riser reference per trial")
-            for ref in request.board.interfaces:
-                part = _source_path(policy, ref.file, (".step", ".stp"))
-                data = _bytes(part, _LIMIT, ref.sha256)
-                ends.append(measure_end(data, ref.outward))
-                inputs.append((part, ref.sha256))
-            solid = None
-            if built := request.board.built:
-                path = _source_path(policy, built.file, (".step", ".stp"))
-                solid = _StepSources()[path, built.sha256]
-                inputs.append((path, built.sha256))
-            planned = request
-            if row := request.board.product_row:
-                from ..product_row import resolve_product_row
-
-                sources = [(_source_path(policy, part.file, (".step", ".stp")), part.sha256)
-                           for part in row.variants + row.shared]
-                inputs.extend(sources)
-                geometry = None
-                if drive and drive.transfer:
-                    from ..row_transfer import TransferGeometry
-
-                    steps = [(_source_path(policy, item.file, (".step", ".stp")), item.sha256)
-                             for item in drive.transfer.sources()]
-                    inputs.extend(steps)
-                    geometry = TransferGeometry(request.board, [path for path, _ in steps], mounts_by_hash)
-                planned = resolve_product_row(request, report, ends, [path for path, _ in sources], geometry=geometry)
-            if planned is not None:
-                plan_board(planned, report, ends, solid)
-                if drive and report["jobs"] and not row:
-                    if not choose_drive(planned, report, [("fixed", report["board"]["pitch_mm"], planned.board.active)]):
-                        report["jobs"] = []
-                        report["board"]["issues"].append("drive_selection")
-            stack = planned.board.stack if planned is not None else None
-            retry_depth = (stack and stack.fastening and stack.fastening.alternative_thicknesses_mm
-                           and report["board"]["issues"] == ["seat_depth"])
-            if stack and (report["jobs"] or retry_depth):
-                from ..riser_stack import plan_stack
-
-                capture = request.board.stack.capture
-                observed = _stack_capture(policy, capture, inputs) if capture else None
-                sample = neighbors = None
-                if stack.fastening and (cap := stack.fastening.sample):
-                    path = _source_path(policy, cap.file, (".step", ".stp"))
-                    sample = _StepSources()[path, cap.sha256]
-                    inputs.append((path, cap.sha256))
-                    if cap.tools and cap.tools.scene:
-                        from ..learn.step_scene import _Placed
-
-                        neighbors = _Placed(_StepSources())
-                        for part in cap.tools.scene.neighbors:
-                            key = (_source_path(policy, part.file, (".step", ".stp")), part.sha256)
-                            inputs.append(key)
-                            neighbors.sources[part.id] = (key, part.pose)
-                plan_stack(planned, report, data, observed, built=solid, sample=sample, neighbors=neighbors)
-                if row and row.probe and report["jobs"]:
-                    from ..row_probe import plan_probe
-
-                    exported = None
-                    if check := row.probe.built:
-                        path = _source_path(policy, check.file, (".step", ".stp"))
-                        exported = _StepSources()[path, check.sha256]
-                        inputs.append((path, check.sha256))
-                    bridge = None
-                    if row.probe.seating and (check := row.probe.seating.built):
-                        path = _source_path(policy, check.file, (".step", ".stp"))
-                        bridge = _StepSources()[path, check.sha256]
-                        inputs.append((path, check.sha256))
-                    plan_probe(planned, report, [path for path, _ in sources], exported,
-                               rest_export=observed[4] if observed else None, bridge_export=bridge)
-                    if row.probe.registration and report["probe"]["issues"]:
-                        report["stack"]["issues"].append("registration_pair")
-                        report["jobs"] = []
-                        report.pop("assembly", None)
-                        report.pop("assembly_drawing", None)
-            if drive and report["jobs"]:
-                mounts = None
-                if adapter_export is not None or drive.trial:
-                    selected = drive.ratings[report["drive"]["selected"]]
-                    mounts = [_StepSources()[_source_path(policy, face.file, (".step", ".stp")), face.sha256]
-                              for face in (drive.adapter.tool, selected.carriage)]
-                finish_drive(planned, report, adapter_export, mounts)
-                if drive.trial and not report["drive"]["issues"]:
-                    from ..axis_trial import plan_trial
-
-                    capture = _axis_capture(policy, drive, inputs, adapter_export) if drive.trial.capture else None
-                    plan_trial(planned, report, mounts, capture)
-            _check(all(_sha256(f) == digest for f, digest in inputs), "board source changed during planning")
-        if observation:
-            if observation.registration:
-                _check(all(_sha256(path) == digest for path, digest in registered), "registered source changed")
-            _check(_sha256(model) == observation.assembly_sha256 and _sha256(record) == observation.snapshot_sha256,
-                   "module observation changed during planning")
-        _check(_sha256(process) == request.process_sha256, "process changed during planning")
-        return report
-    except OSError as exc:
-        raise CadError(DOC_NOT_FOUND, "cannot read process or module interface") from exc
-    except ImportError as exc:
-        from ..errors import CAPABILITY_UNSUPPORTED
-        raise CadError(CAPABILITY_UNSUPPORTED, "module board requires offline STEP geometry support") from exc
-    except (ValueError, KeyError, IndexError, TypeError, AttributeError, RuntimeError, ParseError, BadZipFile, ArithmeticError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-def _registered_part(policy, ref):
-    from ..learn.step_scene import _StepSources
-
-    native = _source_path(policy, ref.native, (".sldprt",))
-    _check(_sha256(native) == ref.native_sha256, "native component changed")
-    return _StepSources()[_source_path(policy, ref.step, (".step", ".stp")), ref.sha256]
-
-
-def _guide_records(policy, capture, *, component_count=None):
-    guides = {}
-    for field in ("structure", "interference"):
-        path = _source_path(policy, getattr(capture, field), (".json",))
-        item = json.loads(_bytes(path, 8 << 20, getattr(capture, field+"_sha256")))
-        _check(isinstance(item, dict), "expected a guide assembly record")
-        guides[field] = item
-    hashes = guides["structure"].get("native_sha256")
-    sizes = range(3, 7) if component_count is None else (1+component_count,)
-    _check(isinstance(hashes, dict) and len(hashes) in sizes, "expected a guide assembly and its references")
-    for name, digest in hashes.items():
-        path = _source_path(policy, name, (".sldasm", ".sldprt"))
-        _check(_sha256(path) == digest, "guide assembly file changed")
-    return guides
-
-
-def guide_travel(policy, request, substitution=None):
-    from ..learn.guide_travel import check_guide_travel, diagnostic_trial, evaluate_correction, evaluate_profile
-
-    try:
-        pair = {k: _registered_part(policy, getattr(request, k)) for k in ("block", "rail")}
-        if request.profile_check:
-            from OCP.BRepBuilderAPI import BRepBuilderAPI_Copy
-
-            profile_pair = {k: BRepBuilderAPI_Copy(s).Shape() for k, s in pair.items()}
-        result = check_guide_travel(**pair, start=request.start_mm, stop=request.stop_mm,
-                                    reserve=request.end_reserve_mm)
-        if request.correction:
-            evaluate_correction(request, result, **pair)
-        if request.profile_check:
-            evaluate_profile(request, result, **profile_pair)
-        if request.trial_no:
-            records = _guide_records(policy, request.readback) if request.readback else {}
-            diagnostic_trial(request, result, records)
-        if substitution:
-            from ..guide_substitution import substitute
-
-            choices = {name: (_registered_part(policy, choice.block), _registered_part(policy, choice.rail))
-                       for name, choice in substitution.choices.items()}
-            fit = substitution.refit
-            prior = _registered_part(policy, fit.prior) if fit else None
-            local = _registered_part(policy, fit.saved) if fit and fit.saved else None
-            checks = {k: _guide_records(policy, getattr(fit, k), component_count=3)
-                      for k in ("start", "stop") if fit and getattr(fit, k)}
-            result["substitution"] = substitute(request, substitution, pair, choices, prior, local, checks)
-        return dict(result, basis=request.basis, sources={
-            k: getattr(request, k).model_dump(exclude={"native", "step"}) for k in pair})
-    except OSError as exc:
-        raise CadError(DOC_NOT_FOUND, "cannot read guide components") from exc
-    except ImportError as exc:
-        from ..errors import CAPABILITY_UNSUPPORTED
-        raise CadError(CAPABILITY_UNSUPPORTED, "guide travel requires offline geometry support") from exc
-    except (ValueError, KeyError, IndexError, TypeError, AttributeError, RuntimeError, ArithmeticError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
 def product_family(policy, request):
     from ..model_payload import NativePayload
     from ..product_family import plan_family
@@ -819,17 +343,12 @@ def product_family(policy, request):
         raise CadError(SPEC_INVALID, str(exc)) from exc
 
 
-def intake(policy, product, process, snapshot, request):
-    try:
-        source = _source_path(policy, product, (".sldprt", ".sldasm"))
-        slides = _source_path(policy, process, (".pptx",))
-        record = _source_path(policy, snapshot, (".json",))
-        row = json.loads(_bytes(record, 8 << 20, request.snapshot_sha256))
-        info = _product(policy, source, row, request.product_sha256)
-        paragraphs, draft = read_slides(_bytes(slides, 128 << 20, request.process_sha256),
-                                        request.pages, request.flow_diagram)
-        return compile_station_input(request, info, paragraphs, draft)
-    except OSError as exc:
-        raise CadError(DOC_NOT_FOUND, "cannot read station source") from exc
-    except (ValueError, TypeError, RuntimeError, ParseError, BadZipFile, OverflowError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
+def _encoded(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, allow_nan=False, separators=(",", ":")).encode()
+
+
+def _unique(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("duplicate JSON key")
+    return obj

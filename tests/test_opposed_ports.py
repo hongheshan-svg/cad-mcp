@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from cadmcp.opposed_ports import OpposedPorts, PortCoupon, ThreadedCup, plan_coupon, port_check
+from cadmcp.opposed_ports import OpposedPorts, ThreadedCup, port_check
 
 
 def ends():
@@ -39,21 +39,6 @@ def test_coarse_and_fine_are_incompatible():
     data["rear"]["male_thread"] = "M8x1"
     with pytest.raises(ValidationError, match="same thread"):
         OpposedPorts(**data)
-
-
-def test_coupon_is_only_a_digital_trial():
-    data = dict(project="Test", part_no="P", revision="A", material="AL6061", length_mm=48,
-                width_mm=30, pitch_mm=14, edge_reserve_mm=3, position_error_mm=.2,
-                stock_mm=[8, 10, 12, 15], ports=ends())
-    result = plan_coupon(PortCoupon(**data))
-    assert [row["minimum_gap_mm"] for row in result["checks"]] == [-1.8, .2, 2.2, 5.2]
-    assert result["selected_mm"] == 12 and result["pilot_mm"] == 4.2
-    job, = result["jobs"]
-    assert job["part"]["features"][0]["size"] == "M5"
-    assert job["drawing"]["title_block"]["designer"] == "AI"
-    assert not any(result[k] for k in ("production_release", "purchase_authorized", "lifting_verified"))
-    for change in (dict(stock_mm=[8, 10]), dict(pitch_mm=12), dict(width_mm=12)):
-        assert not plan_coupon(PortCoupon(**{**data, **change}))["jobs"]
 
 
 def test_joint_report_bound_to_catalog_item():

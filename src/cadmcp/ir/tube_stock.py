@@ -13,23 +13,6 @@ def tangent_gap(profile, face, u, radius):
     return span/2-section["corner_radius"]-abs(u)-radius
 
 
-def clearances(part):
-    rows = []
-    for h in part.holes:
-        for i in h.instances:
-            u, z = i.uv
-            radius = h.drill/2
-            others = [(math.dist(i.uv, j.uv)-radius-other.drill/2, other.name, j.index)
-                      for other in part.holes if other.face == h.face for j in other.instances if i is not j]
-            nearest = min(others, default=None)
-            rows.append(dict(group=h.name, index=i.index, face=h.face, uv_mm=i.uv,
-                             bend_mm=tangent_gap(part.profile, h.face, u, radius),
-                             start_mm=z-radius, end_mm=part.thickness-z-radius,
-                             web_mm=nearest[0] if nearest else None,
-                             neighbor=dict(group=nearest[1], index=nearest[2]) if nearest else None))
-    return rows
-
-
 def tube_volume(spec, outer, length, pockets, holes):
     if (spec.base.type != "extrude" or spec.gear or spec.casting or len(pockets) != 1
             or not spec.features or spec.features[0].feature != "pocket"

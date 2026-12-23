@@ -9,7 +9,7 @@ from cadmcp.learn.channel_export import _solid
 from cadmcp.learn.slot_bridge import _box
 from cadmcp.learn.step_change import _cut_shape, _difference
 from cadmcp.learn.step_leaf import _measure
-from cadmcp.learn.step_pair import _mounted, _read, _volume, _write_step
+from cadmcp.learn.step_pair import _mounted, _volume, _write_step
 from cadmcp.learn.step_shoulders import _parse
 
 pytest.importorskip("OCP")
@@ -50,30 +50,6 @@ def stock():
     return source, before, target, centers
 
 
-def test_ordinary_writer_used_when_reopen_is_exact(stock, monkeypatch):
-    source, before, target, centers = stock
-    monkeypatch.setattr(access, "restore_first_precision", lambda *_: pytest.fail("unnecessary fallback"))
-    data = access.write_access_step(source, before, target, centers, 12.)
-    assert b"PRIVATE_LABEL" not in data and _difference(target, _read(data))["same_solid"]
-
-
-def test_fallback_restores_only_precision_and_rechecks_geometry(stock, monkeypatch):
-    source, before, target, centers = stock
-    calls = []
-
-    def flaky(data):
-        calls.append(precisions(data)[0])
-        return _read(data) if len(calls) > 1 else before
-
-    monkeypatch.setattr(access, "_read", flaky)
-    data = access.write_access_step(source, before, target, centers, 12.)
-    assert len(calls) == 2 and calls[0] != calls[1] == b"2.5E-2"
-    assert b"PRIVATE_LABEL" not in data and _difference(target, _read(data))["same_solid"]
-    monkeypatch.setattr(access, "_write_step", lambda _: _write_step(before))
-    with pytest.raises(ValueError, match="changed"):
-        access.write_access_step(source, before, target, centers, 12.)
-
-
 def test_first_component_only_preserves_different_placement_and_cuts(stock):
     source, _, target, _ = stock
     placed = _mounted(target, translate(1., 3., 5.)[:3], copy=False)
@@ -97,24 +73,3 @@ def test_ambiguous_source_or_units_are_rejected(stock):
     repeated = _mounted(target, translate(100., 0., 0.)[:3], copy=False)
     with pytest.raises(ValueError, match="shared first"):
         access.restore_first_precision(source, compound(target, repeated))
-
-
-@pytest.mark.parametrize("defect", ["wrong_stock", "offset", "duplicate", "diameter", "omission", "extra_cut"])
-def test_rejects_equal_count_wrong_cuts_or_unregistered_stock(stock, defect):
-    source, before, target, centers = stock
-    centers = list(centers)
-    diameter = 12.
-    if defect == "wrong_stock":
-        source = _write_step(target)
-    elif defect == "offset":
-        centers[0] = (-20., -6.9)
-    elif defect == "duplicate":
-        centers[0] = centers[1]
-    elif defect == "diameter":
-        diameter = 12.01
-    elif defect == "omission":
-        centers.pop()
-    elif defect == "extra_cut":
-        target = _solid(_cut_shape(target, _box(0., 1., 0., 1., 4.99, 5.1)))
-    with pytest.raises(ValueError):
-        access.write_access_step(source, before, target, centers, diameter)

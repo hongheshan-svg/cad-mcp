@@ -96,46 +96,6 @@ def _hex_land(face):
     return dict(center_mm=center, inner_mm=2*inner, outer_mm=2*flat, boundary="inscribed_hexagon")
 
 
-def measure_flat_washer(data):
-    """Accept only a straight annulus with two complete, coaxial, flat lands."""
-    from OCP.BRepAdaptor import BRepAdaptor_Surface
-    from OCP.GeomAbs import GeomAbs_Cylinder, GeomAbs_Plane
-    from OCP.TopAbs import TopAbs_FACE
-    from OCP.TopoDS import TopoDS
-
-    solid = _read(data)
-    ends, walls = [], []
-    for face in _walk(solid, TopAbs_FACE):
-        surf = BRepAdaptor_Surface(TopoDS.Face(face))
-        if surf.GetType() == GeomAbs_Plane and (ring := _annulus(face)):
-            ends.append(ring)
-        elif surf.GetType() == GeomAbs_Cylinder:
-            walls.append(surf.Cylinder())
-        else:
-            raise ValueError("expected an unbroken flat washer without bevels or recesses")
-    if len(ends) != 2:
-        raise ValueError("expected two flat washer lands")
-    a, b = ends
-    vector = _sub(b["center_mm"], a["center_mm"])
-    height = math.hypot(*vector)
-    inner, outer = a["inner_mm"], a["outer_mm"]
-    if (height <= _EPS or abs(inner-b["inner_mm"]) > _EPS or abs(outer-b["outer_mm"]) > _EPS):
-        raise ValueError("washer end sizes differ")
-    axis = [v/height for v in vector]
-    for wall in walls:
-        diameter = 2*wall.Radius()
-        offset = _sub(wall.Location().Coord(), a["center_mm"])
-        if (min(abs(diameter-inner), abs(diameter-outer)) > _EPS
-                or math.hypot(*_cross(axis, offset)) > _EPS
-                or math.hypot(*_cross(axis, wall.Axis().Direction().Coord())) > 1e-7):
-            raise ValueError("washer wall not concentric with both lands")
-    volume = math.pi*(outer**2-inner**2)*height/4
-    if not walls or not math.isclose(_volume(solid), volume, rel_tol=1e-7):
-        raise ValueError("incomplete washer volume")
-    return dict(sha256=hashlib.sha256(data).hexdigest(), inner_mm=inner, outer_mm=outer,
-                height_mm=height, center_mm=a["center_mm"], axis=axis, volume_mm3=volume)
-
-
 def _full_flats(faces, flats, center, axis, low, high, half):
     """Find common axial bands clear of every trim inside the nominal flats."""
     from OCP.BRep import BRep_Tool
@@ -272,14 +232,6 @@ def _features(body, *, opposed=False):
     bands = _full_flats(faces, flats, center, axis, low, high, half)
     return _mounted(body, transform), lands, 2*radius, inner, outer, common, bands
 
-
-def measure_opposed(data):
-    """A two-flat body may have a different axial datum from the hex catalog."""
-    local, _, drive, _, outer, span, bands = _features(_read(data), opposed=True)
-    low, high = _bounds(local)
-    return dict(sha256=hashlib.sha256(data).hexdigest(), across_mm=drive, stock_mm=max(outer),
-                axial_bounds_mm=[low[2], high[2]], flat_bands=bands, wrench_span_upper_mm=span,
-                production_release=False, thread_verified=False, tool_fit_verified=False)
 
 def _cylinder(lo, hi, diameter):
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder

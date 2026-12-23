@@ -32,13 +32,6 @@ def test_cost_never_rescues_insufficient_support_or_clearance():
     solid = resolve_part(job.part)
     assert solid.shaft_steps == [(46, 22)]
     assert solid.shaft_bores[0]["through"] and solid.shaft_bores[0]["d"] == 9
-    brief, jobs, assembly = project(height=req.target_mm, pitch=84, thickness=req.stack_mm, revision=req.revision)
-    jobs[1] = job
-    plan = retired.cad_compile_project_brief(brief, jobs, assembly)
-    assert plan["trace"][req.model]["job_sha256"] == result["job_sha256"]
-    brief.inputs["height"].value_mm += 1
-    changed = retired.cad_compile_project_brief(brief, jobs, assembly)
-    assert changed["trace"][req.model]["job_sha256"] != result["job_sha256"]
 
 
 def test_order_and_trace():

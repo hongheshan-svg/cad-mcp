@@ -1,5 +1,4 @@
 """Read the SolidWorks component hierarchy in its referenced configurations."""
-from collections import Counter
 from pathlib import Path
 from math import isfinite
 
@@ -177,74 +176,6 @@ def _drawing_rows(ex, assembly, configuration, sheets):
                                   file, config, tuple(names), cells.get("title"), cells.get("material"),
                                   displayed_label=cells.get("combined_label")))
     return rows
-
-
-def read_snapshot(ex, assembly: Path, model, configuration: str) -> list[DrawingBomRow]:
-    """Strictly reconcile a fixed assembly of individual parts with its top-level trial BOM."""
-    from .bom_balloon_repair import _balloons, _read_balloon
-
-    drawing = ex._qi(ex.model, "DrawingDoc")
-    sheets = drawing.GetViews() or ()
-    if len(sheets) != 1 or len(sheets[0]) < 2:
-        raise OpFailed("expected one snapshot sheet with assembly views")
-    if model.ConfigurationManager.ActiveConfiguration.Name != configuration:
-        raise OpFailed("opening the drawing switched the saved assembly configuration")
-    for view in sheets[0][1:]:
-        base = view
-        for _ in range(16):
-            if base is None or base.ReferencedDocument is not None:
-                break
-            base = base.GetBaseView()
-        if base is None or base.ReferencedDocument is None:
-            raise OpFailed(f"snapshot view {view.Name} has no resolved assembly")
-        referenced = ex._qi(base.ReferencedDocument, "ModelDoc2")
-        if (referenced is None or Path(referenced.GetPathName()).resolve() != assembly
-                or referenced.ConfigurationManager.ActiveConfiguration.Name != configuration
-                or (view.ReferencedConfiguration or base.ReferencedConfiguration) != configuration):
-            raise OpFailed(f"snapshot view {view.Name} uses a different assembly or configuration")
-
-    members = {}
-    values = {}
-    for raw in ex._qi(model, "AssemblyDoc").GetComponents(True) or ():
-        component = ex._qi(raw, "Component2")
-        name, cfg = component.Name2, component.ReferencedConfiguration
-        doc = ex._qi(component.GetModelDoc2(), "ModelDoc2")
-        path = Path(component.GetPathName())
-        if (not name or name in members or not cfg or component.IsSuppressed() is not False or not component.IsFixed()
-                or not path.is_absolute() or path.suffix.lower() != ".sldprt" or path.resolve().parent != assembly.parent
-                or doc is None or doc.GetSaveFlag() or Path(doc.GetPathName()).resolve() != path.resolve()):
-            raise OpFailed(f"unverified fixed snapshot component {name}")
-        source = path.resolve(), cfg
-        if source not in values:
-            props = _properties(doc, cfg)
-            values[source] = tuple(props.get(k, ("", ""))[1].strip() for k in ("partno", "description", "material"))
-        members[name] = source, tuple(component.Transform2.ArrayData)
-
-    rows = _drawing_rows(ex, assembly, configuration, sheets)
-    if (not rows or len({r.item for r in rows}) != len(rows) or len({r.part_no for r in rows}) != len(rows)
-            or Counter(name for row in rows for name in row.occurrences) != Counter(members.keys())):
-        raise OpFailed("snapshot BOM requires unique items and complete fixed assembly membership")
-    by_item = {str(row.item): row for row in rows}
-    for row in rows:
-        source = row.file, row.configuration
-        if row.qty != len(row.occurrences) or any(members[name][0] != source for name in row.occurrences):
-            raise OpFailed(f"snapshot BOM item {row.item} differs in quantity or native source")
-        if any(unspecified(v) for v in values[source]) or values[source] != (row.part_no, row.title, row.material):
-            raise OpFailed(f"snapshot BOM item {row.item} differs from the native part properties")
-
-    balloons = []
-    for _, key, entry in _balloons(ex, drawing):
-        _, owner, info = _read_balloon(ex, key, entry)
-        item, name = info["item"], info["instance"]
-        row = by_item.get(item)
-        if (row is None or name not in row.occurrences or info["configuration"] != row.configuration
-                or not Path(info["reference"]).is_absolute() or Path(info["reference"]).resolve() != row.file
-                or not ex._matches_assembly_transform(owner, members[name][1])):
-            raise OpFailed(f"snapshot BOM balloon {item} is attached outside its saved row or placement")
-        balloons.append(dict(view=key[1], item=item, occurrences=[name]))
-    if Counter(b["item"] for b in balloons) != Counter(by_item.keys()):
-        raise OpFailed("snapshot BOM requires one visible attached balloon per item")
-    return bind_drawing_balloons(rows, balloons)
 
 
 def parts_only_members(ex, raw):

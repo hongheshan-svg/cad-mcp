@@ -1,15 +1,9 @@
-import anyio
 import pytest
-from pydantic import ValidationError
 
 from cadmcp.assembly_order import plan_order
-from cadmcp.gateway.server import init
 from cadmcp.ir import AssemblySpec, PartSpec
 from cadmcp.ir.assembly_resolve import part_revolve
 from cadmcp.ir.resolve import resolve_part
-from cadmcp.socket_access import SocketAccess, plan_socket_access
-from cadmcp.socket_sweep import SocketSweep, plan_socket_sweep
-import retired_entries as retired
 
 
 def access():
@@ -22,72 +16,6 @@ def access():
                         dict(owner="Ring", span_mm=[2.9, 5.9], bore_min_mm=8, offset_max_mm=.1)],
                 preassembly_excludes=["Ring"],
                 removal=dict(seat_layer=0, overall_max_mm=26.3, head_diameter_max_mm=10.2, follow_mm=40))
-
-
-def sweep(data):
-    return SocketSweep.model_validate(dict(access=data, driver_code="Bit", head_height_mm=6, face_error_mm=.1,
-        offset_mm=.1, prefix="Pull", sites=[dict(plate="Carrier", tap="Disk", entry_mm=[120, 35, 0],
-            inward=[0, 0, -1], drill_diameter_mm=5, drill_depth_mm=15, clearance_diameter_mm=6.6,
-            web_mm=9.4, seat_depth_mm=8.6, seat_diameter_mm=11)]))
-
-
-def test_head_blocked_even_if_socket_driver_alone_fits():
-    data = access()
-    result = plan_socket_sweep(sweep(data))
-    assert result["status"] == "hold"
-    row = result["access"]
-    assert row["preassembly"]["feasible"] and row["installed"]["blockers"] == ["Ring"]
-    blocked, = [c for c in row["checks"] if c["blocked"]]
-    assert blocked["section"] == "screw" and blocked["gap_mm"] == -1.2
-    assert blocked["retreat_mm"] == [2.9, 32.2]
-    assert row["installed"]["screw_clearance_mm"] == 7.8
-    assert result["components"][0]["place"]["offset"] == [120, 35, 9.4]
-    part = resolve_part(PartSpec.model_validate(result["probe"]))
-    assert part.shaft_steps == [(21, 10.8), (91.4, 14.6)]
-    data.update(removal=None, withdrawal_mm=30)
-    assert plan_socket_sweep(sweep(data))["status"] == "review_only"
-
-
-def test_follow_and_separation_are_not_interchangeable():
-    data = access()
-    data["layers"].pop()
-    data["preassembly_excludes"] = []
-    data["withdrawal_mm"] = 2.9
-    data["removal"]["follow_mm"] = 29
-    result = plan_socket_sweep(sweep(data))
-    assert result["status"] == "hold"
-    assert set(result["access"]["installed"]["failures"]) == {"screw_not_clear", "driver_not_separated"}
-    data["withdrawal_mm"] = 3
-    data["removal"]["follow_mm"] = 29.1
-    result = plan_socket_sweep(sweep(data))
-    assert result["status"] == "review_only"
-    assert result["access"]["installed"]["driver_separation_mm"] == .1
-    assert result["access"]["installed"]["screw_clearance_mm"] == .1
-    assert result["seats"][0]["outside_margin_mm"] == 57.4
-
-
-@pytest.mark.parametrize("bad", ["layer", "span", "bore", "diameter", "length", "owner", "offset", "excluded"])
-def test_removal_requires_a_matching_shoulder(bad):
-    data = access()
-    seat = data["layers"][0]
-    if bad == "layer":
-        data["removal"]["seat_layer"] = 2
-    if bad == "span":
-        seat["span_mm"] = [0, 2.6]
-    if bad == "bore":
-        seat["bore_min_mm"] = 12
-    if bad == "diameter":
-        data["removal"]["head_diameter_max_mm"] = 6
-    if bad == "length":
-        data["removal"]["overall_max_mm"] = 6.1
-    if bad == "owner":
-        seat["owner"] = "Disk"
-    if bad == "offset":
-        seat["offset_max_mm"] = .09
-    if bad == "excluded":
-        data["preassembly_excludes"].append("Carrier")
-    with pytest.raises(ValidationError):
-        sweep(data)
 
 
 def tree():
@@ -149,20 +77,6 @@ def test_ring_and_blind_bottom(svc, probe, depth, expected):
     assert bool(errors) == expected
     if probe == 10.8:
         assert "1.40 mm" in errors[0]["message"]
-
-
-def test_removal_through_mcp(svc):
-    server = retired.init(svc)
-
-    async def run():
-        for name, req, expected in [("access", SocketAccess.model_validate(access()), plan_socket_access),
-                                    ("sweep", sweep(access()), plan_socket_sweep)]:
-            response = await server.call_tool("cad_plan_socket_"+name, {"request": req.model_dump(mode="json")})
-            assert response.structured_content == expected(req)
-        check = await server.call_tool("cad_plan_assembly_order", tree())
-        assert check.structured_content["status"] == "hold"
-
-    anyio.run(run)
 
 
 def seating():

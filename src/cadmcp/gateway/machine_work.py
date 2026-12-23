@@ -14,10 +14,8 @@ from ..ir.common import Strict
 from ..machine_impact import impact
 from ..machine_work import plan, review_queue
 from ..ring_plate import RingFile
-from .pitch_design import _encoded
-from .station_input import _bytes, _check
+from .station_input import _bytes, _check, _encoded, _unique
 from .thread_review import _source_path
-from .trunnion import _unique
 
 
 class StandardRegister(RingFile):

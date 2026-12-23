@@ -84,7 +84,7 @@ def test_invalid_frames_and_repeated_references():
 
 def test_offline_deltas_can_run_while_cad_is_busy(monkeypatch):
     from types import SimpleNamespace
-    from cadmcp.face_probe import FaceProbe, ProbeReadback, compare
+    from cadmcp.face_probe import FaceProbe
     from cadmcp.gateway import server
     from cadmcp.learn.delta import StudyUnit
 
@@ -97,5 +97,4 @@ def test_offline_deltas_can_run_while_cad_is_busy(monkeypatch):
     assert server.cad_plan_learning_delta([unit], [unit])["counts"]["reuse"] == 1
     probe = FaceProbe(native_sha256="a"*64, step_sha256="b"*64, configuration="std", normal=[0, 0, 1],
                       samples=[dict(center_mm=[0, 0, 0], expected_radius_mm=3)])
-    prior = ProbeReadback(ok=True, **compare(probe, [[3, 0, 0]], .01))
     assert server.cad_measure_face_clearance("part.SLDPRT", probe, .01)["error"]["code"] == "TARGET_BUSY"

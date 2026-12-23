@@ -9,11 +9,22 @@ from ..errors import CadError, SPEC_INVALID
 from ..sleeve_design import SleeveRequest, plan
 from ..sleeve_native import prepare_sleeve
 from .checked_build import CheckedBuild, build_checked
-from .drive_project import _host
-from .pitch_design import _encoded
-from .station_input import _bytes, _check
+from .station_input import _bytes, _check, _encoded, _unique
 from .thread_review import _source_path
-from .trunnion import _unique
+
+
+def _host(adapter, pid):
+    from ..adapters.solidworks.memory import cad_processes
+    from ..adapters.solidworks.parallel import _desktop_lock_state
+    from ..versioning import sw_version_from_revision
+
+    _check(adapter.cad == "solidworks" and adapter.version == "2024" and adapter.sw is not None
+           and pid > 0 and cad_processes() == {pid: "sldworks.exe"}
+           and _desktop_lock_state(pid) == "unlocked", "expected a single unlocked, connected SW 2024 host")
+    identity = adapter.project_host_identity()
+    _check(identity["pid"] == pid and sw_version_from_revision(identity["revision"]) == "2024",
+           "native host or revision mismatch")
+    return identity
 
 
 def _prepare(service, file, digest):

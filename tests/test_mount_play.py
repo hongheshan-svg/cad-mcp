@@ -4,11 +4,6 @@ import pytest
 
 from retired_entries import cad_screen_mount_play
 from cadmcp.mount_play import MountPlay, screen_play
-from cadmcp.tray_mount import TrayMount, plan_mount
-from cadmcp.bridge_stock import compare_stock
-from cadmcp.receiver_bridge import ReceiverBridge
-from test_row_bridge_stock import _offer, _spec
-from test_row_tray_mount import _mount, _trial
 
 
 def _fit(**values):
@@ -94,21 +89,6 @@ def test_zero_play_interference_and_degenerate_patterns():
         _study(points=[(float("nan"), 5)])
 
 
-def test_tray_fails_before_price_when_a_far_pad_exceeds_limit():
-    spec, shape, tray, loads = _trial()
-    tray["parameters"]["PadH"] = 4
-    spec.tray_mount = TrayMount(**_mount(), fit=_fit())
-    shape["arm_size_mm"][0] = 36
-    result, other = plan_mount(spec, shape, tray, 6, loads)
-    assert other is None and not result["selected"]
-    assert result["issues"] == ["mount_offset_bound", "mount_refit_bound"]
-    shape["arm_size_mm"][0] = 40
-    result, other = plan_mount(spec, shape, tray, 6, loads)
-    assert result["selected"] and other["selected"] and result["play"]["status"] == "screened"
-    with pytest.raises(ValueError, match="modelled"):
-        TrayMount(**_mount(), fit=_fit(hole_mm=[3.15, 3.25]))
-
-
 def _processes():
     return [dict(code=name, basis="trial", hole_mm=[3.4, maximum], hole_center_mm=error,
                  lot_cost=lot, piece_cost=unit, setups=setups)
@@ -159,46 +139,3 @@ def test_process_rejects_wider_limits_or_invalid_quote(change):
     rows[-1].update(change)
     with pytest.raises(ValueError):
         _study(processes=rows)
-
-
-def test_process_changes_grand_total_and_cannot_override_model_diameter():
-    spec, h, tray, loads = _trial()
-    tray["parameters"]["PadH"] = 4
-    spec.tray_mount = TrayMount(**_mount(), fit=_fit(processes=_processes()))
-    tray["features"][2]["profile"]["center"] = [0, 40]
-    h["arm_size_mm"][0] = 36
-    result, pair = plan_mount(spec, h, tray, 6, loads)
-    assert result["selected"]["combined_cost"] == 42.76 and pair["selected"]["total_variable_cost"] == 25.68
-    assert result["selected"]["hole_process_cost"] == 10.6 and result["selected"]["hole_process"] == "batch"
-    other = _processes()
-    other[0].update(hole_mm=[3.402, 3.46])
-    with pytest.raises(ValueError, match="modelled"):
-        TrayMount(**_mount(), fit=_fit(processes=other))
-
-
-def test_total_setups_then_installation_break_equal_batch_cost_across_blanks():
-    offers = [_offer("narrow", 12, setups=1, steps=1, arm_width_mm=38),
-              _offer("wide", 13.3, setups=2, steps=5, arm_width_mm=40)]
-    bridge = ReceiverBridge(**_spec(*offers))
-
-    def evaluate(candidate):
-        wide = candidate.arm_width_mm == 40
-        study = _study(32 if wide else 26, processes=_processes()).model_copy(update={"quantity": 10})
-        play = screen_play(study)
-        post = dict(set_count=10, total_variable_cost=25.6,
-                    bottom=dict(process=dict(name="base")), top=dict(process=dict(name="upper")))
-        tray = dict(pitch_mm=play["span_mm"], play=play,
-                    selected=dict(combined_cost=32+play["selected_process"]["total_cost"], code="T10"))
-        return dict(issues=[], receiver_bank=dict(bridge=dict(post_screws=dict(selected=post), tray_mount=tray)))
-
-    result = {}
-    compare_stock(bridge, result, evaluate)
-    assert [v["total_cost"] for v in result["stock_trials"]] == [165, 165]
-    assert [v["setups"] for v in result["stock_trials"]] == [3, 2]
-    assert result["selected_stock"] == 1
-    bridge.stock_search.offers[1].setups = 3
-    compare_stock(bridge, result, evaluate)
-    assert result["selected_stock"] == 0
-    bridge.stock_search.offers[1].set_cost = 13.29
-    compare_stock(bridge, result, evaluate)
-    assert result["selected_stock"] == 1

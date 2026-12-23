@@ -1,6 +1,6 @@
 import asyncio
 import io
-import json
+from types import SimpleNamespace
 from zipfile import ZipFile
 
 import pytest
@@ -8,9 +8,7 @@ import pytest
 from cadmcp.changeset import _sha256
 from cadmcp.gateway import server
 from cadmcp.gateway.service import CadService
-from cadmcp.station import plan_station
-from cadmcp.station_input import slide_text
-import retired_entries as retired
+from cadmcp.station_input import read_slides, slide_text
 
 P = "http://schemas.openxmlformats.org/presentationml/2006/main"
 A = "http://schemas.openxmlformats.org/drawingml/2006/main"
@@ -37,97 +35,6 @@ def slides(*, hidden=False, external=False, group_hidden=False, cycle="节拍≤
     return out.getvalue()
 
 
-def setup(tmp_path, monkeypatch):
-    root = tmp_path / "ws"
-    root.mkdir()
-    svc = CadService.from_config(None, workspace_root=str(root))
-    monkeypatch.setattr(server, "_svc", svc)
-    product, child, flow, snapshot = [root / n for n in ["Sample.SLDASM", "A.SLDPRT", "Flow.pptx", "record.json"]]
-    product.write_bytes(b"assembly")
-    child.write_bytes(b"part")
-    flow.write_bytes(slides())
-    row = dict(source="solidworks", kind="assembly", status="ok", name="Sample", size=8, configuration="A",
-               readback_snapshot=dict(method="flat_assembly_mirror", source_sha256=_sha256(product),
-                                      loaded_part_sha256={str(child): _sha256(child)}),
-               bbox_mm=[10, 20, 30], references=[str(child)], unresolved_references=[],
-               components=[dict(name="A1", file=str(child), configuration="X", suppressed=False)])
-    snapshot.write_text(json.dumps(row), "utf8")
-    args = dict(product=str(product), process=str(flow), snapshot=str(snapshot),
-                request=dict(product_sha256=_sha256(product), process_sha256=_sha256(flow),
-                             snapshot_sha256=_sha256(snapshot), project="P", station="load", revision="R",
-                             pages=[1, 2], feed_window=dict(cycle_anchor="1/9/2", buffer_anchor="1/9/3"),
-                             scenarios=[dict(name="OK", steps=[dict(id="exit", anchor="2/9/1", after=["load"]),
-                                                               dict(id="load", anchor="1/9/1")])]))
-
-    def call():
-        return asyncio.run(retired.mcp.call_tool("cad_read_station_inputs", args)).structured_content
-
-    return call, row, args, product, child, flow, snapshot
-
-
-def test_source_bound_station_draft(tmp_path, monkeypatch):
-    call, *_ = setup(tmp_path, monkeypatch)
-    r = call()
-    assert r["ok"] and not r["geometry_verified"] and not r["production_release"]
-    assert r["feed_window"]["minimum_cycles_at_limit"] == 20
-    route, = r["scenarios"]
-    report = plan_station(route["brief"], route["proposal"])
-    assert report == route["review"] and report["status"] == "hold"
-    assert report["drawing_tasks"] == [] and report["cycle_margin_s"] is None
-    assert [a["objective"] for a in report["schedule"]] == ["装夹", "出料"]
-    assert report["schedule"][0]["source"].endswith("#1/9/1")
-    assert not r["process_order_verified"] and not r["native_executed"]
-
-
-@pytest.mark.parametrize("case", ["product", "part", "flow", "record", "missing_anchor", "cycle",
-                                  "ambiguous", "outside", "inactive", "unresolved", "unused", "invalid_bbox"])
-def test_reject_inconsistent_station(tmp_path, monkeypatch, case):
-    call, row, args, product, child, flow, snapshot = setup(tmp_path, monkeypatch)
-    request = args["request"]
-    if case in ("product", "part", "flow", "record"):
-        dict(product=product, part=child, flow=flow, record=snapshot)[case].write_bytes(b"modified")
-    elif case == "missing_anchor":
-        request["scenarios"][0]["steps"][0]["anchor"] = "2/9/99"
-    elif case == "cycle":
-        request["scenarios"][0]["steps"][1]["after"] = ["exit"]
-    elif case == "ambiguous":
-        flow.write_bytes(slides(cycle="预计节拍≤7.5s，暂定"))
-        request["process_sha256"] = _sha256(flow)
-    else:
-        if case == "outside":
-            other = tmp_path / "outside.SLDPRT"
-            other.write_bytes(child.read_bytes())
-            row["components"][0]["file"] = str(other)
-            row["references"] = [str(other)]
-            row["readback_snapshot"]["loaded_part_sha256"] = {str(other): _sha256(other)}
-        if case == "inactive":
-            row["components"][0]["suppressed"] = True
-        if case == "unresolved":
-            row["unresolved_references"] = ["missing"]
-        if case == "unused":
-            row["references"].append("other")
-        if case == "invalid_bbox":
-            row["bbox_mm"][0] = -10
-        snapshot.write_text(json.dumps(row), "utf8")
-        request["snapshot_sha256"] = _sha256(snapshot)
-    result = call()
-    assert not result["ok"] and "scenarios" not in result
-    assert result["error"]["code"] in ("CHECKS_NOT_PASSED", "SPEC_INVALID", "POLICY_DENIED")
-
-
-def test_discovery_does_not_infer_order(tmp_path, monkeypatch):
-    call, row, args, _, child, _, snapshot = setup(tmp_path, monkeypatch)
-    row = dict(source="solidworks", kind="part", status="ok", name="A", size=4, bbox_mm=[1, 2, 3],
-               readback_snapshot=dict(method="standalone_part", source_sha256=_sha256(child)))
-    snapshot.write_text(json.dumps(row), "utf8")
-    args["product"] = str(child)
-    args["request"].update(product_sha256=_sha256(child), snapshot_sha256=_sha256(snapshot),
-                           scenarios=[], feed_window=None)
-    r = call()
-    assert r["ok"] and r["scenarios"] == [] and r["paragraphs"]["1/9/1"] == "装夹"
-    assert r["product"]["configuration_verified"] is False
-
-
 @pytest.mark.parametrize("options,pages", [({"hidden": True}, [1]), ({"group_hidden": True}, [1]),
                                             ({"external": True}, [1]), ({}, [1, 1]), ({}, [3])])
 def test_reject_invalid_slide(options, pages):
@@ -149,9 +56,9 @@ def _fork():
             + _symbol(40, 315, 75, "rightBrace", width=35, height=150, transform='rot="10800000"'))
 
 
-def _diagram_call(tmp_path, monkeypatch, symbols, *, hidden=False, extra=""):
-    call, _, args, _, _, flow, _ = setup(tmp_path, monkeypatch)
-    with ZipFile(io.BytesIO(slides())) as original, ZipFile(flow, "w") as z:
+def _draft(symbols, *, hidden=False, extra="", group_id=None):
+    out = io.BytesIO()
+    with ZipFile(io.BytesIO(slides())) as original, ZipFile(out, "w") as z:
         for name in original.namelist():
             raw = original.read(name)
             if name.endswith("slide2.xml"):
@@ -159,56 +66,29 @@ def _diagram_call(tmp_path, monkeypatch, symbols, *, hidden=False, extra=""):
                        f'<p:nvGrpSpPr><p:cNvPr id="81" hidden="{int(hidden)}"/></p:nvGrpSpPr>'
                        f'{symbols}</p:grpSp>{extra}</p:spTree></p:cSld></p:sld>').encode()
             z.writestr(name, raw)
-    req = args["request"]
-    req.update(process_sha256=_sha256(flow), scenarios=[], feed_window=None, flow_diagram={"page": 1})
-    return call, req
+    return read_slides(out.getvalue(), [1, 2], SimpleNamespace(page=1, group_id=group_id))[1]
 
 
-def test_flow_routes_follow_arrows_and_keep_source_bounds(tmp_path, monkeypatch):
-    call, req = _diagram_call(tmp_path, monkeypatch, _fork())
-    r = call()
-    d = r["flow_diagram"]
-    assert d["used_for_briefs"] and d["group_id"] == "81" and d["matches_explicit_topology"] is None
-    assert not r["process_order_verified"] and not d["verified"] and not r["production_release"]
+def test_flow_routes_follow_arrows():
+    d = _draft(_fork())
+    assert d["group_id"] == "81" and not d["verified"]
     assert [e["basis"] for e in d["edges"]] == ["block_arrow", "brace_candidate", "brace_candidate"]
-    assert "diagram_candidate=1/81" in r["sources"]
-    assert len(r["scenarios"]) == 2
-    for s, last in zip(r["scenarios"], ["合格", "返工"]):
-        assert [a["objective"] for a in s["brief"]["actions"]] == ["装夹", "检测", last]
-        assert s["brief"]["actions"][0]["source"] == req["process_sha256"] + "#1/10/1"
-        assert s["review"]["status"] == "hold" and not s["review"]["drawing_tasks"]
-    req["scenarios"] = d["routes"][::-1]
-    req["scenarios"][0]["steps"].reverse()
-    req["scenarios"][0]["name"] = "指定"
-    checked = call()
-    assert checked["flow_diagram"]["matches_explicit_topology"]
-    assert not checked["flow_diagram"]["used_for_briefs"]
-    req["scenarios"][0]["steps"][0]["after"] = ["s10"]
-    mismatch = call()
-    assert mismatch["flow_diagram"]["matches_explicit_topology"] is False
-    assert mismatch["flow_diagram"]["relation_deltas"] == [
-        dict(before="1/10/1", after="1/60/1", diagram_count=0, explicit_count=1),
-        dict(before="1/20/1", after="1/60/1", diagram_count=1, explicit_count=0)]
-    specified = mismatch["scenarios"][0]
-    assert specified["name"] == "指定" and specified["brief"]["actions"][0]["after"] == ["s10"]
-    assert any("不一致" in v for v in specified["brief"]["unresolved"])
-    req["flow_diagram"]["page"] = 3
-    assert not call()["ok"]
+    assert len(d["routes"]) == 2
 
 
 @pytest.mark.parametrize("kind,first", [("leftArrow", "右"), ("rightArrow", "左"),
                                        ("downArrow", "左"), ("upArrow", "右")])
-def test_flow_directions(tmp_path, monkeypatch, kind, first):
+def test_flow_directions(kind, first):
     dx, dy = (1, 0) if kind in ("leftArrow", "rightArrow") else (0, 1)
-    call, _ = _diagram_call(tmp_path, monkeypatch, _symbol(21, 0, 0, text="左")
-                            + _symbol(22, dx*180, dy*180, text="右")
-                            + _symbol(23, 25 + 90*dx, 25 + 90*dy, kind, width=50, height=50))
-    assert call()["scenarios"][0]["brief"]["actions"][0]["objective"] == first
+    d = _draft(_symbol(21, 0, 0, text="左") + _symbol(22, dx*180, dy*180, text="右")
+               + _symbol(23, 25 + 90*dx, 25 + 90*dy, kind, width=50, height=50))
+    edge, = d["edges"]
+    assert edge["before"].split("/")[1] == ("21" if first == "左" else "22")
 
 
 @pytest.mark.parametrize("case", ["hidden", "duplicate_target", "unlinked", "flipped", "backwards",
                                   "overlap", "annotated", "nested", "wrong_group", "multiple_groups"])
-def test_incomplete_diagram_does_not_guess(tmp_path, monkeypatch, case):
+def test_incomplete_diagram_does_not_guess(case):
     shape = _fork()
     extra = ""
     if case == "duplicate_target":
@@ -227,18 +107,13 @@ def test_incomplete_diagram_does_not_guess(tmp_path, monkeypatch, case):
         shape += "<p:grpSp/>"
     elif case == "multiple_groups":
         extra = _symbol(88, 0, 0, "downArrow")
-    call, req = _diagram_call(tmp_path, monkeypatch, shape, hidden=case == "hidden", extra=extra)
-    if case == "wrong_group":
-        req["flow_diagram"]["group_id"] = 99
-    r = call()
-    assert r["ok"] and r["paragraphs"] and not r["scenarios"]
-    assert r["flow_diagram"]["reason"] and not r["flow_diagram"]["edges"]
+    d = _draft(shape, hidden=case == "hidden", extra=extra, group_id=99 if case == "wrong_group" else None)
+    assert d["reason"] and not d["edges"]
     if case == "multiple_groups":
-        req["flow_diagram"]["group_id"] = 81
-        assert len(call()["scenarios"]) == 2
+        assert len(_draft(shape, extra=extra, group_id=81)["routes"]) == 2
 
 
-def test_separate_equipment_labels_from_flow(tmp_path, monkeypatch):
+def test_separate_equipment_labels_from_flow():
     def connector(key, links, arrow="tailEnd", hidden=0):
         return (f'<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="{key}" hidden="{hidden}"/>'
                 f'<p:cNvCxnSpPr>{links}</p:cNvCxnSpPr></p:nvCxnSpPr>'
@@ -250,45 +125,11 @@ def test_separate_equipment_labels_from_flow(tmp_path, monkeypatch):
              + connector(95, start, hidden=1) + connector(96, end) + connector(97, "")
              + '<p:grpSp><p:nvGrpSpPr><p:cNvPr id="98" hidden="1"/></p:nvGrpSpPr>'
              + connector(99, start) + '</p:grpSp>')
-    call, _ = _diagram_call(tmp_path, monkeypatch, _fork(), extra=extra)
-    r = call()
-    d = r["flow_diagram"]
+    d = _draft(_fork(), extra=extra)
     assert d["linked_labels"] == [
         dict(anchor="1/90/1", connector_id="92", attached_end="start", target_verified=False),
         dict(anchor="1/91/1", connector_id="93", attached_end="end", target_verified=False)]
     assert len(d["edges"]) == 3
-    assert all(len(s["brief"]["components"]) == 1 for s in r["scenarios"])
-
-
-def _clamp_inputs():
-    return dict(basis="synthetic vertical load", model="TestHead", part_no="T-02", title="试验压头",
-                material="AL6061", tip_diameter_mm=6, web_thickness_mm=6, stock_edge_mm=4,
-                top_gap_mm=8, minimum_depth_mm=1, max_recess_mm=10, position_error_mm=0,
-                shift_mm=.25, yaw_deg=1, half_spans_mm=[9], offsets_y_mm=[0],
-                max_tip_share=.5, minimum_reaction_n=.5, pad_mean_limit_mpa=1, tip_mean_limit_mpa=1,
-                cases=[dict(name="base", downward_n=0, mx_nmm=0, my_nmm=0)], force_bands_n=[[6, 8]])
-
-
-def test_clamp_moments_load_imbalance_and_negative_slope():
-    from cadmcp.learn.rest_clamp import ClampTrial, force_window
-
-    seats = [("seat", [(-2, -1), (2, -1), (0, 1)], 6)]
-    spec = _clamp_inputs()
-    spec["cases"] = [dict(name="load", downward_n=8, mx_nmm=2, my_nmm=2)]
-    spec["force_bands_n"] = [[1, 2], [4, 6]]
-    # Solve independently. R3=(8-2)/2=3, R2-R1=1. At y=-2, dR3/dF=-1/2.
-    solution = force_window(seats, ClampTrial(**spec), 9, -2)
-    assert solution["total_force_n"] == pytest.approx([0, 5])
-    assert [b["contained"] for b in solution["bands"]] == [True, False]
-    assert [r["intercept_n"] for r in solution["reactions"]] == pytest.approx([2, 3, 3])
-    assert solution["reactions"][2]["reaction_n"] == pytest.approx([.5, 3])
-    assert force_window(seats, ClampTrial(**_clamp_inputs()), 9, -1) is None
-    skew = dict(_clamp_inputs(), max_tip_share=.6, position_error_mm=.1)
-    assert force_window(seats, ClampTrial(**skew), 9, 0) is None
-    for invalid in (dict(max_tip_share=1), dict(force_bands_n=[[7, 5]]), dict(half_spans_mm=[2]),
-                    dict(cases=spec["cases"]*2), dict(tip_mean_limit_mpa=float("nan"))):
-        with pytest.raises(ValueError):
-            ClampTrial(**{**spec, **invalid})
 
 
 def test_overlap_witness_is_not_a_volume_or_clearance_certificate():

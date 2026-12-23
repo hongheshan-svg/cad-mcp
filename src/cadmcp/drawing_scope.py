@@ -79,33 +79,6 @@ def _scopes(stations: list[StationStudies]) -> list[StationStudies]:
     return scopes
 
 
-def compile_drawing_studies(stations: list[StationStudies], *, baseline: dict | None = None) -> dict:
-    """Compile review jobs, optionally pinned to a separately supplied trusted manifest.
-
-    The station payload cannot supply the trusted baseline. Missing references
-    leave the comparison unverified. A mismatch stops scheduling before CAD.
-    """
-    scopes = _scopes(stations)
-    result = _compile(scopes)
-    check = dict(status="unverified", reason="independent_baseline_missing")
-    if baseline is not None:
-        if not isinstance(baseline, dict):
-            raise ValueError("expected a separate drawing baseline manifest")
-        candidate = _manifest(scopes, baseline.get("source"))
-        if spec_digest(candidate) != spec_digest(baseline):
-            if baseline.get("version") == 2 and isinstance(baseline.get("stations"), list):
-                # Both manifests are ordered by station, revision and configuration.
-                for row, old in zip(candidate["stations"], baseline["stations"]):
-                    if (isinstance(old, dict)
-                            and all(old.get(k) == row[k] for k in ("station", "revision", "configuration"))
-                            and old.get("proposal_sha256") != row.get("proposal_sha256")):
-                        raise ValueError(f"drawing baseline mismatch: {row['station']} proposal changed or missing")
-            raise ValueError("drawing baseline mismatch: check stations, briefs, proposals, trials, parts and sheets")
-        check = dict(status="matched", source=candidate["source"], sha256=spec_digest(candidate))
-    result["baseline_check"] = check
-    return result
-
-
 def _compile(scopes: list[StationStudies]) -> dict:
     """Emit one main job per distinct part and keep supplements and omissions visible."""
     project = scopes[0].baseline.project

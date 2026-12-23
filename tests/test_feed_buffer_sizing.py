@@ -2,10 +2,8 @@ import asyncio
 
 import pytest
 
-from cadmcp.feed_buffer import BufferStudy, _demand, _options, _screen
 from cadmcp.gateway import server
 from test_module_board import _write
-from test_process_line import example
 import retired_entries as retired
 
 
@@ -34,54 +32,6 @@ def data():
                   paragraphs={"3/1/1": "兼容2款产品"}, scenarios=[dict(name="OK"), dict(name="NG")],
                   operations=[dict(anchor=a, action="feed", routes=["OK", "NG"]) for a in ("1/9/1", "2/9/1")])
     return report, request, {k: dict(volume_mm3=320, size_mm=[8, 10, 4]) for k in products}
-
-
-def test_mutually_exclusive_charges_and_limits():
-    report, raw, geometry = data()
-    study = BufferStudy(**raw)
-    rows, demand = _demand(report, study, geometry)
-    assert demand["vessels_required"] == 2 and demand["cycles"] == 32
-    assert rows["box"]["charge"] == 36 and rows["other"]["charge"] == 72
-    option = _screen(study, study.vessels["first"], rows, 2)
-    assert option["critical"] == "other" and option["depth_mm"] == 85
-    assert option["total_cost_minor"] == 2*(250+2*91)
-    assert option["charges"]["other"]["space_limit_pcs"] == 73
-    assert option["charges"]["other"]["extra_cycles"] == 0
-    assert not option["issues"]
-    limited = BufferStudy(**dict(raw, wall_loss_mm=2, floor_loss_mm=2, max_loaded_g=100,
-                                 admission_gap_mm=20, max_height_mm=40, max_outer_mm=42))
-    assert set(_screen(limited, limited.vessels["first"], rows, 2)["issues"]) >= {
-        "side_wall", "floor", "outside", "height", "loaded_mass:other", "opening:lid"}
-
-
-@pytest.mark.parametrize("bad", ["cycle", "window", "count", "anchor", "branch", "diagram", "duplicate",
-                                 "orphan", "mix", "unknown", "same_file"])
-def test_inconsistent_routes_or_recipes(bad):
-    report, raw, geometry = data()
-    if bad == "cycle":
-        raw["fastest_ms"] = 5201
-    elif bad == "window":
-        del report["feed_window"]
-    elif bad == "count":
-        report["paragraphs"]["3/1/1"] = "兼容3款产品"
-    elif bad == "anchor":
-        raw["count_anchor"] = "3/2/1"
-    elif bad == "branch":
-        report["operations"][0]["routes"].pop()
-    elif bad == "diagram":
-        report["flow_diagram"] = {"matches_explicit_topology": False}
-    elif bad == "duplicate":
-        raw["recipes"]["B"] = ["lid", "box"]
-    elif bad == "orphan":
-        raw["products"]["third"] = dict(raw["products"]["box"], sha256="4"*64)
-    elif bad == "mix":
-        raw["recipes"]["B"] = ["box", "other"]
-    elif bad == "unknown":
-        raw["recipes"]["B"] = ["missing", "lid"]
-    elif bad == "same_file":
-        raw["products"]["other"]["sha256"] = "1"*64
-    with pytest.raises(ValueError):
-        _demand(report, BufferStudy(**raw), geometry)
 
 
 def test_native_side_view_matches_exact_end_and_rejects_doubled_diameter(monkeypatch):
@@ -123,33 +73,6 @@ def test_native_side_view_matches_exact_end_and_rejects_doubled_diameter(monkeyp
         geometry.select_projected_rim(ex, view, rim)
 
 
-def test_bore_series_scope_and_old_depth():
-    report, raw, geometry = data()
-    series = dict(pitch_mm=.1, increments=3, extra_per_increment_minor=4, basis="same grade")
-    raw["vessels"]["first"]["series"] = series
-    study = BufferStudy(**raw)
-    variants = _options(study)
-    assert len(variants) == 5 and variants["first+3"].bore_mm == 40.3
-    assert variants["first+3"].fixed_minor == 262
-    rows, _ = _demand(report, study, geometry)
-    check = _screen(study, variants["first"], rows, 2, fixed_depth=9)
-    assert check["available_litres"] == 0
-    assert check["charges"]["box"]["min_fill_fraction"] is None
-    assert check["charges"]["box"]["shortfall_pcs"] == 36
-    geometry["box"]["size_mm"][2] = 90
-    rows, _ = _demand(report, study, geometry)
-    check = _screen(study, variants["first"], rows, 2, fixed_depth=60)
-    assert "entry_height:box" in check["issues"]
-    raw["vessels"]["first+1"] = raw["vessels"]["cheap"]
-    with pytest.raises(ValueError, match="ambiguous"):
-        _options(BufferStudy(**raw))
-    del raw["vessels"]["first+1"]
-    series["increments"] = 64
-    raw["vessels"]["cheap"]["series"] = series
-    with pytest.raises(ValueError, match="128"):
-        _options(BufferStudy(**raw))
-
-
 def tolerance_trial():
     report, raw, geometry = data()
     raw.update(max_outer_mm=54, tolerance=dict(basis="inspection", bore_mm=.6, outside_mm=.6,
@@ -157,77 +80,3 @@ def tolerance_trial():
     raw["vessels"]["first"]["stock"] = dict(basis="priced", pitch_mm=.5, wall_steps=2, floor_steps=2,
                                             per_wall_step_minor=30, per_floor_step_minor=8)
     return report, raw, geometry
-
-
-def test_tolerance_extremes_are_independent_and_thickening_is_repriced():
-    import math
-
-    report, raw, geometry = tolerance_trial()
-    study = BufferStudy(**raw)
-    rows, _ = _demand(report, study, geometry)
-    options = _options(study)
-    original = _screen(study, options["first"], rows, 2)
-    assert original["issues"] == ["side_wall", "floor"]
-    assert original["envelope"]["min_wall_mm"] == 2.9
-    assert original["envelope"]["min_floor_mm"] == 4.8
-    stock = options["first+W1F1"]
-    fixed = _screen(study, stock, rows, 2)
-    assert not fixed["issues"]
-    assert fixed["depth_mm"] == original["depth_mm"]
-    assert fixed["envelope"]["min_wall_mm"] == 3.4
-    assert fixed["envelope"]["min_floor_mm"] == 5.3
-    assert fixed["envelope"]["radial_margin_mm"] == 0
-    assert fixed["total_cost_minor"] == original["total_cost_minor"] + 2*(30+8+1)
-    tare = math.pi/4*(49.6**2*(fixed["height_mm"]+.6)-39.4**2*(fixed["depth_mm"]-.6))*.00095+10
-    assert fixed["tare_budget_g"] == pytest.approx(tare)
-    assert fixed["charges"]["other"]["loaded_g"] == pytest.approx(tare+72*5)
-    assert fixed["available_litres"] == pytest.approx(math.pi/4*39.4**2*(fixed["depth_mm"]-10.6)/1e6)
-    raw["tolerance"].update(outside_limit_mm=49.599, height_limit_mm=fixed["height_mm"]+.599)
-    raw.update(max_loaded_g=math.floor(tare+72*5))
-    assert set(_screen(BufferStudy(**raw), stock, rows, 2)["issues"]) == {
-        "outside_limit", "height_limit", "loaded_mass:other"}
-
-
-@pytest.mark.parametrize("field", ["wall_steps", "floor_steps"])
-def test_stock_limits_and_series_are_independent(field):
-    report, raw, geometry = tolerance_trial()
-    first = raw["vessels"]["first"]
-    first["series"] = dict(basis="trial", pitch_mm=2, increments=2, extra_per_increment_minor=7)
-    options = _options(BufferStudy(**raw))
-    assert options["first+2+W1F1"].bore_mm == 44
-    assert options["first+2+W1F1"].fixed_minor == 250+14+30+8
-    first["stock"][field] = 0
-    assert set(_options(BufferStudy(**raw))) == {"first", "first+1", "first+2", "cheap"}
-    first["stock"][field] = 2
-    raw["vessels"]["first+1+W1F1"] = raw["vessels"]["cheap"]
-    with pytest.raises(ValueError, match="ambiguous"):
-        _options(BufferStudy(**raw))
-
-
-def test_larger_inspection_losses_still_apply():
-    report, raw, geometry = tolerance_trial()
-    raw.update(bore_loss_mm=1.1, depth_loss_mm=1.3, wall_loss_mm=1.6, floor_loss_mm=1.7)
-    study = BufferStudy(**raw)
-    rows, _ = _demand(report, study, geometry)
-    result = _screen(study, _options(study)["first+W2F2"], rows, 2, fixed_depth=55)
-    assert result["envelope"]["min_bore_mm"] == 38.9
-    assert result["envelope"]["min_depth_mm"] == 53.7
-    assert result["envelope"]["min_wall_mm"] == 3.4
-    assert result["envelope"]["min_floor_mm"] == 5.3
-    assert "outside_limit" in result["issues"]
-
-
-def test_revision_reconstructs_previous_stock_only_for_verification():
-    from cadmcp.feed_buffer import _existing_vessel
-
-    _, raw, _ = tolerance_trial()
-    raw["tolerance"].update(bore_mm=.4, outside_mm=.4, height_mm=.4, depth_mm=.4, eccentricity_mm=.2)
-    options = _options(BufferStudy(**raw))
-    assert "first+W1F1" not in options
-    old = _existing_vessel("first+W1F1", options)
-    assert (old.wall_mm, old.floor_mm) == (4.5, 6.5)
-    assert "first+W1F1" not in options
-    for code in ("first+W0F0", "first+W1F3", "first+W3F1", "first+W1F01", "cheap+W1F1",
-                 "first+W1F1+W1F1", "unknown+W1F1", "first+W1F-1"):
-        with pytest.raises(ValueError, match="prototype"):
-            _existing_vessel(code, options)

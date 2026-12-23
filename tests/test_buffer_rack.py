@@ -3,14 +3,11 @@ import math
 
 import pytest
 
-from cadmcp.feed_buffer import BufferStudy
 from cadmcp.gateway import server
 from cadmcp.ir import AssemblySpec, DrawingSpec, PartSpec
 from cadmcp.ir.resolve import resolve_part
-from cadmcp.line_plan import ProcessLine
 from test_feed_buffer_sizing import tolerance_trial
 from test_module_board import _write
-from test_process_line import example
 import retired_entries as retired
 
 

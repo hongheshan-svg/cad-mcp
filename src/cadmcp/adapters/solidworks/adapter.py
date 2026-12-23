@@ -373,18 +373,6 @@ def _digest(path):
         return hashlib.file_digest(stream, "sha256").digest()
 
 
-@contextmanager
-def saved_part_measurements(adapter, check_host):
-    """Require cold, single-body measurements in this locked checked build only."""
-    if getattr(adapter, "_saved_part_guard", None) is not None:
-        raise CadError(TARGET_BUSY, "another saved part measurement is active")
-    adapter._saved_part_guard = check_host
-    try:
-        yield
-    finally:
-        del adapter._saved_part_guard
-
-
 def _saved_part_measurements(adapter, path, spec, digest):
     from .executor import MM
     from .plate import _exact_box
@@ -1490,16 +1478,6 @@ class SolidWorksAdapter(CadAdapter):
 
         return read_plate(self, path)
 
-    def measure_side_locator(self, path, member, request, *, base, study=None):
-        from .side_locator import measure
-
-        return measure(self, path, member, request, base=base, study=study)
-
-    def measure_socket(self, path: Path, configuration: str | None, probe):
-        from .socket_measurement import measure
-
-        return measure(self, path, configuration, probe)
-
     def measure_mass_frame(self, path: Path, configuration: str | None) -> dict[str, Any]:
         from .part_properties import measure
 
@@ -1509,11 +1487,6 @@ class SolidWorksAdapter(CadAdapter):
         from .face_probe import measure
 
         return measure(self, path, probe)
-
-    def measure_placed_pair(self, paths, members, before_open):
-        from .placed_pair import measure
-
-        return measure(self, paths, members, before_open)
 
     def compare_part_solids(self, paths, configurations):
         from .part_properties import coincidence
@@ -2729,13 +2702,6 @@ class SolidWorksAdapter(CadAdapter):
         with self._close_opened_documents(), self._native_document(path, readonly=True, close_after=True) as ex:
             return capture_loaded_trial(ex, path, allowed, solid_bounds=solid_bounds)
 
-    def read_support(self, path, parts):
-        from .support import read_loaded_support
-
-        require_cold_export(set(self._open_documents()), {path, *parts})
-        with self._close_opened_documents(), self._native_document(path, readonly=True, close_after=True) as ex:
-            return read_loaded_support(ex, parts)
-
     def read_insert_faces(self, path, expected):
         from .hole_faces import read_occurrence_insert_faces
 
@@ -2784,13 +2750,6 @@ class SolidWorksAdapter(CadAdapter):
 
         return measure(self, path, configuration)
 
-    def measure_screw_gauges(self, path, references):
-        from .gauge_measurement import measure
-
-        self.require_cold_external_references({path, *references})
-        with self._cold_saved_native(path, references), self._native_document(path, readonly=True) as ex:
-            return measure(ex, references)
-
     def measure_interference(self, path):
         if path.suffix.upper() != self.ext["assembly"]:
             return None
@@ -2805,32 +2764,6 @@ class SolidWorksAdapter(CadAdapter):
 
         with self._close_opened_documents(), self._native_document(path) as ex:
             return bom.read(ex, path, references)
-
-    def cylinder_inventory(self, source: Path, configuration: str):
-        from .cylinder_poses import _read, _solids
-
-        self.require_idle_readback("cylinder inventory")
-        with self._close_opened_documents(), self._native_document(
-                source, readonly=True, configuration=configuration) as ex:
-            return _read(ex, _solids(ex, configuration))
-
-    def build_trial_cylinder(self, source: Path, destination: Path, request, offset_mm):
-        from .cylinder_poses import build_cylinder_pose
-
-        self.require_idle_readback("cylinder pose")
-        return build_cylinder_pose(self, source, destination, request, offset_mm)
-
-    def build_trial_rail(self, source: Path, destination: Path, plan):
-        from .rail_crop import build_trial_rail
-
-        self.require_idle_readback("trial rail")
-        return build_trial_rail(self, source, destination, plan)
-
-    def build_contact_drive(self, source: Path, destination: Path, plan):
-        from .jaw_poses import build_contact_drive
-
-        self.require_idle_readback("gripper translation")
-        return build_contact_drive(self, source, destination, plan)
 
     def import_step_part(self, source: Path, dest: Path, properties: dict[str, str]):
         from .step_part import import_step_part
@@ -2924,24 +2857,6 @@ class SolidWorksAdapter(CadAdapter):
 
         with self._drawing_bom_documents(drawing, assembly) as (_, ex):
             return bom.read_drawing(ex, assembly, configuration)
-
-    def read_snapshot_bom(self, drawing: Path, assembly: Path, *, configuration: str):
-        """Read a cold, single-sheet trial drawing against its saved fixed assembly."""
-        from . import bom
-        from .executor import OpFailed
-
-        if not isinstance(configuration, str) or not configuration.strip():
-            raise CadError(CHECKS_NOT_PASSED, "expected a verified assembly print configuration")
-        drawing, assembly = drawing.resolve(), assembly.resolve()
-        before = set(self._open_documents())
-        require_cold_export(before, {drawing, assembly})
-        with self._drawing_bom_documents(drawing, assembly, required_configuration=configuration) as (model, ex):
-            try:
-                rows = bom.read_snapshot(ex, assembly, model.model, configuration)
-            except (OpFailed, ValueError) as exc:
-                raise CadError(CHECKS_NOT_PASSED, f"Unverified snapshot BOM: {exc}") from exc
-            require_cold_export(before, {row.file for row in rows})
-            return rows
 
     def prepare_edit_measurement(self, paths):
         self._require_saved_measurement_documents(paths, self._open_documents())

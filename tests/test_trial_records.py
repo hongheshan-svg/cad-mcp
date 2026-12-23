@@ -8,9 +8,7 @@ import pytest
 from cadmcp.adapters.solidworks import structure
 from cadmcp.changeset import _sha256
 from cadmcp.errors import CadError
-from cadmcp.installed_tools import InstalledAxis, _guide_request
 from cadmcp.ir.assembly_resolve import identity
-from test_rest_slide import source
 
 
 def _snapshot(root, part):
@@ -103,35 +101,3 @@ def test_paired_readback_is_pinned_under_the_session(svc, monkeypatch):
         with pytest.raises(CadError):
             run()
     assert len(list(svc._session().out.glob("trial-*"))) == 2
-
-
-def test_same_drive_shifted_carriage_rechecks_stroke():
-    axis = dict(basis="test", rail_axis="X", carriage_axis="X", required_offsets_mm=[0., 6.5])
-    q = SimpleNamespace(reference=SimpleNamespace(source=source("Rod", "a"), body_count=6,
-                                                 projection_mm=11., stroke_mm=44.),
-                        rail_path="rail", carriage_path="block", axis_study=InstalledAxis(**axis))
-    parts = {k: (None, None, identity()) for k in ("rail", "block")}
-    boxes = {"rail": [[-25., 0., 0., 140., 1., 1.]], "block": [[46., 0., 0., 97.3, 1., 1.]]}
-    def study(seat, frame=None):
-        return _guide_request(q, frame or identity(), parts, boxes, seat)
-    r = study(24.35)
-    assert r["pose_request"] and not r["motion_authorized"] and not r["stops_verified"]
-    assert r["offset_margins_mm"][1] == 2.15
-    boxes["block"] = [[48.4, 0., 0., 99.7, 1., 1.]]
-    r = study(26.75)
-    assert not r["pose_request"] and r["issues"] == ["requested_beyond_stroke"]
-    assert r["guide_offsets_mm"][1] == 40.3 and r["offset_margins_mm"][1] == -.25
-    budget = dict(basis="test", guide_error_mm=.2, guide_reserve_mm=1., drive_error_mm=.2,
-                  extend_reserve_mm=1., retract_reserve_mm=1., stop_errors_mm={})
-    q.axis_study = InstalledAxis(**dict(axis, required_offsets_mm=[0., 5.5]), budget=budget)
-    assert study(26.75)["issues"] == ["axis_budget_insufficient"]
-    with pytest.raises(ValueError, match="stops"):
-        InstalledAxis(**axis, budget=dict(budget, stop_errors_mm={"unknown": .1}))
-    for pair in ([0., 0.], [1., 2.], [-5., -2.]):
-        with pytest.raises(ValueError, match="interval"):
-            InstalledAxis(**dict(axis, required_offsets_mm=pair))
-    with pytest.raises(ValueError, match="axis-aligned"):
-        study(26.75, [[.8, .6, 0., 0.], [-.6, .8, 0., 0.], *identity()[2:]])
-    q.axis_study = InstalledAxis(**dict(axis, rail_axis="Y"))
-    with pytest.raises(ValueError, match="directions"):
-        study(26.75)

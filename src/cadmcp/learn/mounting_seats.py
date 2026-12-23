@@ -120,13 +120,6 @@ def measure_mounting_seats(data, *, access=None, load=None):
     return report
 
 
-def measure_device(data):
-    from .seat_access import device_probe
-
-    solid = _read(data)
-    return _measure(solid, hashlib.sha256(data).hexdigest()), device_probe(solid)
-
-
 def _measure(solid, digest):
     rings, walls, owners = _surfaces(solid)
     groups = {}

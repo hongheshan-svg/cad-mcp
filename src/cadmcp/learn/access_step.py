@@ -1,11 +1,6 @@
 """Reopen drilled plates strictly, retaining the source's STEP precision if needed."""
-import math
 import re
 
-from ..traverse_trial import _walls
-from .arc_slot import _body
-from .step_change import _difference
-from .step_pair import _bounds, _read, _require_solid, _write_step
 from .step_preserve import _binding, _records
 from .step_shoulders import _NUM, _millimetre_binding, _parse
 
@@ -64,48 +59,3 @@ def restore_first_precision(source: bytes, data: bytes) -> bytes:
     if not separator:
         raise ValueError("expected generated STEP header")
     return header+separator+b"\n"+b";\n".join(records[k] for k in sorted(records))+b";\nENDSEC;\nEND-ISO-10303-21;\n"
-
-
-def _check_holes(before, after, centers, diameter):
-    # Confirm the requested full-height circular removals, not just lost mass.
-    delta = _difference(before, after)
-    removed = delta["removed"]
-    if (not centers or removed["truncated"] or removed["count"] != len(centers)
-            or delta["added"]["count"] or not math.isfinite(diameter) or diameter <= 0):
-        raise ValueError("expected only separate access holes")
-    walls = _walls(after, 2)
-    lo, hi = [p[2] for p in _bounds(before)]
-    remaining = list(removed["regions"])
-    for point in centers:
-        if len(point) != 2 or not all(map(math.isfinite, point)):
-            raise ValueError("invalid access center")
-        if sum(math.dist(w, (*point, diameter, lo, hi)) <= 1e-5 for w in walls) != 1:
-            raise ValueError("missing complete access wall")
-        center = (*point, (lo+hi)/2)
-        matches = [item for item in remaining if math.dist(item["centroid_mm"], center) <= 1e-5]
-        if len(matches) != 1:
-            raise ValueError("missing or ambiguous access removal region")
-        region, = matches
-        if not math.isclose(region["volume_mm3"], math.pi*(diameter/2)**2*(hi-lo), rel_tol=1e-7, abs_tol=1e-6):
-            raise ValueError("unexpected access hole removal volume")
-        remaining.remove(region)
-
-
-def write_access_step(source: bytes, before, after, centers_mm, diameter_mm) -> bytes:
-    """Emit one drilled solid. Context recovery never changes geometric acceptance."""
-    _require_solid(before)
-    _require_solid(after)
-    original, _ = _body(source, "Z")
-    if not _difference(original, before)["same_solid"]:
-        raise ValueError("registered STEP differs from access stock")
-    _check_holes(before, after, centers_mm, diameter_mm)
-    raw = _write_step(after)
-    try:
-        if _difference(after, _read(raw))["same_solid"]:
-            return raw
-    except (ValueError, RuntimeError):
-        pass
-    restored = restore_first_precision(source, raw)
-    if not _difference(after, _read(restored))["same_solid"]:
-        raise ValueError("drilled STEP changed after preserving the source precision")
-    return restored

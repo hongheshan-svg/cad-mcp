@@ -1336,39 +1336,6 @@ class CadService:
                                              lambda model, parts: check_mounting_coverage(
                                                  required, model.spec.mounting_sites, parts))
 
-    def measure_support(self, request, request_sha256, plan_sha256):
-        from ..support import check_support
-
-        session = self._session()
-        target = self._target(session.target_id)
-        with target.lock:
-            adapter, models = target.adapter, self._models()
-            reader = getattr(adapter, "read_support", None)
-            if not callable(reader):
-                raise CadError(CAPABILITY_UNSUPPORTED, f"{adapter.cad} cannot measure support assemblies")
-            name = request.project
-            model = self._get(name, session=session)
-            parts = {role: self._get(name + suffix, session=session)
-                     for role, suffix in (("bottom", "Bottom"), ("top", "Top"), ("spacer", "Post"))}
-            if (model.kind != "assembly" or model.edited_outside_spec
-                    or any(p.kind != "part" or p.edited_outside_spec for p in parts.values())):
-                raise CadError(SPEC_INVALID, "expected the registered support assembly and three current parts")
-            self._require_review_model_inputs(adapter, name, models, {k: m.deps for k, m in models.items()})
-            inputs = self._prepare_native_readback(session, adapter, model.file)
-            paths = {p.file for p in parts.values()}
-            if (len(paths) != 3 or paths != inputs.references.get(model.file)
-                    or any(not p.is_relative_to(session.work) or inputs.references.get(p) for p in paths)):
-                raise CadError(CHECKS_NOT_PASSED, "unexpected support reference set")
-            expected = {p.file: (role, inputs.native_sha256[p.file.relative_to(session.work).as_posix()])
-                        for role, p in parts.items()}
-            try:
-                records = reader(model.file, expected)
-            except (TypeError, ValueError, KeyError, IndexError) as exc:
-                raise CadError(CHECKS_NOT_PASSED, f"support readback failed: {exc}") from exc
-            self._verify_working_native_inputs(adapter, inputs, "measuring support assembly", session=session)
-            report = check_support(request, request_sha256, plan_sha256, **records)
-            return dict(ok=True, **report, native_sha256=inputs.native_sha256, measurements=records)
-
     def check_counterbore_shoulders(self, assembly, required):
         from ..counterbore import check_shoulders
 
@@ -5958,20 +5925,6 @@ class CadService:
                 "drawing_defaults": learned.drawing_defaults(),
                 **({"drawing_info": asdict(DrawingInfo.load(self.drawing_info_file))} if self.drawing_info_file else {})}
 
-    def check_seated_rotation(self, file, request):
-        from ..learn.seated_rotation import inspect_seated_rotation
-
-        try:
-            data = self._step_snapshot(file, request.sha256)
-            result = inspect_seated_rotation(data, request)
-        except OSError as exc:
-            raise CadError(DOC_NOT_FOUND, "cannot read installed STEP") from exc
-        except ImportError as exc:
-            raise CadError(CAPABILITY_UNSUPPORTED, "seated rotation requires Open CASCADE") from exc
-        except (ValueError, RuntimeError, ArithmeticError, KeyError, IndexError) as exc:
-            raise CadError(SPEC_INVALID, f"seated rotation review failed: {exc}") from exc
-        return dict(ok=True, **result)
-
     def compare_step_slots(self, before, after, before_sha256, after_sha256, frame_basis,
                            before_pdf=None, before_pdf_sha256=None, mount=None, shift_trial=None):
         import hashlib
@@ -6964,77 +6917,6 @@ class CadService:
                 raise CadError(CHECKS_NOT_PASSED, f"invalid screw geometry: {exc}") from exc
         return dict(file=file, screw_geometry=geometry.model_dump(mode="json"), dimensions=dimensions,
                     geometry_only=True, production_release=False)
-
-    def measure_screw_gauges(self, file, groups, plan, min_opposed_gap_mm):
-        from ..counterbore_joint import common_screws
-        from ..gauge_readback import GaugeReadback, check_gauges
-
-        session = self._session()
-        target = self._target(session.target_id)
-        adapter = target.adapter
-        measure = getattr(adapter, "measure_screw_gauges", None)
-        if not measure:
-            raise CadError(CAPABILITY_UNSUPPORTED, "target cannot measure assembly gauges")
-        path = self._work_file(file, session=session)
-        if path.suffix.lower() != ".sldasm":
-            raise CadError(SPEC_INVALID, "expected a workspace gauge assembly")
-        try:
-            report = common_screws(groups, min_opposed_gap_mm)
-        except ValueError as exc:
-            raise CadError(SPEC_INVALID, str(exc)) from exc
-        choice = report if plan == "common" else report["grouped_plan"]
-        if plan not in ("common", "grouped") or not choice or choice["status"] != "review":
-            raise CadError(SPEC_INVALID, "no feasible selection for the requested gauge plan")
-        with target.lock:
-            self.drawing_pool.require_document_headroom(adapter, assembly=True)
-            digest = _sha256(path)
-            saved = adapter.saved_reference_paths(path, path.parent)
-            if not saved or len(saved) > 512 or any(p.suffix.lower() != ".sldprt" for p in saved):
-                raise CadError(CHECKS_NOT_PASSED, "expected direct gauge parts only")
-            refs = {self._work_file(str(p), session=session) for p in saved}
-            digests = {p: _sha256(p) for p in refs}
-            digests[path] = digest
-            try:
-                data = measure(path, refs)
-                if any(_sha256(p) != expected for p, expected in digests.items()):
-                    raise ValueError("gauge files changed during measurement")
-                reading = GaugeReadback(plan=plan, source=digest, occurrences=data["occurrences"])
-                check = check_gauges(groups, report, reading)
-                if (len(data["bindings"]) != len(reading.occurrences)
-                        or {row["instance"] for row in data["bindings"]} != {g.instance for g in reading.occurrences}
-                        or {Path(row["path"]) for row in data["bindings"]} != refs):
-                    raise ValueError("gauge bindings do not match measured occurrences and files")
-                bindings = [dict(row, path=Path(row["path"]).relative_to(session.work).as_posix(),
-                                 sha256=digests[Path(row["path"])]) for row in data["bindings"]]
-            except (KeyError, TypeError, ValueError, OSError) as exc:
-                raise CadError(CHECKS_NOT_PASSED, f"invalid gauge measurement: {exc}") from exc
-        return dict(file=file, sha256=digest, configuration=data["configuration"], bindings=bindings,
-                    gauge_readback=reading.model_dump(mode="json"), gauge_check=check, production_release=False)
-
-    def measure_socket(self, file, probe, configuration=None, access=None):
-        from ..socket_measurement import check_socket
-
-        session = self._session()
-        target = self._target(session.target_id)
-        measure = getattr(target.adapter, "measure_socket", None)
-        if not measure:
-            raise CadError(CAPABILITY_UNSUPPORTED, "target cannot sample socket walls")
-        path = self._work_file(file, session=session)
-        with target.lock:
-            self.drawing_pool.require_document_headroom(target.adapter)
-            digest = _sha256(path)
-            reading = measure(path, configuration, probe)
-            active = reading.get("configuration")
-            configs = reading.get("configurations") or []
-            if (digest != reading.get("sha256") or digest != _sha256(path) or not active or active not in configs
-                    or (configuration is None and len(configs) != 1)
-                    or (configuration is not None and active != configuration)):
-                raise CadError(CHECKS_NOT_PASSED, "file or active configuration mismatch")
-            try:
-                result = check_socket(probe, reading["walls"], access, boundary_points=reading["boundary_points"])
-            except (KeyError, TypeError, ValueError) as exc:
-                raise CadError(CHECKS_NOT_PASSED, f"invalid socket measurement: {exc}") from exc
-        return dict(result, file=file, configuration=active, sha256=digest)
 
     def measure_face_clearance(self, file, probe, tolerance_mm):
         from ..face_probe import compare

@@ -71,116 +71,31 @@ def _drawing(tmp_path):
     return state
 
 
-def test_snapshot_reads_displayed_values_and_owner_of_each_visible_leader(tmp_path):
-    s = _drawing(tmp_path)
-    rows = s.adapter.read_snapshot_bom(s.drawing, s.assembly, configuration="AsShown")
-    assert len(rows) == 2 and sum(row.qty for row in rows) == 3
-    for row in rows:
-        owner = s.owners[str(row.item)]
-        label = Path(owner.GetPathName()).stem
-        assert row == DrawingBomRow(row.item, label, len(s.members[str(row.item)]), Path(owner.GetPathName()),
-                                    "Default", tuple(p.Name2 for p in s.members[str(row.item)]),
-                                    label+" title", "Steel", balloon_targets=(("Front", (owner.Name2,)),))
-    assert s.events == [("open", s.assembly), ("open", s.drawing), ("close", s.drawing), ("close", s.assembly)]
-
-
 @pytest.mark.parametrize("fault", [
-    "wrong_row", "wrong_file_same_name", "wrong_pose_same_name", "other_config", "missing", "hidden", "dangling",
-    "no_line", "zero_length", "two_lines", "two_attached", "duplicate_number", "qty", "duplicate_member",
-    "part_no", "title", "material", "hidden_column", "hidden_row", "suppressed", "floating", "extra_sheet",
-    "view_configuration", "print_configuration", "no_configuration", "switched", "wrong_assembly",
-    "drawing_loaded", "component_loaded",
+    "duplicate_number", "hidden_row", "extra_sheet", "print_configuration", "no_configuration", "wrong_assembly",
 ])
-def test_snapshot_cannot_accept_unconfirmed_balloon_table_or_configuration(tmp_path, fault):
+def test_bom_read_rejects_unconfirmed_table_or_configuration(tmp_path, fault):
     s = _drawing(tmp_path)
     cfg = "AsShown"
     item, other = s.owners
     owner = s.owners[item]
     ann = s.notes[0].GetAnnotation()
-    if fault == "wrong_row":
-        s.owners[item] = s.owners[other]
-    elif fault == "wrong_file_same_name":
-        copy = s.owners[item] = NS(**vars(owner))
-        copy.GetPathName = s.owners[other].GetPathName
-    elif fault == "wrong_pose_same_name":
-        copy = s.owners[item] = NS(**vars(owner))
-        copy.Transform2 = s.owners[other].Transform2
-    elif fault == "other_config":
-        copy = s.owners[item] = NS(**vars(owner))
-        copy.ReferencedConfiguration = "Different"
-    elif fault == "missing":
-        s.notes.pop()
-    elif fault == "hidden":
-        ann.Visible = 0
-    elif fault == "dangling":
-        ann.IsDangling = lambda: True
-    elif fault == "no_line":
-        ann.GetLeaderCount = lambda: 0
-    elif fault == "zero_length":
-        ann.GetLeaderPointsAtIndex = lambda i: (0.,)*6
-    elif fault == "two_lines":
-        ann.GetLeaderCount = lambda: 2
-    elif fault == "two_attached":
-        entities = ann.GetAttachedEntities3()
-        ann.GetAttachedEntities3 = lambda: entities*2
-    elif fault == "duplicate_number":
+    if fault == "duplicate_number":
         s.cells[1][0] = s.cells[0][0]
-    elif fault in ("part_no", "qty", "title", "material"):
-        s.cells[0][{"part_no": 1, "qty": 2, "title": 3, "material": 4}[fault]] = "99"
-    elif fault == "duplicate_member":
-        group = next(m for m in s.members.values() if len(m) == 2)
-        group[1] = group[0]
-    elif fault == "hidden_column":
-        s.table.ColumnHidden = lambda col: col == 4
     elif fault == "hidden_row":
         s.table.RowHidden = lambda row: row == 0
-    elif fault == "suppressed":
-        owner.IsSuppressed = lambda: True
-    elif fault == "floating":
-        owner.IsFixed = lambda: False
     elif fault == "extra_sheet":
         views = s.ex.model.GetViews()
         s.ex.model.GetViews = lambda: views*2
-    elif fault == "view_configuration":
-        s.view.ReferencedConfiguration = "Different"
     elif fault == "print_configuration":
         cfg = "Different"
     elif fault == "no_configuration":
         cfg = ""
-    elif fault == "switched":
-        s.switch = True
     elif fault == "wrong_assembly":
         s.ex.native_references = lambda **kw: ([tmp_path/"Other.SLDASM"], [])
-    elif fault == "drawing_loaded":
-        s.adapter._open_documents = lambda: {s.drawing: s.ex.model}
-    elif fault == "component_loaded":
-        s.adapter._open_documents = lambda: {Path(owner.GetPathName()): owner.GetModelDoc2()}
     with pytest.raises(CadError):
-        s.adapter.read_snapshot_bom(s.drawing, s.assembly, configuration=cfg)
+        s.adapter.read_drawing_bom(s.drawing, s.assembly, cfg)
     assert not s.events or s.events[-1] == ("close", s.assembly)
-
-
-@pytest.mark.parametrize("fault", ["none", "missing", "wrong_assembly", "wrong_config", "cycle"])
-def test_derived_view_must_resolve_to_the_printed_assembly(tmp_path, fault):
-    s = _drawing(tmp_path)
-    doc = NS(**vars(s.model))
-    base = NS(ReferencedDocument=doc, ReferencedConfiguration="AsShown")
-    s.view.ReferencedConfiguration = ""
-    s.view.ReferencedDocument = None
-    s.view.GetBaseView = lambda: base
-    if fault == "none":
-        assert len(s.adapter.read_snapshot_bom(s.drawing, s.assembly, configuration="AsShown")) == 2
-        return
-    if fault == "missing":
-        base = None
-    elif fault == "wrong_assembly":
-        doc.GetPathName = lambda: str(tmp_path/"Other.SLDASM")
-    elif fault == "wrong_config":
-        base.ReferencedConfiguration = "Other"
-    else:
-        base = s.view
-    with pytest.raises(CadError, match="snapshot view"):
-        s.adapter.read_snapshot_bom(s.drawing, s.assembly, configuration="AsShown")
 
 
 def test_regular_bom_read_does_not_require_one_balloon_per_row(tmp_path):

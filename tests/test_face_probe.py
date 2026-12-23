@@ -5,33 +5,8 @@ from pydantic import ValidationError
 
 from cadmcp.changeset import _sha256
 from cadmcp.errors import CadError
-from cadmcp.face_probe import FaceProbe, ProbeReadback, compare, plan_probe, probe_delta
+from cadmcp.face_probe import FaceProbe, compare, plan_probe
 from cadmcp.gateway.service import CadService, Target
-
-
-def test_only_measure_changed_unresolved_or_now_out_of_tolerance_points():
-    def sample(y, radius=3):
-        return dict(center_mm=[0, y, 2], expected_radius_mm=radius)
-
-    source = dict(native_sha256="a"*64, step_sha256="b"*64, configuration="A", normal=[0, 0, 1])
-    old = FaceProbe(**source, samples=[sample(i) for i in range(4)])
-    result = compare(old, [[3, 0, 2], [3.05, 1, 2], None, [3, 3, 2]], .1)
-    evidence = ProbeReadback(ok=True, **result)
-    current = FaceProbe(**source, samples=[sample(1), sample(0), sample(2), sample(3, 4), sample(5)])
-    delta = probe_delta(current, old, evidence, .01)
-    assert delta["history_verified"] and not delta["live_file_checked"]
-    assert [s["center_mm"][1] for s in delta["reused"]] == [0]
-    assert [s.center_mm[1] for s in FaceProbe(**delta["measure"]).samples] == [1, 2, 3, 5]
-    subset = FaceProbe(**source, samples=[sample(1), sample(0)])
-    assert probe_delta(subset, old, evidence, .1)["measure"] is None
-    for change in (dict(configuration="B"), dict(normal=[0, 0, -1]), dict(native_sha256="f"*64),
-                   dict(step_sha256="e"*64)):
-        different = FaceProbe(**{**source, **change}, samples=[sample(0)])
-        assert not probe_delta(different, old, evidence, .1)["reused"]
-    evidence.samples[0].nearest_mm = (1., 0., 2.)
-    assert not probe_delta(subset, old, evidence, .1)["reused"]
-    evidence.samples.pop()
-    assert not probe_delta(subset, old, evidence, .1)["history_verified"]
 
 
 def test_sw_plane_axis_is_independent_of_plane_origin():

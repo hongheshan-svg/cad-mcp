@@ -1,9 +1,7 @@
 """Read closed locator profiles and check their complete swept walls on mounted STEP solids."""
 import math
 
-from ..locator_envelope import locator_pair
-from .pad_support import _area, _boolean
-from .step_pair import _bounds
+from .pad_support import _area
 
 _TOL = 1e-5
 
@@ -60,53 +58,3 @@ def _profile(wire):
         return None
     return dict(kind="slot" if span else "round", width_mm=2*radius, end_centers_mm=centers,
                 center_mm=[sum(col)/len(centers) for col in zip(*centers)])
-
-
-def _matches(row, pin, diameter):
-    a, b = row["end_centers_mm"][0], row["end_centers_mm"][-1]
-    axis = [y-x for x, y in zip(a, b)]
-    distance = math.dist(a, b)
-    u = sum((p-x)*v for p, x, v in zip(pin, a, axis))/distance**2 if distance else 0.
-    nearest = [x+v*max(0., min(1., u)) for x, v in zip(a, axis)]
-    return math.dist(pin, nearest) <= (row["width_mm"]-diameter)/2+_TOL
-
-
-def measure_locators(solid, probes, diameter, limits):
-    from OCP.BRepAdaptor import BRepAdaptor_Surface
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakePrism
-    from OCP.BRepTools import BRepTools
-    from OCP.GeomAbs import GeomAbs_Plane
-    from OCP.TopAbs import TopAbs_FACE, TopAbs_WIRE, TopAbs_SHELL
-    from OCP.gp import gp_Vec
-
-    if len(probes) != 2:
-        raise ValueError("locator review requires two registered pin sites")
-    z = probes[0]["center_mm"][2]
-    mouths = []
-    for face in _items(solid, TopAbs_FACE, "Face"):
-        if BRepAdaptor_Surface(face).GetType() != GeomAbs_Plane:
-            continue
-        if any(abs(pt[2]-z) > _TOL for pt in _bounds(face)):
-            continue
-        outer = BRepTools.OuterWire_s(face)
-        for wire in _items(face, TopAbs_WIRE, "Wire"):
-            if not wire.IsSame(outer) and (profile := _profile(wire)):
-                mouths.append((profile, wire))
-    shells = list(_items(solid, TopAbs_SHELL, "Shell"))
-    if len(shells) != 1:
-        raise ValueError("expected one continuous carrier shell")
-    rows = []
-    for probe in probes:
-        pin, depth = probe["center_mm"], probe["depth_mm"]
-        hits = [(row, wire) for row, wire in mouths if _matches(row, pin, diameter)]
-        if len(hits) != 1:
-            raise ValueError("locator opening missing or ambiguous")
-        row, wire = hits[0]
-        sleeve = BRepPrimAPI_MakePrism(wire, gp_Vec(0, 0, depth)).Shape()
-        expected = _area(sleeve)
-        covered = _area(_boolean(BRepAlgoAPI_Common(shells[0], sleeve)))
-        if expected <= 0 or not math.isclose(expected, covered, abs_tol=1e-5, rel_tol=1e-7):
-            raise ValueError("locator straight wall incomplete over measured depth")
-        rows.append(dict(row, probe=probe.get("name"), pin_mm=pin, depth_mm=depth, wall_area_mm2=covered))
-    return locator_pair(rows, limits)

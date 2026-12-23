@@ -5,7 +5,6 @@ import pytest
 from pydantic import ValidationError
 
 from cadmcp.ir.assembly_resolve import matmul, rotate_xyz, translate
-from cadmcp.learn.seated_rotation import SeatedRotation, check_seated_rotation, inspect_seated_rotation
 from cadmcp.learn.step_pair import _bounds, _mounted
 
 

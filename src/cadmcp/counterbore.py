@@ -9,39 +9,6 @@ from .ir.assembly_resolve import apply
 from .stepped_joint import _numbers, _unit, check
 
 
-def plan_access(required, diameter_mm, reach_mm, start_mm=0.0, *, neighbors=None):
-    """Plan straight cylindrical test volumes, from the shoulder towards the tool."""
-    from .ir import PartSpec
-    from .ir.assembly import ComponentSpec
-
-    diameter, reach, start = _numbers([diameter_mm, reach_mm, start_mm], 3)
-    if diameter <= 0 or not 0 <= start < reach:
-        raise ValueError("require a positive diameter and 0 <= start_mm < reach_mm")
-    sites = [MountingSite.model_validate(site) for site in required]
-    if not sites or any(s.hole_type != "counterbore" for s in sites):
-        raise ValueError("provide a nonempty list of counterbores")
-    part = PartSpec(name="AccessProbe", part_no="REVIEW-PROBE", title="轴向空间探规", material="Q235",
-                    parameters={"DIA": diameter, "Reach": reach, "Start": start},
-                    base=dict(type="shaft", steps=[dict(diameter="DIA", length="Reach-Start")]),
-                    properties={"ReviewStatus": "仅作空间包络，材料为占位值，禁止计入产品 BOM。"})
-    probes = []
-    for i, site in enumerate(sites, 1):
-        # Local shaft +Z becomes -inward using Ry(polar) then Rz(azimuth).
-        x, y, z = (-v for v in site.inward)
-        angles = (0., math.degrees(math.atan2(math.hypot(x, y), z)), math.degrees(math.atan2(y, x)))
-        origin = [p - (site.web_mm + start) * d for p, d in zip(site.entry_mm, site.inward, strict=True)]
-        probe = ComponentSpec(id=f"Probe{i}", source="part:AccessProbe",
-                              place=dict(mode="fixed", offset=origin, rotate=angles))
-        probes.append(probe.model_dump(mode="json"))
-    extra = {}
-    if neighbors is not None:
-        from .axial_neighbors import check_neighbors
-
-        extra["neighbors"] = check_neighbors(neighbors, sites, [(start, reach, diameter)])
-    return dict(status="planned", production_release=False, probe=part.model_dump(mode="json"), **extra,
-                components=probes, required=[s.model_dump(mode="json") for s in sites])
-
-
 def _annuli(part):
     # The wall check validates the rigid transform for every part first.
     matrix = part["transform_mm"]

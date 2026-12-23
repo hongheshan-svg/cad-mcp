@@ -36,7 +36,6 @@ from ..learn.saved_learning import SavedLearning, plan_saved
 from ..trial_project import TrialUse, plan_trials
 from ..step_group_manifest import StepGroupManifest
 from ..adjuster_travel import AdjusterTravel, plan_adjuster_travel
-from ..adjustable_plate import AdjustablePlate
 from ..slot_mount import SlotMount, SlotShiftRequest
 from ..part_comparison import MaterialBatch, review_material_batch
 from ..learn.tap_overlap import TapAudit
@@ -56,8 +55,6 @@ from ..learn.seat_access import SeatAccess
 from ..change_notice import ChangeModel, ChangeNotice, plan_changes
 from ..ecn_configurations import ConfigurationStudy
 from ..configuration_fit import NativeFit, RecordedFit
-from ..line_plan import ProcessLine
-from ..feed_buffer import BufferStudy
 from ..drawing_delivery import Digest as HandoffDigest
 from ..ring_plate import FlangeRequest, RingFile, RingRequest
 from ..assembly_step import AssemblyStep
