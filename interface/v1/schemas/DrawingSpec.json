@@ -34,6 +34,34 @@
    "title": "AssemblyRim",
    "type": "object"
   },
+  "AssemblyStep": {
+   "additionalProperties": false,
+   "properties": {
+    "do": {
+     "description": "怎么装：装到哪、靠什么定位和固定、有什么要求",
+     "maxLength": 120,
+     "minLength": 1,
+     "title": "Do",
+     "type": "string"
+    },
+    "parts": {
+     "description": "本步装上的零件：顶层实例 ID，或图号（该图号的全部件数）",
+     "items": {
+      "minLength": 1,
+      "type": "string"
+     },
+     "minItems": 1,
+     "title": "Parts",
+     "type": "array"
+    }
+   },
+   "required": [
+    "parts",
+    "do"
+   ],
+   "title": "AssemblyStep",
+   "type": "object"
+  },
   "DrawingToleranceReference": {
    "additionalProperties": false,
    "properties": {
@@ -447,6 +475,16 @@
    ],
    "default": null,
    "description": "已确认的装配外圆。在侧投影标一次直径，另标轴向总长"
+  },
+  "assembly_steps": {
+   "default": [],
+   "description": "装配图：按装配先后写步骤，印在技术要求下方，件号与明细表序号一致。每个顶层实例都要安排到某一步；需要明细表和序号",
+   "items": {
+    "$ref": "#/$defs/AssemblyStep"
+   },
+   "maxItems": 30,
+   "title": "Assembly Steps",
+   "type": "array"
   },
   "balloon_children": {
    "additionalProperties": {

@@ -221,6 +221,8 @@ def _plan(svc, session, target, request, sockets, workspace):
             missing = svc._spec_dependencies(spec)-staged.keys()
             if missing:
                 raise CadError(SPEC_INVALID, f"place dependencies before {name}: {sorted(missing)}")
+            if spec.kind == "drawing" and (owner := staged.get(spec.model)) and owner.kind == "assembly":
+                svc.require_assembly_steps(spec, [i.id for i in owner.resolved.instances])
             draft = BuildResult(path, dict(status="planned", errors=[], warnings=[]))
             result = svc._build_model(session, target, staged, spec, restored=draft, planned_files=planned)
             svc._check_rebuild(result)

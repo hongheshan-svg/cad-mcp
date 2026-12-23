@@ -90,6 +90,7 @@ def _reopen_unelevated() -> bool:
 
 def _build_window(settings: Settings, service: ServiceThread, app):
     """把各页装进主窗口并接好线；返回 (窗口, 部件字典)。"""
+    from .. import __version__
     from .pages_access import ClientsPage, LicensePage
     from .pages_home import HomePage
     from .pages_log import LogPage
@@ -114,7 +115,7 @@ def _build_window(settings: Settings, service: ServiceThread, app):
     b_quit = button("退出 CadMCP", "quiet")
     shell = Shell([(key, titles[key], page) for key, page in parts.items()], footer=[b_quit])
     win = MainWindow()
-    win.setWindowTitle("CadMCP")
+    win.setWindowTitle(f"CadMCP {__version__}")
     win.setCentralWidget(shell)
     win.setMinimumSize(820, 560)
     screen = app.primaryScreen().availableGeometry()

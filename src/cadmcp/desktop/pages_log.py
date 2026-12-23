@@ -48,7 +48,7 @@ class LogPage(QWidget):
         self.b_copy = button("复制最近日志", on_click=self.copy_recent)
         self.b_export = button("导出诊断包", "primary", self.export)
         lay.addLayout(row(self.b_folder, self.b_copy, None, self.b_export))
-        self.status = label("出问题时点“导出诊断包”，把生成的文件发给我们。", "muted", select=True)
+        self.status = label("出问题时点“导出诊断包”，把生成的文件发给我们。\n诊断包和详细日志里有零件尺寸、项目名称和文件夹路径，请当作图纸资料保管，不要公开发布。", "muted", select=True)
         self.b_show = button("打开所在文件夹", on_click=lambda: self.exported and open_path(self.exported.parent))
         self.b_show.setVisible(False)
         bottom = row(self.status, self.b_show)

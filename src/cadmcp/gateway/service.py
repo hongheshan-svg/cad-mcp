@@ -1025,6 +1025,21 @@ class CadService:
         self._drawing_info().check_naming(spec, ascii_only=self._target(s.target_id).adapter.cad == "creo")
 
     @resume.records_state
+    def require_assembly_steps(self, spec: DrawingSpec, instances: list[str] | None = None) -> None:
+        """安装版的装配图必须写装配步骤。instances 用于装配还没登记时（同一批里先建装配再出图）。"""
+        if not self.require_breakdown or spec.assembly_steps:
+            return
+        if instances is None:
+            model = self._models().get(spec.model)
+            if model is None or model.kind != "assembly" or model.resolved is None:
+                return
+            instances = [i.id for i in model.resolved.instances]
+        if len(instances) > 1:
+            raise CadError(SPEC_INVALID, f"{spec.model} 的装配图没有装配步骤，不能出图：DrawingSpec 必须填 assembly_steps",
+                           hint='按装配先后填 [{"parts": ["实例 ID 或图号"], "do": "装到哪、怎么定位和固定"}]，'
+                                "每个件都要安排到某一步；明细表和序号保持打开",
+                           details={"instances": instances})
+
     def build(self, spec: PartSpec | AssemblySpec | DrawingSpec, *, include_casting_blank: bool = True) -> dict[str, Any]:
         s = self._session()
         applied = {}
@@ -1180,6 +1195,8 @@ class CadService:
                 spec = custom.get(model_name) or DrawingSpec(model=model_name)
                 if ai_authored:
                     spec = spec.for_ai()
+                    if model.kind == "assembly":
+                        self.require_assembly_steps(spec)
                 name = self._name_of(spec)
                 key = name.casefold()
                 if key in drawing_names:

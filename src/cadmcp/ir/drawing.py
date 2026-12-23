@@ -128,10 +128,18 @@ class AssemblyRim(Strict):
     diameter_mm: float = Field(strict=True, gt=0, allow_inf_nan=False)
 
 
+class AssemblyStep(Strict):
+    parts: list[Annotated[str, Field(min_length=1)]] = Field(
+        min_length=1, description="本步装上的零件：顶层实例 ID，或图号（该图号的全部件数）")
+    do: str = Field(min_length=1, max_length=120, description="怎么装：装到哪、靠什么定位和固定、有什么要求")
+
+
 class DrawingSpec(Strict):
     def implicit_layout_fields(self) -> set[str]:
         """Preserve the distinction between authored and planner-selected views and tolerances."""
         implicit = {"views"}
+        if not self.assembly_steps:  # 没写步骤的图纸，规格摘要与加这个字段之前相同
+            implicit.add("assembly_steps")
         if self.tolerance_reference:
             implicit.update(("general_tolerance", "general_geometric_tolerance"))
         return implicit - self.model_fields_set
@@ -198,6 +206,8 @@ class DrawingSpec(Strict):
         "auto", description="auto 自动选剖，none 不剖。零件可指定多种剖视；装配可用 kind=full、view=front 和一个 at 值指定装配 Y 剖切坐标")
     bom_table: bool = Field(True, description="assemblies only")
     balloons: bool = Field(True, description="assemblies only")
+    assembly_steps: list[AssemblyStep] = Field([], max_length=30, description=(
+        "装配图：按装配先后写步骤，印在技术要求下方，件号与明细表序号一致。每个顶层实例都要安排到某一步；需要明细表和序号"))
     balloon_targets_mm: dict[str, tuple[float, float, float]] = Field(default_factory=dict,
         description="装配序号引线的投影参考点，按顶层实例 ID 给装配坐标 mm。每个明细行最多指定一个实例，需明确视图。")
     balloon_children: dict[str, str | list[dict[str, tuple[str, str]]]] = Field(default_factory=dict, description=(
@@ -208,6 +218,12 @@ class DrawingSpec(Strict):
                                                   "（大装配从主视图看前后遮挡时改标俯视图等），或指定 front/top/left…")
     title_block: dict[str, str] = Field({}, description="overrides: designer, checker, approver, date, ...")
     revisions: list[dict[str, str]] = Field([], description="版本记录（发布时由平台写入）：rev/date/description/by")
+
+    @model_validator(mode="after")
+    def steps_need_item_numbers(self):
+        if self.assembly_steps and not (self.bom_table and self.balloons):
+            raise ValueError("assembly_steps 用明细表序号指明零件，bom_table 和 balloons 不能关")
+        return self
 
     @field_validator("balloon_children")
     @classmethod

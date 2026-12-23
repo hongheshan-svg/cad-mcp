@@ -107,7 +107,7 @@ cad_change_begin 必须传 output_dir，图纸保存到那里：填 AI 软件当
    为装配定位建 CS_ 坐标系基准（references），装配只认命名坐标系，不选面不选边。
    与外购件对接的孔用 mount 特征（item=库编码），自动按接口开孔并生成 CS_<name>。
 3. 装配：先 cad_calc 初算（生成计算书），双作用气缸用 cad_run('method/pneumatic-duties') 逐实例核对工况。工程师确认选型后用 cad_search_library 查标准件/外购件 → cad_build_assembly(spec)，组件 source 用 part:/lib:/asm:。
-4. 对应交零件和装配用 cad_build_drawing(spec)。AI 出图的设计人统一填 AI，复核原生图和 PDF 设计栏。看返回的 rules/findings，有 error 必须修。
+4. 对应交零件和装配用 cad_build_drawing(spec)，装配图填 assembly_steps（装配步骤）。AI 出图的设计人统一填 AI，复核原生图和 PDF 设计栏。看返回的 rules/findings，有 error 必须修。
 5. 修改：cad_set_parameters 改单个模型参数，cad_set_project_parameters 按同一批规格预检和更新多个模型；当 revise_plate_holes 可用时，cad_move_plate_holes 按孔组和序号修改矩形通孔板的绝对坐标并重新出图。
 6. 运行 cad_validate。涉及装配时核对 cad_check_interference 和 cad_export_bom。SolidWorks 和 Creo 的总尺寸及轴段长度可在发布前用 cad_verify_drawing 复核。确认发布后用 cad_change_commit(revision)。
    工程师集中审图时，在发布前用 cad_prepare_review 生成带 PDF 与检查证据的工作区审图清单。
@@ -768,6 +768,8 @@ def cad_draw_parallel(jobs: list[DrawingJob], background: bool = True, assembly:
     jobs = [job.model_copy(update={"drawing": job.drawing.for_ai()}) for job in jobs]
     if assembly_drawing is not None:
         assembly_drawing = assembly_drawing.for_ai()
+        if assembly is not None:
+            svc().require_assembly_steps(assembly_drawing, [c.id for c in assembly.components])
     if background:
         def cancelled():
             current = _jobs.running()
@@ -866,6 +868,7 @@ def cad_build_assembly(spec: AssemblySpec, background: bool = False) -> dict[str
 @safe
 def cad_build_drawing(spec: DrawingSpec, background: bool = False) -> dict[str, Any]:
     """按出图 spec 生成工程图：自动选图幅比例、视图、总体尺寸、孔坐标与孔标注、技术要求、标题栏、明细表，并做出图检查。
+    装配图必须填 assembly_steps（按先后写每步装哪几件、怎么装），印在图上，件号对应明细表序号。
     装配图：明细表放不下时标题栏左边续排或 A4 续页（preview_pages）；序号自动选分得最开的视图。
     SolidWorks 新建装配图保存重开后校验首次 PDF 的纸幅、计划视图、明细表排版及可识别的单元格内容。
     SolidWorks 会测量可识别的原生左内框并据此排版，测量与实际使用的边距见 drawing_frame_inspection。
@@ -874,6 +877,7 @@ def cad_build_drawing(spec: DrawingSpec, background: bool = False) -> dict[str, 
     build_preview.pages 只取本次构建结束后的 PDF 快照，含逐页 PNG 和摘要。审图交付另取 cad_prepare_review。
     background=true：后台执行，立即返回 job_id，用 cad_job_status 取结果（大装配出图）。"""
     spec = spec.for_ai()
+    svc().require_assembly_steps(spec)
     if background:
         return _submit_job("cad_build_drawing", {"name": spec.name, "model": spec.model}, lambda: svc().build(spec))
     return svc().build(spec)

@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComb
                                QScrollArea, QStackedWidget, QSystemTrayIcon, QTableWidget, QTableWidgetItem, QVBoxLayout,
                                QWidget)
 
-from .. import drawing_info
+from .. import __version__, drawing_info
 from ..drawing_info import DrawingInfo
 from ..errors import CadError
 from . import review, theme, workload
@@ -105,8 +105,11 @@ class Shell(QWidget):
         nav.setContentsMargins(10, 14, 10, 12)
         nav.setSpacing(2)
         brand = label("CadMCP", "brand")
-        brand.setContentsMargins(12, 0, 0, 10)
+        brand.setContentsMargins(12, 0, 0, 0)
         nav.addWidget(brand)
+        self.version = label(f"版本 {__version__}", "muted", select=True)
+        self.version.setContentsMargins(12, 0, 0, 10)
+        nav.addWidget(self.version)
         self.stack = QStackedWidget()
         group = QButtonGroup(self)
         for key, title, page in pages:

@@ -1,6 +1,8 @@
 """Select geometry in the context of a SolidWorks assembly drawing view."""
+import logging
 import math
 import struct
+import time
 from collections import Counter
 from dataclasses import replace
 from itertools import product
@@ -9,6 +11,9 @@ from tempfile import TemporaryDirectory
 
 from ...errors import CadError
 from .executor import MM, OpFailed, _assembly_transform_data
+
+
+log = logging.getLogger("cadmcp.sw")
 
 
 def _position_cell(data):
@@ -714,6 +719,14 @@ def overall_dimension(ex, view_role, ref, pts, pos, orient, value, *, rim_path=N
         raise OpFailed(f"{ref}: could not activate the assembly drawing view")
     targets = sorted(pts, key=lambda point: point[axis])
     model.ClearSelection2(True)
+    began = time.perf_counter()
+
+    def timed(method):
+        nonlocal began
+        now = time.perf_counter()
+        log.debug("%s 总体尺寸选边 %s 用时 %.1f 秒", ref, method, now - began)
+        began = now
+
     try:
         if rim_path:
             return _projected_rim(ex, view, ref, targets, pos, value, add, rim_path)
@@ -725,16 +738,20 @@ def overall_dimension(ex, view_role, ref, pts, pos, orient, value, *, rim_path=N
                 ex.readback.setdefault("dim_refs", []).append(ref)
                 ex.readback.setdefault("assembly_span_selection", {})[ref] = "planned_edges"
                 return display
+        timed("planned_edges")
         try:
             display = _outline_dimension(ex, view, ref, targets, pos, axis, value, add)
         finally:
             model.ViewZoomtofit2()
+        timed("visible_outline")
         selection = "visible_outline"
         if display is None:
             display = _vertex_dimension(ex, view, targets, pos, axis, value, add)
+            timed("visible_vertices")
             selection = "visible_vertices"
         if display is None:
             display = _straight_edge_dimension(ex, view, pos, axis, value, add)
+            timed("visible_parallel_edges")
             selection = "visible_parallel_edges"
         if display is None:
             raise OpFailed(f"{ref}: no associative visible assembly dimension measures {value:g} mm")

@@ -1580,6 +1580,34 @@
      "title": "AssemblyRim",
      "type": "object"
     },
+    "AssemblyStep": {
+     "additionalProperties": false,
+     "properties": {
+      "do": {
+       "description": "怎么装：装到哪、靠什么定位和固定、有什么要求",
+       "maxLength": 120,
+       "minLength": 1,
+       "title": "Do",
+       "type": "string"
+      },
+      "parts": {
+       "description": "本步装上的零件：顶层实例 ID，或图号（该图号的全部件数）",
+       "items": {
+        "minLength": 1,
+        "type": "string"
+       },
+       "minItems": 1,
+       "title": "Parts",
+       "type": "array"
+      }
+     },
+     "required": [
+      "parts",
+      "do"
+     ],
+     "title": "AssemblyStep",
+     "type": "object"
+    },
     "DrawingToleranceReference": {
      "additionalProperties": false,
      "properties": {
@@ -1993,6 +2021,16 @@
      ],
      "default": null,
      "description": "已确认的装配外圆。在侧投影标一次直径，另标轴向总长"
+    },
+    "assembly_steps": {
+     "default": [],
+     "description": "装配图：按装配先后写步骤，印在技术要求下方，件号与明细表序号一致。每个顶层实例都要安排到某一步；需要明细表和序号",
+     "items": {
+      "$ref": "#/$defs/AssemblyStep"
+     },
+     "maxItems": 30,
+     "title": "Assembly Steps",
+     "type": "array"
     },
     "balloon_children": {
      "additionalProperties": {
@@ -13431,7 +13469,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "按出图 spec 生成工程图：自动选图幅比例、视图、总体尺寸、孔坐标与孔标注、技术要求、标题栏、明细表，并做出图检查。\n    装配图：明细表放不下时标题栏左边续排或 A4 续页（preview_pages）；序号自动选分得最开的视图。\n    SolidWorks 新建装配图保存重开后校验首次 PDF 的纸幅、计划视图、明细表排版及可识别的单元格内容。\n    SolidWorks 会测量可识别的原生左内框并据此排版，测量与实际使用的边距见 drawing_frame_inspection。\n    首次 PDF 的 balloon_frame_print 记录圆圈留边、相邻间隙及印刷序号比对。检出越框、重叠、错号或缺号时停止交付。\n    通过时返回 drawing_pdf 和 drawing_pdf_inspection，校验失败时保留上一次的工程图与 PDF。\n    build_preview.pages 只取本次构建结束后的 PDF 快照，含逐页 PNG 和摘要。审图交付另取 cad_prepare_review。\n    background=true：后台执行，立即返回 job_id，用 cad_job_status 取结果（大装配出图）。",
+   "description": "按出图 spec 生成工程图：自动选图幅比例、视图、总体尺寸、孔坐标与孔标注、技术要求、标题栏、明细表，并做出图检查。\n    装配图必须填 assembly_steps（按先后写每步装哪几件、怎么装），印在图上，件号对应明细表序号。\n    装配图：明细表放不下时标题栏左边续排或 A4 续页（preview_pages）；序号自动选分得最开的视图。\n    SolidWorks 新建装配图保存重开后校验首次 PDF 的纸幅、计划视图、明细表排版及可识别的单元格内容。\n    SolidWorks 会测量可识别的原生左内框并据此排版，测量与实际使用的边距见 drawing_frame_inspection。\n    首次 PDF 的 balloon_frame_print 记录圆圈留边、相邻间隙及印刷序号比对。检出越框、重叠、错号或缺号时停止交付。\n    通过时返回 drawing_pdf 和 drawing_pdf_inspection，校验失败时保留上一次的工程图与 PDF。\n    build_preview.pages 只取本次构建结束后的 PDF 快照，含逐页 PNG 和摘要。审图交付另取 cad_prepare_review。\n    background=true：后台执行，立即返回 job_id，用 cad_job_status 取结果（大装配出图）。",
    "input_schema": {
     "$defs": {
      "AssemblyRim": {
@@ -13468,6 +13506,34 @@
       "title": "AssemblyRim",
       "type": "object"
      },
+     "AssemblyStep": {
+      "additionalProperties": false,
+      "properties": {
+       "do": {
+        "description": "怎么装：装到哪、靠什么定位和固定、有什么要求",
+        "maxLength": 120,
+        "minLength": 1,
+        "title": "Do",
+        "type": "string"
+       },
+       "parts": {
+        "description": "本步装上的零件：顶层实例 ID，或图号（该图号的全部件数）",
+        "items": {
+         "minLength": 1,
+         "type": "string"
+        },
+        "minItems": 1,
+        "title": "Parts",
+        "type": "array"
+       }
+      },
+      "required": [
+       "parts",
+       "do"
+      ],
+      "title": "AssemblyStep",
+      "type": "object"
+     },
      "DrawingSpec": {
       "additionalProperties": false,
       "properties": {
@@ -13482,6 +13548,16 @@
         ],
         "default": null,
         "description": "已确认的装配外圆。在侧投影标一次直径，另标轴向总长"
+       },
+       "assembly_steps": {
+        "default": [],
+        "description": "装配图：按装配先后写步骤，印在技术要求下方，件号与明细表序号一致。每个顶层实例都要安排到某一步；需要明细表和序号",
+        "items": {
+         "$ref": "#/$defs/AssemblyStep"
+        },
+        "maxItems": 30,
+        "title": "Assembly Steps",
+        "type": "array"
        },
        "balloon_children": {
         "additionalProperties": {
@@ -14423,6 +14499,34 @@
       "title": "AssemblyRim",
       "type": "object"
      },
+     "AssemblyStep": {
+      "additionalProperties": false,
+      "properties": {
+       "do": {
+        "description": "怎么装：装到哪、靠什么定位和固定、有什么要求",
+        "maxLength": 120,
+        "minLength": 1,
+        "title": "Do",
+        "type": "string"
+       },
+       "parts": {
+        "description": "本步装上的零件：顶层实例 ID，或图号（该图号的全部件数）",
+        "items": {
+         "minLength": 1,
+         "type": "string"
+        },
+        "minItems": 1,
+        "title": "Parts",
+        "type": "array"
+       }
+      },
+      "required": [
+       "parts",
+       "do"
+      ],
+      "title": "AssemblyStep",
+      "type": "object"
+     },
      "DrawingSpec": {
       "additionalProperties": false,
       "properties": {
@@ -14437,6 +14541,16 @@
         ],
         "default": null,
         "description": "已确认的装配外圆。在侧投影标一次直径，另标轴向总长"
+       },
+       "assembly_steps": {
+        "default": [],
+        "description": "装配图：按装配先后写步骤，印在技术要求下方，件号与明细表序号一致。每个顶层实例都要安排到某一步；需要明细表和序号",
+        "items": {
+         "$ref": "#/$defs/AssemblyStep"
+        },
+        "maxItems": 30,
+        "title": "Assembly Steps",
+        "type": "array"
        },
        "balloon_children": {
         "additionalProperties": {
@@ -15346,6 +15460,34 @@
       "title": "AssemblyRim",
       "type": "object"
      },
+     "AssemblyStep": {
+      "additionalProperties": false,
+      "properties": {
+       "do": {
+        "description": "怎么装：装到哪、靠什么定位和固定、有什么要求",
+        "maxLength": 120,
+        "minLength": 1,
+        "title": "Do",
+        "type": "string"
+       },
+       "parts": {
+        "description": "本步装上的零件：顶层实例 ID，或图号（该图号的全部件数）",
+        "items": {
+         "minLength": 1,
+         "type": "string"
+        },
+        "minItems": 1,
+        "title": "Parts",
+        "type": "array"
+       }
+      },
+      "required": [
+       "parts",
+       "do"
+      ],
+      "title": "AssemblyStep",
+      "type": "object"
+     },
      "DrawingSpec": {
       "additionalProperties": false,
       "properties": {
@@ -15360,6 +15502,16 @@
         ],
         "default": null,
         "description": "已确认的装配外圆。在侧投影标一次直径，另标轴向总长"
+       },
+       "assembly_steps": {
+        "default": [],
+        "description": "装配图：按装配先后写步骤，印在技术要求下方，件号与明细表序号一致。每个顶层实例都要安排到某一步；需要明细表和序号",
+        "items": {
+         "$ref": "#/$defs/AssemblyStep"
+        },
+        "maxItems": 30,
+        "title": "Assembly Steps",
+        "type": "array"
        },
        "balloon_children": {
         "additionalProperties": {
@@ -35245,6 +35397,34 @@
       "title": "AssemblyRim",
       "type": "object"
      },
+     "AssemblyStep": {
+      "additionalProperties": false,
+      "properties": {
+       "do": {
+        "description": "怎么装：装到哪、靠什么定位和固定、有什么要求",
+        "maxLength": 120,
+        "minLength": 1,
+        "title": "Do",
+        "type": "string"
+       },
+       "parts": {
+        "description": "本步装上的零件：顶层实例 ID，或图号（该图号的全部件数）",
+        "items": {
+         "minLength": 1,
+         "type": "string"
+        },
+        "minItems": 1,
+        "title": "Parts",
+        "type": "array"
+       }
+      },
+      "required": [
+       "parts",
+       "do"
+      ],
+      "title": "AssemblyStep",
+      "type": "object"
+     },
      "BoreSpline": {
       "additionalProperties": false,
       "description": "孔内矩形花键（GB/T 1144-2001，小径定心）：孔径 = 小径 d；一般用公差带 d H7、D H10、B H9（拉削后热处理 H11）。",
@@ -36111,6 +36291,16 @@
         ],
         "default": null,
         "description": "已确认的装配外圆。在侧投影标一次直径，另标轴向总长"
+       },
+       "assembly_steps": {
+        "default": [],
+        "description": "装配图：按装配先后写步骤，印在技术要求下方，件号与明细表序号一致。每个顶层实例都要安排到某一步；需要明细表和序号",
+        "items": {
+         "$ref": "#/$defs/AssemblyStep"
+        },
+        "maxItems": 30,
+        "title": "Assembly Steps",
+        "type": "array"
        },
        "balloon_children": {
         "additionalProperties": {
@@ -49807,6 +49997,34 @@
       "title": "AssemblySpec",
       "type": "object"
      },
+     "AssemblyStep": {
+      "additionalProperties": false,
+      "properties": {
+       "do": {
+        "description": "怎么装：装到哪、靠什么定位和固定、有什么要求",
+        "maxLength": 120,
+        "minLength": 1,
+        "title": "Do",
+        "type": "string"
+       },
+       "parts": {
+        "description": "本步装上的零件：顶层实例 ID，或图号（该图号的全部件数）",
+        "items": {
+         "minLength": 1,
+         "type": "string"
+        },
+        "minItems": 1,
+        "title": "Parts",
+        "type": "array"
+       }
+      },
+      "required": [
+       "parts",
+       "do"
+      ],
+      "title": "AssemblyStep",
+      "type": "object"
+     },
      "BomExtra": {
       "additionalProperties": false,
       "description": "不建模、只进明细表的件（角码、T 型螺母、螺钉、扎带…）。",
@@ -50820,6 +51038,16 @@
         ],
         "default": null,
         "description": "已确认的装配外圆。在侧投影标一次直径，另标轴向总长"
+       },
+       "assembly_steps": {
+        "default": [],
+        "description": "装配图：按装配先后写步骤，印在技术要求下方，件号与明细表序号一致。每个顶层实例都要安排到某一步；需要明细表和序号",
+        "items": {
+         "$ref": "#/$defs/AssemblyStep"
+        },
+        "maxItems": 30,
+        "title": "Assembly Steps",
+        "type": "array"
        },
        "balloon_children": {
         "additionalProperties": {
@@ -65117,6 +65345,34 @@
       "title": "AssemblyRim",
       "type": "object"
      },
+     "AssemblyStep": {
+      "additionalProperties": false,
+      "properties": {
+       "do": {
+        "description": "怎么装：装到哪、靠什么定位和固定、有什么要求",
+        "maxLength": 120,
+        "minLength": 1,
+        "title": "Do",
+        "type": "string"
+       },
+       "parts": {
+        "description": "本步装上的零件：顶层实例 ID，或图号（该图号的全部件数）",
+        "items": {
+         "minLength": 1,
+         "type": "string"
+        },
+        "minItems": 1,
+        "title": "Parts",
+        "type": "array"
+       }
+      },
+      "required": [
+       "parts",
+       "do"
+      ],
+      "title": "AssemblyStep",
+      "type": "object"
+     },
      "BoreSpline": {
       "additionalProperties": false,
       "description": "孔内矩形花键（GB/T 1144-2001，小径定心）：孔径 = 小径 d；一般用公差带 d H7、D H10、B H9（拉削后热处理 H11）。",
@@ -66102,6 +66358,16 @@
         ],
         "default": null,
         "description": "已确认的装配外圆。在侧投影标一次直径，另标轴向总长"
+       },
+       "assembly_steps": {
+        "default": [],
+        "description": "装配图：按装配先后写步骤，印在技术要求下方，件号与明细表序号一致。每个顶层实例都要安排到某一步；需要明细表和序号",
+        "items": {
+         "$ref": "#/$defs/AssemblyStep"
+        },
+        "maxItems": 30,
+        "title": "Assembly Steps",
+        "type": "array"
        },
        "balloon_children": {
         "additionalProperties": {
@@ -81463,6 +81729,34 @@
       "title": "AssemblyRim",
       "type": "object"
      },
+     "AssemblyStep": {
+      "additionalProperties": false,
+      "properties": {
+       "do": {
+        "description": "怎么装：装到哪、靠什么定位和固定、有什么要求",
+        "maxLength": 120,
+        "minLength": 1,
+        "title": "Do",
+        "type": "string"
+       },
+       "parts": {
+        "description": "本步装上的零件：顶层实例 ID，或图号（该图号的全部件数）",
+        "items": {
+         "minLength": 1,
+         "type": "string"
+        },
+        "minItems": 1,
+        "title": "Parts",
+        "type": "array"
+       }
+      },
+      "required": [
+       "parts",
+       "do"
+      ],
+      "title": "AssemblyStep",
+      "type": "object"
+     },
      "BoreSpline": {
       "additionalProperties": false,
       "description": "孔内矩形花键（GB/T 1144-2001，小径定心）：孔径 = 小径 d；一般用公差带 d H7、D H10、B H9（拉削后热处理 H11）。",
@@ -82329,6 +82623,16 @@
         ],
         "default": null,
         "description": "已确认的装配外圆。在侧投影标一次直径，另标轴向总长"
+       },
+       "assembly_steps": {
+        "default": [],
+        "description": "装配图：按装配先后写步骤，印在技术要求下方，件号与明细表序号一致。每个顶层实例都要安排到某一步；需要明细表和序号",
+        "items": {
+         "$ref": "#/$defs/AssemblyStep"
+        },
+        "maxItems": 30,
+        "title": "Assembly Steps",
+        "type": "array"
        },
        "balloon_children": {
         "additionalProperties": {
@@ -87118,6 +87422,34 @@
       "title": "AssemblySpec",
       "type": "object"
      },
+     "AssemblyStep": {
+      "additionalProperties": false,
+      "properties": {
+       "do": {
+        "description": "怎么装：装到哪、靠什么定位和固定、有什么要求",
+        "maxLength": 120,
+        "minLength": 1,
+        "title": "Do",
+        "type": "string"
+       },
+       "parts": {
+        "description": "本步装上的零件：顶层实例 ID，或图号（该图号的全部件数）",
+        "items": {
+         "minLength": 1,
+         "type": "string"
+        },
+        "minItems": 1,
+        "title": "Parts",
+        "type": "array"
+       }
+      },
+      "required": [
+       "parts",
+       "do"
+      ],
+      "title": "AssemblyStep",
+      "type": "object"
+     },
      "BomExtra": {
       "additionalProperties": false,
       "description": "不建模、只进明细表的件（角码、T 型螺母、螺钉、扎带…）。",
@@ -88131,6 +88463,16 @@
         ],
         "default": null,
         "description": "已确认的装配外圆。在侧投影标一次直径，另标轴向总长"
+       },
+       "assembly_steps": {
+        "default": [],
+        "description": "装配图：按装配先后写步骤，印在技术要求下方，件号与明细表序号一致。每个顶层实例都要安排到某一步；需要明细表和序号",
+        "items": {
+         "$ref": "#/$defs/AssemblyStep"
+        },
+        "maxItems": 30,
+        "title": "Assembly Steps",
+        "type": "array"
        },
        "balloon_children": {
         "additionalProperties": {
@@ -94403,6 +94745,34 @@
       "title": "AssemblyRim",
       "type": "object"
      },
+     "AssemblyStep": {
+      "additionalProperties": false,
+      "properties": {
+       "do": {
+        "description": "怎么装：装到哪、靠什么定位和固定、有什么要求",
+        "maxLength": 120,
+        "minLength": 1,
+        "title": "Do",
+        "type": "string"
+       },
+       "parts": {
+        "description": "本步装上的零件：顶层实例 ID，或图号（该图号的全部件数）",
+        "items": {
+         "minLength": 1,
+         "type": "string"
+        },
+        "minItems": 1,
+        "title": "Parts",
+        "type": "array"
+       }
+      },
+      "required": [
+       "parts",
+       "do"
+      ],
+      "title": "AssemblyStep",
+      "type": "object"
+     },
      "DrawingSpec": {
       "additionalProperties": false,
       "properties": {
@@ -94417,6 +94787,16 @@
         ],
         "default": null,
         "description": "已确认的装配外圆。在侧投影标一次直径，另标轴向总长"
+       },
+       "assembly_steps": {
+        "default": [],
+        "description": "装配图：按装配先后写步骤，印在技术要求下方，件号与明细表序号一致。每个顶层实例都要安排到某一步；需要明细表和序号",
+        "items": {
+         "$ref": "#/$defs/AssemblyStep"
+        },
+        "maxItems": 30,
+        "title": "Assembly Steps",
+        "type": "array"
        },
        "balloon_children": {
         "additionalProperties": {
@@ -97705,5 +98085,5 @@
   "time": "s",
   "torque": "N·m"
  },
- "version": "1.692.0"
+ "version": "1.693.0"
 }

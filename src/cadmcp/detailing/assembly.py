@@ -180,6 +180,7 @@ def _plan_assembly(spec: DrawingSpec, a: ResolvedAssembly, today: date | None = 
     probe = DrawingPlan(a.name, "assembly", sheet, size, scale, spec.projection, views, [],
                         ["技术要求："] + ["x"] * (len(asm_notes(a)) + 1 + len(spec.notes)), {},
                         bom=bom if spec.bom_table else [], frame_left_mm=frame_left_mm)
+    probe.notes += assembly_step_notes(spec.assembly_steps, a, bom)
     probe.revisions = list(spec.revisions)
     if probe.bom:
         choose_bom_layout(probe)  # 明细表放不下标题栏上方：左边续排或 A4 续页（含视图上下居中）
@@ -249,6 +250,7 @@ def _plan_assembly(spec: DrawingSpec, a: ResolvedAssembly, today: date | None = 
                               fit_deviations=spec.fit_deviations)
                 if thru(f2) < thru(fdims):
                     fdims = f2
+    step_notes = assembly_step_notes(spec.assembly_steps, a, bom)
     if not spec.bom_table:
         bom = []
     base_notes = asm_notes(a)
@@ -263,6 +265,7 @@ def _plan_assembly(spec: DrawingSpec, a: ResolvedAssembly, today: date | None = 
     notes += [f"{i}. {t}" for i, t in enumerate(parameter_notes(spec.notes, a.parameters), len(notes))]
     if spec.fit_deviations:
         notes = [with_deviations(line) for line in notes]
+    notes += step_notes
     tb = {"name": a.title, "part_no": a.part_no, "material": "", "scale": scale_label(scale),
           "mass": drawing_mass_label(a.mass_kg, decimals=2), "sheet": sheet,
           "projection": "第一角" if spec.projection == "first_angle" else "第三角",
@@ -390,6 +393,52 @@ def asm_notes(a: ResolvedAssembly) -> list[str]:
     if assembly_fits(a):
         out.append("配合面装配前清洗并涂润滑油，不得强行敲击装入。")
     return out
+
+
+def assembly_step_notes(steps, a: ResolvedAssembly, bom: list[dict[str, Any]], width_mm: float = 170.0) -> list[str]:
+    """装配步骤文字，件号取明细表序号。实例写错或有零件没安排到步骤里时报错。"""
+    if not steps:
+        return []
+    row_of = {i: r for r in bom for i in r["instances"]}
+    by_part_no: dict[str, list[dict[str, Any]]] = {}
+    for r in bom:
+        if r["part_no"]:
+            by_part_no.setdefault(r["part_no"], []).append(r)
+    lines, placed, unknown = ["装配步骤："], set(), []
+    for n, step in enumerate(steps, 1):
+        used: dict[int, tuple[dict[str, Any], set[str] | None]] = {}
+        for name in step.parts:
+            if name in row_of:
+                r = row_of[name]
+                ids = used.setdefault(r["item"], (r, set()))[1]
+                if ids is not None:
+                    ids.add(name)
+                placed.add(name)
+            elif name in by_part_no:
+                for r in by_part_no[name]:
+                    used[r["item"]] = (r, None)
+                    placed.update(r["instances"])
+            else:
+                unknown.append(name)
+        names = []
+        for item, (r, ids) in sorted(used.items()):
+            qty = r["qty"] if ids is None else len(ids)
+            names.append(f"件{item}" + (f"（{r['title']}）" if r["title"] else "") + (f"×{qty:g}" if qty != 1 else ""))
+        line = f"{n}) {'、'.join(names)}：{' '.join(step.do.split())}"
+        while line:  # 过长折行，续行缩进
+            cut = len(line)
+            while cut > 1 and text_width(line[:cut], 3.5) > width_mm:
+                cut -= 1
+            lines.append(line[:cut])
+            line = "   " + line[cut:] if line[cut:] else ""
+    left = [i.id for i in a.instances if i.id not in placed]
+    if unknown or left:
+        raise CadError(SPEC_INVALID, "装配步骤和装配体对不上：" + "；".join(
+            ([f"没有这些件：{'、'.join(unknown)}"] if unknown else [])
+            + ([f"没安排到步骤里：{'、'.join(left)}"] if left else [])),
+            hint="parts 填顶层实例 ID 或图号，每个件都要安排到某一步",
+            details={"instances": {i.id: i.source.part_no for i in a.instances}})
+    return lines
 
 
 def asm_axes(a: ResolvedAssembly, views: list[ViewPlan], ext: float = 3.0) -> list[dict[str, Any]]:

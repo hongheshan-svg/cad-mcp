@@ -1,5 +1,10 @@
 # 接口 v1 变更记录
 
+## 1.693.0
+
+- `DrawingSpec` 增加可选字段 `assembly_steps`（实验性）：装配步骤，每步 `parts`（顶层实例 ID 或图号）和 `do`。印在装配图技术要求下方，件号取明细表序号。填了以后 `bom_table`、`balloons` 不能关，每个顶层实例都要安排到某一步。
+- 行为变化：安装版里两件以上的装配出图不填 `assembly_steps` 时返回 `SPEC_INVALID`，`details.instances` 列出实例。
+
 ## 1.692.0
 
 - `cad_change_begin` 增加可选入参 `breakdown`（实验性）：需求、零件表、分步计划和假定值。安装版新建会话必须传，否则返回 `SPEC_INVALID`，不建会话；续版、导入已有文件和接着画时可不传。返回 `show_user`、`breakdown_file`。
