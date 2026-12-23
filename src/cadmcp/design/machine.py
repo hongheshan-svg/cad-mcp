@@ -10,7 +10,7 @@ from typing import Any
 from .. import standards
 from ..errors import CadError
 from ..ir import AssemblySpec, DrawingSpec, PartSpec
-from ..ir.assembly_resolve import apply, invert_rigid, matmul, translate, world_box
+from ..ir.assembly_resolve import apply, identity, invert_rigid, matmul, motion_matrix, world_box
 from ..ir.resolve import Box, resolve_part
 from ..library import Library
 from ..registry import modules
@@ -29,21 +29,18 @@ THREAD_TEXT = ("已声明的螺纹连接且对端有够深的同规格螺纹孔�
 
 
 # ---------------- 几何小工具 ----------------
-def _offset(ref_inst: str, moves: str | None, motions: Mapping, settings: Mapping) -> tuple:
-    """随动件在该状态下相对比例 0 处的平移（实例坐标）；状态名规则与 posegraph 一致。"""
+def _moved(ref_inst: str, moves: str | None, motions: Mapping, settings: Mapping) -> list:
+    """随动件在该状态下相对比例 0 处的刚体变换（实例坐标）；状态名规则与 posegraph 一致。"""
     if not moves:
-        return (0.0, 0.0, 0.0)
+        return identity()
     motion = motions[ref_inst][moves]
-    wanted = settings.get(ref_inst)
-    fraction = motion["states"][wanted if wanted in motion["states"] else motion["default"]]
-    return tuple(motion["travel_mm"] * fraction * v for v in motion["axis"])
+    return motion_matrix(motion, _fraction(motion, settings.get(ref_inst)))
 
 
 def port_world(pose: Mapping, frames: Mapping, motions: Mapping, settings: Mapping, ref: str) -> list:
     """接口坐标系在世界系中的位姿。"""
     inst, frame = ref.partition(".")[0], frames[ref]
-    shift = _offset(inst, frame.get("moves_with"), motions, settings)
-    return matmul(pose[inst], matmul(translate(*shift), frame["matrix"]))
+    return matmul(pose[inst], matmul(_moved(inst, frame.get("moves_with"), motions, settings), frame["matrix"]))
 
 
 def _perpendicular(point, origin, axis) -> list[float]:
@@ -54,8 +51,7 @@ def _perpendicular(point, origin, axis) -> list[float]:
 
 def _holes_world(pose, frames, motions, settings, ref) -> list[dict]:
     inst, frame = ref.partition(".")[0], frames[ref]
-    shift = _offset(inst, frame.get("moves_with"), motions, settings)
-    m = matmul(pose[inst], translate(*shift))
+    m = matmul(pose[inst], _moved(inst, frame.get("moves_with"), motions, settings))
     return [dict(h, at=apply(m, tuple(h["axis_origin"]))) for h in frame.get("holes") or []]
 
 
@@ -221,7 +217,8 @@ def interface_summary(concept: Concept, expansions: Mapping, library: Library | 
     geometry = _geometry(Findings(), chosen, expansions, library or Library.default())
     return {inst: dict(interfaces={n: brief(f) for n, f in row["frames"].items()},
                        action_points={n: brief(f) for n, f in row["action_points"].items()},
-                       **({"motions": {n: {k: m[k] for k in ("axis", "travel_mm", "states", "default")}
+                       **({"motions": {n: {k: m[k] for k in ("kind", "axis", "center", "angle_deg", "travel_mm", "states", "default")
+                                           if k in m}
                                        for n, m in row["motions"].items()}} if row["motions"] else {}))
             for inst, row in geometry.items()}
 
@@ -309,6 +306,20 @@ def _check_strokes(out, report: list, data: dict, pairs: list, poses: Mapping, i
                 report.append(row)
 
 
+def _arc_boxes(motion: Mapping, pose: list, leaf: Mapping) -> list[list[float]]:
+    """回转件整段行程的世界包围盒序列：每步不超过 5°，再按弦高外扩，保证包住圆弧。"""
+    steps = max(1, math.ceil(abs(motion["angle_deg"]) / 5))
+    box = leaf["bbox"]
+    radius = max(math.hypot(*_perpendicular(apply(leaf["matrix"], c), motion["center"], motion["axis"]))
+                 for c in cartesian(box[0:2], box[2:4], box[4:6]))
+    sag = radius * (1 - math.cos(math.radians(abs(motion["angle_deg"]) / steps / 2)))
+    out = []
+    for i in range(steps + 1):
+        b = world_box(matmul(matmul(pose, motion_matrix(motion, i / steps)), leaf["matrix"]), Box(*box))
+        out.append([b.xmin - sag, b.xmax + sag, b.ymin - sag, b.ymax + sag, b.zmin - sag, b.zmax + sag])
+    return out
+
+
 def _check_concurrent(out, report: list, concurrent: set, pairs: list, poses: Mapping, settings: Mapping,
                       motions: Mapping, instances: Mapping) -> None:
     """可能同时动作的两个机构：各自整段行程扫过的包络不重叠，任何时序都碰不到；重叠则时序未决。"""
@@ -320,13 +331,18 @@ def _check_concurrent(out, report: list, concurrent: set, pairs: list, poses: Ma
         inst, _, name = low.rpartition(":")[2].partition("=")[0].partition(".")
         for owner, data in instances.items():
             for leaf in data["leaves"]:
-                boxes = []
+                boxes, placed = [], []
                 for state in (low, high):
-                    shift = _offset(owner, leaf.get("moves_with"), motions, settings[state])
-                    m = matmul(matmul(poses[state][owner], translate(*shift)), leaf["matrix"])
+                    m = matmul(matmul(poses[state][owner], _moved(owner, leaf.get("moves_with"), motions,
+                                                                  settings[state])), leaf["matrix"])
                     b = world_box(m, Box(*leaf["bbox"]))
                     boxes.append((b.xmin, b.xmax, b.ymin, b.ymax, b.zmin, b.zmax))
-                if max(abs(x - y) for x, y in zip(*boxes)) <= 1e-6:
+                    placed.append(m)
+                turning = (owner == inst and leaf.get("moves_with") == name
+                           and motions[inst][name].get("kind") == "rotary")
+                if turning:  # 整圈分度时两端位姿相同，须按圆弧取包络
+                    boxes = _arc_boxes(motions[inst][name], poses[low][owner], leaf)
+                elif max(abs(x - y) for u, v in zip(*placed) for x, y in zip(u, v)) <= 1e-6:
                     continue
                 if old := swept.get((inst, name), {}).get(f"{owner}/{leaf['path']}"):
                     boxes.append(old)
@@ -452,8 +468,7 @@ def _threads(out, concept, geometry, frames, motions, poses, settings) -> tuple[
                 break
 
             def placed(owner, leaf):
-                m = matmul(matmul(pose[owner], translate(*_offset(owner, leaf.get("moves_with"), motions, here))),
-                           leaf["matrix"])
+                m = matmul(matmul(pose[owner], _moved(owner, leaf.get("moves_with"), motions, here)), leaf["matrix"])
                 box = leaf["bbox"]
                 return m, [sum((p - q) * n for p, q, n in zip(apply(m, corner), origin, axis))
                            for corner in cartesian(box[0:2], box[2:4], box[4:6])]

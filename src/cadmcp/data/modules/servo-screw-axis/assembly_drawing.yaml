@@ -1,0 +1,9 @@
+model: ${prefix}_ScrewAxis
+sheet: A2
+title_block: {Project: "${prefix}", designer: AI}
+dimensions: none
+sections: none
+views: [{type: front}, {type: top}, {type: iso}]
+notes:
+  - 行程 ${stroke_mm}，两端余量 ${limit_margin_mm}，导程 ${screw_lead_mm}，最高速度 ${speed_mm_s} mm/s。
+  - 导轨中心距 ${rail_spacing_mm}，同轨滑块中心距 ${block_spacing_mm}。

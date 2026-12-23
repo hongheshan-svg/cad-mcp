@@ -1,0 +1,10 @@
+name: ${prefix}_Motor
+part_no: "${ax_part_no}"
+title: 伺服电机（外购，外形占位）
+material: AL6061-T6
+material_density_kg_m3: "${ax_motor_density}"
+category: purchased
+parameters: {F: "${motor_flange_mm}", LM: "${motor_length_mm}"}
+base: {type: extrude, thickness: LM, profile: {shape: rect, width: F, height: F}}
+features:
+  - {feature: boss, name: Shaft, face: top, height: "${motor_shaft_l_mm}", profile: {shape: circle, diameter: "${motor_shaft_d_mm}"}}

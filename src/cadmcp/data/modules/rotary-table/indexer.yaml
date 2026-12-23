@@ -1,0 +1,10 @@
+name: ${prefix}_Indexer
+part_no: "${rt_part_no}"
+title: 分度转台（外购，外形占位）
+material: AL6061-T6
+material_density_kg_m3: "${rt_density}"
+category: purchased
+parameters: {W: "${body_w_mm}", D: "${body_d_mm}", H: "${body_h_mm}"}
+base: {type: extrude, thickness: H, profile: {shape: rect, width: W, height: D}}
+references:
+  - {name: CS_Axis, origin: [0, 0, H]}

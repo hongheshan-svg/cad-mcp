@@ -1,0 +1,101 @@
+entry:
+  id: module/rotary-gripper-arm
+  title: 摆动臂转位/翻转（外购摆动气缸 + 转臂 + 安装底座）
+  summary: 摆动气缸是外购件，扭矩、允许动能、载荷和力矩按厂家样本给出；生成转臂和底座，末端接气爪或吸盘做两工位间转位或翻转。校核扭矩、末端动能、倾覆力矩、载荷、臂挠度与应力、摆动时间和摆角。
+  applies_when: ["two_end_positions_only", "shock_absorbed"]
+  stages: [concept, detail]
+  functions: [rotate, transfer]
+  tags: [摆动气缸, 转臂, 翻转, 转位, 上下料, 搬运, 摆动, 回转]
+  related: [module/parallel-gripper, module/rotary-table]
+  source: 刚体转动、重力矩、悬臂梁基本式；摆动缸参数全部由调用方按样本给出
+inputs:
+  - {name: actuator_model, type: string, description: 摆动气缸（或摆动电缸/回转台）订货型号，外购件}
+  - {name: actuator_source, type: string, description: 下列摆动缸参数的出处（厂家样本名称与页码或图号）}
+  - {name: body_w_mm, type: number, unit: "mm", min: 30, max: 300, description: 缸体外形 X，回转轴在本体中心}
+  - {name: body_d_mm, type: number, unit: "mm", min: 30, max: 300, description: 缸体外形 Y}
+  - {name: body_h_mm, type: number, unit: "mm", min: 20, max: 200, description: 安装底面到输出台面的高度}
+  - {name: actuator_mass_kg, type: number, unit: "kg", min: 0.05, max: 50, description: 摆动缸质量}
+  - {name: output_flange_d_mm, type: number, unit: "mm", min: 15, max: 200, description: 输出台外径}
+  - {name: output_pcd_mm, type: number, unit: "mm", min: 10, max: 180, description: 输出台螺孔分布圆直径}
+  - {name: output_screw, type: string, choices: [M3, M4, M5, M6, M8], description: 输出台螺孔规格}
+  - {name: output_holes, type: integer, min: 3, max: 8, description: 输出台螺孔个数（从 X 轴 45° 起均布，按样本核对相位）}
+  - {name: output_thread_depth_mm, type: number, unit: "mm", min: 3, max: 30, description: 输出台螺孔有效深度}
+  - {name: pilot_d_mm, type: number, unit: "mm", min: 4, max: 100, description: 输出台定心止口直径（凸台）}
+  - {name: pilot_h_mm, type: number, unit: "mm", min: 0.5, max: 8, description: 定心止口高度}
+  - {name: mount_screw, type: string, choices: [M3, M4, M5, M6, M8], description: 缸体底面螺孔规格（4 个）}
+  - {name: mount_pitch_x_mm, type: number, unit: "mm", min: 15, max: 280, description: 底面螺孔 X 向孔距}
+  - {name: mount_pitch_y_mm, type: number, unit: "mm", min: 15, max: 280, description: 底面螺孔 Y 向孔距}
+  - {name: mount_thread_depth_mm, type: number, unit: "mm", min: 4, max: 30, description: 底面螺孔有效深度}
+  - {name: output_torque_Nm, type: number, unit: "N·m", min: 0.05, max: 500, description: 样本中本工作气压下的输出扭矩}
+  - {name: allow_kinetic_J, type: number, unit: "J", min: 0.0005, max: 100, description: 样本允许的末端动能（含所选缓冲器）}
+  - {name: allow_load_N, type: number, unit: "N", min: 5, max: 20000, description: 样本允许载荷：回转轴竖直时为轴向载荷，水平时为径向载荷}
+  - {name: allow_moment_Nm, type: number, unit: "N·m", min: 0.1, max: 2000, description: 样本允许力矩（倾覆力矩）}
+  - {name: max_swing_deg, type: number, unit: "deg", min: 30, max: 270, description: 样本可调摆角上限}
+  - {name: min_swing_time_s, type: number, unit: "s", min: 0.05, max: 10, description: 样本允许的最短摆动时间}
+  - {name: arm_length_mm, type: number, unit: "mm", min: 40, max: 400, description: 回转轴到末端工装（气爪/吸盘）中心的水平距离}
+  - {name: tool_mass_kg, type: number, unit: "kg", min: 0.01, max: 20, description: 末端工装与工件总质量}
+  - {name: tool_cg_height_mm, type: number, unit: "mm", min: 0, max: 200, description: 工装与工件重心高出臂上表面的距离}
+  - {name: tool_screw, type: string, choices: [M3, M4, M5, M6], description: 末端工装固定螺纹孔规格（4 个）}
+  - {name: tool_pitch_x_mm, type: number, unit: "mm", min: 10, max: 100, description: 末端螺孔沿臂长方向的孔距}
+  - {name: tool_pitch_y_mm, type: number, unit: "mm", min: 10, max: 100, description: 末端螺孔垂直臂长方向的孔距}
+  - {name: swing_angle_deg, type: number, unit: "deg", min: 10, max: 270, description: 工艺所需摆角（正值为俯视逆时针）}
+  - {name: swing_time_s, type: number, unit: "s", min: 0.05, max: 10, description: 单程摆动时间}
+  - {name: axis_orientation, type: string, choices: [vertical, horizontal], description: 回转轴竖直（水平面转位）或水平（竖直面翻转）}
+  - {name: tool_inertia_kgm2, type: number, unit: "kg·m²", min: 0, max: 5, required: false, default: 0, description: 末端工装绕自身重心的转动惯量}
+  - {name: load_rate, type: number, min: 0.1, max: 0.8, required: false, default: 0.5, description: 扭矩负载率上限（经验取值）}
+  - {name: max_deflection_mm, type: number, unit: "mm", min: 0.01, max: 1, required: false, default: 0.1, description: 臂末端允许下垂（水平轴时为摆动方向弹性变形）}
+  - {name: allow_stress_MPa, type: number, unit: "MPa", min: 10, max: 120, required: false, default: 60, description: 臂许用应力（6061-T6 保守取值）}
+  - {name: two_end_positions_only, type: boolean, description: 是否只在两端位置停靠（无中间停位）}
+  - {name: shock_absorbed, type: boolean, description: 到位冲击是否由缸内缓冲或外加缓冲器吸收}
+ports:
+  - name: base_face
+    kind: mounting
+    ref: base.MP_Bottom
+    description: 底座下面，用四角 M8 沉头螺钉固定到机架
+    holes: {component: base, feature: FrameFix, screw: M8}
+    surface_mm: ["${ra_base_l}", "${ra_base_w}"]
+  - name: tool_face
+    kind: output
+    ref: arm.CS_Tool
+    description: 转臂末端上面，装气爪或吸盘安装板
+    holes: {component: arm, feature: Tool, screw: "${tool_screw}"}
+    moves_with: swing
+motions:
+  - name: swing
+    kind: rotary
+    from: actuator.CS_Axis
+    angle_deg: "${swing_angle_deg}"
+    states: {start: 0, swung: 1}
+    default: start
+action_points:
+  - {name: tool, ref: arm.CS_Tool, function: transfer, moves_with: swing}
+select:
+  - name: ra
+    func: "sizing:arm"
+    args: {actuator_model: actuator_model, body_w_mm: body_w_mm, body_d_mm: body_d_mm, body_h_mm: body_h_mm, actuator_mass_kg: actuator_mass_kg, output_flange_d_mm: output_flange_d_mm, output_pcd_mm: output_pcd_mm, output_screw: output_screw, output_holes: output_holes, output_thread_depth_mm: output_thread_depth_mm, pilot_d_mm: pilot_d_mm, pilot_h_mm: pilot_h_mm, mount_screw: mount_screw, mount_pitch_x_mm: mount_pitch_x_mm, mount_pitch_y_mm: mount_pitch_y_mm, mount_thread_depth_mm: mount_thread_depth_mm, arm_length_mm: arm_length_mm, tool_mass_kg: tool_mass_kg, tool_cg_height_mm: tool_cg_height_mm, tool_screw: tool_screw, tool_pitch_x_mm: tool_pitch_x_mm, tool_pitch_y_mm: tool_pitch_y_mm, swing_angle_deg: swing_angle_deg, swing_time_s: swing_time_s, axis_orientation: axis_orientation, tool_inertia_kgm2: tool_inertia_kgm2, load_rate: load_rate, max_deflection_mm: max_deflection_mm, allow_stress_MPa: allow_stress_MPa, prefix: prefix}
+checks:
+  - {name: 所需扭矩（按负载率）不超过输出扭矩, left: ra_torque_required, op: "<=", right: output_torque_Nm, unit: N·m}
+  - {name: 末端动能不超过允许值, left: ra_kinetic, op: "<=", right: allow_kinetic_J, unit: J}
+  - {name: 倾覆力矩, left: ra_moment, op: "<=", right: allow_moment_Nm, unit: N·m}
+  - {name: 载荷, left: ra_load, op: "<=", right: allow_load_N, unit: N}
+  - {name: 转臂末端变形, left: ra_deflection, op: "<=", right: max_deflection_mm, unit: mm}
+  - {name: 转臂弯曲应力, left: ra_stress, op: "<=", right: allow_stress_MPa, unit: MPa}
+  - {name: 摆角不超过缸的可调上限, left: swing_angle_deg, op: "<=", right: max_swing_deg, unit: deg}
+  - {name: 摆动时间不小于样本最短值, left: swing_time_s, op: ">=", right: min_swing_time_s, unit: s}
+acceptance:
+  - 两端停位由缸的调节螺钉/外部挡块确定，摆角 ${swing_angle_deg}°，末端到位无二次弹跳
+  - 气源切断和恢复时转臂不突然动作（气路须另行设计），回转范围内无碰撞
+  - 臂末端变形按计算 ${ra_deflection} mm
+assumptions:
+  - 摆动缸参数出处：${actuator_source}。本模板不核实样本数值，须由人核对
+  - 角加速度按等加速三角形曲线 α = 4θ/t²，末端角速度取峰值 2θ/t 计动能（偏保守）；扭矩负载率 ${load_rate}
+  - 水平回转轴时重力矩按臂水平（最不利）位置计
+  - 气爪/吸盘、气管线缆、限位挡块、缓冲器、防护罩未设计；缸体占位块按质量折算密度（规则 R018 提示属预期）
+  - 回转扫掠半径约 ${ra_sweep_radius} mm，整机布置须留出
+hardware:
+  - {code: "${ra_out_screw_code}", component: arm, feature: Out}
+  - {code: "${ra_mount_screw_code}", component: base, feature: Mount}
+specs:
+  parts: [actuator.yaml, arm.yaml, base.yaml]
+  assembly: assembly.yaml
+  drawings: [arm_drawing.yaml, base_drawing.yaml, assembly_drawing.yaml]

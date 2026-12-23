@@ -1,0 +1,7 @@
+name: ${prefix}_SupportBearing
+part_no: BRG-support
+title: 支撑端轴承座（外购，外形占位）
+material: "45#"
+category: purchased
+parameters: {L: "${support_brg_length_mm}", W: "${brg_width_mm}", H: "${brg_height_mm}"}
+base: {type: extrude, thickness: H, profile: {shape: rect, width: L, height: W}}

@@ -1,0 +1,10 @@
+name: ${prefix}_Nut
+part_no: BALLNUT
+title: 丝杠螺母法兰（外购，外形占位）
+material: "45#"
+category: purchased
+base:
+  type: shaft
+  steps:
+    - {length: "${nut_flange_t_mm}", diameter: "${nut_flange_d_mm}"}
+  bores: [{diameter: "${ax_nut_bore}"}]

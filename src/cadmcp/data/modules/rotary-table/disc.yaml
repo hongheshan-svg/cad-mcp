@@ -1,0 +1,22 @@
+name: ${prefix}_Disc
+part_no: ${prefix}-01
+title: 分度圆转盘
+material: AL6061-T6
+surface_treatment: 阳极氧化黑
+parameters: {D: "${disc_diameter_mm}", T: "${disc_thickness_mm}"}
+base: {type: extrude, thickness: T, profile: {shape: circle, diameter: D}}
+features:
+  - {feature: hole, name: Pilot, type: simple, size: "${pilot_d_mm}", tolerance: H7, positions: [[0, 0]]}
+  - {feature: hole, name: Out, type: counterbore, size: "${output_screw}", pattern: {kind: circular, radius: "${rt_out_radius}", count: "${output_holes}", start_angle: 45}}
+  - "${rt_station_features}"
+references:
+  - {name: CS_Station1, origin: ["${station_radius_mm}", 0, T]}
+datums:
+  - {name: A, target: "face:bottom"}
+tolerances:
+  - {type: flatness, value: 0.05, target: "face:bottom"}
+  - {type: parallelism, value: 0.05, target: "face:top", datums: [A]}
+roughness:
+  - {target: "face:bottom", ra: 1.6}
+  - {target: "face:top", ra: 1.6}
+  - {target: "hole:Pilot", ra: 1.6}
