@@ -5,6 +5,7 @@ import pytest
 
 from cadmcp.gateway.server import init
 from cadmcp.slot_readback import SlotReadback, check_slot_readback
+import retired_entries as retired
 
 
 def frame(x=0, y=0):
@@ -89,7 +90,7 @@ def test_invalid_readback(fault):
 
 
 def test_mcp_slot_check(svc):
-    server = init(svc)
+    server = retired.init(svc)
 
     async def run():
         tool = next(t for t in await server.list_tools() if t.name == "cad_check_slot_readback")

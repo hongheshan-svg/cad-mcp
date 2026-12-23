@@ -251,56 +251,6 @@ def _counterbore_sources(policy, paths, references):
         references[q.part_no] = ref
 
 
-def _source_plan(policy, pairs, uses, plan):
-    """Replay the original tool. A report alone cannot authorize a source or supply a transform."""
-    from cadmcp.drawing_scope import spec_digest
-    from cadmcp.ir.assembly_resolve import matmul
-    from cadmcp.recessed_trial import RecessedTrial
-    from cadmcp.trial_project import plan_trials
-
-    references = {}
-    for request, report in pairs:
-        raw, receipt = request.read_bytes(), report.read_bytes()
-        q = RecessedTrial.model_validate_json(raw)
-        saved = json.loads(receipt)
-        _check(q.part_no not in references, f"{q.part_no}: duplicate external reference")
-        _check(saved["ok"] is True and saved["input_sha256"] == spec_digest(q.model_dump(mode="json")),
-               f"{q.part_no}: external request and report disagree")
-        for key in ("trial", "revised"):
-            proof = saved.get(key)
-            _check(isinstance(proof, dict) and proof["scope"] == "recessed_plate" and proof["source_checked"] is True
-                   and proof["passed"] is True and proof["difference"]["same_solid"] is True,
-                   f"{q.part_no}: missing successful {key} comparison")
-        _check(saved["trial"]["source_sha256"] == q.plate.part.sha256,
-               f"{q.part_no}: source STEP digest does not match report")
-        ref = dict(source_file=q.plate.part.file, source_sha256=q.plate.part.sha256,
-                   request_sha256=hashlib.sha256(raw).hexdigest(), report_sha256=hashlib.sha256(receipt).hexdigest(),
-                   input_sha256=saved["input_sha256"], verified=False)
-        _source_bytes(policy, ref)
-        with _quiet_transfer():
-            replay = server.cad_rebuild_recessed_plate(q)
-        _check(replay.get("ok") is True and replay["trial"]["passed"] is True
-               and replay["trial"]["source_checked"] is True and replay["trial"]["source_sha256"] == ref["source_sha256"]
-               and replay["trial"]["source_to_part"] == saved["trial"]["source_to_part"]
-               and all(replay[k] == saved[k] for k in ("input_sha256", "trial_to_assembly", "uses", "jobs",
-                                                      "register", "status", "issues")),
-               f"{q.part_no}: external reconstruction, pose or report changed")
-        _check(len(replay["uses"]) == 1 and TrialUse.model_validate(replay["uses"][0]) in uses
-               and len(replay["jobs"]) == 1 and replay["jobs"][0]["part"]["part_no"] == q.part_no,
-               f"{q.part_no}: external reconstruction does not match trial uses")
-        expected, = plan_trials(plan["project"], [TrialUse.model_validate(replay["uses"][0])])["jobs"]
-        _check(plan["jobs"].count(expected) == 1, f"{q.part_no}: external plate is missing from the compiled queue")
-        trial_pose = replay["trial_to_assembly"]
-        source_pose = q.plate.model_dump(mode="json")["pose"]
-        composed = matmul(trial_pose, replay["trial"]["source_to_part"])
-        _check(all(math.dist(a, b) <= 1e-8 for a, b in zip(composed, source_pose, strict=True)),
-               f"{q.part_no}: inconsistent assembly registration")
-        ref.update(source_to_assembly=source_pose, trial_to_assembly=trial_pose,
-                   status=replay["status"], issues=replay["issues"])
-        references[q.part_no] = ref
-    return references
-
-
 def _compare_assembly(policy, ref, candidate, stage):
     """Compare the direct STEP imports after applying each placement exactly once."""
     from cadmcp.learn.step_change import _difference
@@ -607,10 +557,9 @@ def run(args):
             (root / "uses.json").write_bytes(raw)
         base = root or WORKSPACE
         policy = Policy(base / "ws", base / "release")
-        pairs = getattr(args, "recessed_source", None) or []
         counterbores = getattr(args, "counterbore_source", None) or []
         source_policy = getattr(args, "source_policy", None)
-        _check(bool(pairs or counterbores) == bool(source_policy), "external plates require --source-policy and vice versa")
+        _check(bool(counterbores) == bool(source_policy), "external plates require --source-policy and vice versa")
         if source_policy:
             result["source_policy_sha256"] = _sha256(source_policy)
             # Do not adopt external workspaces, publish permissions or CAD settings.
@@ -629,7 +578,7 @@ def run(args):
         _check(plan["jobs"] and check["status"] == "compiled" and not check["errors"],
                "trial preflight did not compile successfully")
         jobs = [DrawingJob.model_validate(j) for j in plan["jobs"]]
-        references = _source_plan(service.policy, pairs, uses, plan)
+        references = {}
         _counterbore_sources(service.policy, counterbores, references)
         _prepare_steps(root, jobs, result["step_checks"], references)
         if root:
@@ -652,8 +601,6 @@ def main(argv=None):
     parser.add_argument("--uses", required=True, type=Path)
     parser.add_argument("--node", type=Path)
     parser.add_argument("--source-policy", type=Path, help="YAML policy granting read_allow for external STEP files")
-    parser.add_argument("--recessed-source", action="append", nargs=2, type=Path, metavar=("REQUEST", "REPORT"),
-                        help="replay a cad_rebuild_recessed_plate request and final revised report, once per plate")
     parser.add_argument("--counterbore-source", action="append", type=Path, metavar="REGISTRATION",
                         help="JSON with part_no, source {part, pose}, trial_to_assembly for one counterbored plate")
     parser.add_argument("--apply", action="store_true")

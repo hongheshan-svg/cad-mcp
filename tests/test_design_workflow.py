@@ -47,7 +47,7 @@ def test_arc_mate_tools_are_specific_to_circular_travel(library):
     workflow = plan_workflow([], library, activities=["arc-slot"])
     assert "slot-adjustment#同心圆弧槽与共同转角" in workflow["topics"]
     tools = recommended(workflow["activities"])
-    assert "cad_inspect_arc_slots" in tools and "cad_design_arc_mate" in tools
+    assert "cad_design_arc_mate" in tools
     linear = plan_workflow([], library, activities=["slot-pattern"])
     assert "cad_design_arc_mate" not in recommended(linear["activities"])
 
@@ -62,8 +62,6 @@ def test_slot_pattern_can_start_from_measured_assembly(library):
 def test_channel_plate_is_an_explicit_design_task(library):
     workflow = plan_workflow([], library, activities=["channel-plate"])
     assert "plate#从安装孔列反求开口导向座" in workflow["topics"]
-    assert "cad_design_channel_plate" in recommended(workflow["activities"])
-    assert "cad_design_channel_plate" not in recommended(plan_workflow([pin()], library)["activities"])
 
 
 def pin(**details):
@@ -92,12 +90,11 @@ def test_reverse_counterbore_review_is_only_suggested_for_joint_comparison(libra
 
 
 def test_side_locators_are_opt_in(library):
-    for activities in (["side-locator"], ["selection"], ["pin-span"]):
+    for activities in (["side-locator"], ["selection"]):
         result = plan_workflow([pin()], library, activities=activities)
         tools = recommended(result["activities"])
-        assert ("cad_measure_side_locators" in tools) == ("side-locator" in activities)
         if "side-locator" in activities:
-            assert {"cad_read_assembly_structure", "cad_find_locator_interfaces", "method/option-compare"} <= set(tools)
+            assert {"cad_read_assembly_structure", "method/option-compare"} <= set(tools)
             assert "precision#侧靠定位销" in result["topics"]
 
 
@@ -116,26 +113,23 @@ def test_clearance_check_is_specific_to_drawing_review(library):
 
 
 def test_mixup_trials_are_explicit(library):
-    tool = "cad_check_screw_mixups"
-    assert tool not in recommended(plan_workflow([pin()], library)["activities"])
     result = plan_workflow([pin()], library, activities=["screw-mixups"])
     assert "counterbore-joint#螺钉长度防错" in result["topics"]
-    assert recommended(result["activities"])[-5:] == [
-        "cad_prepare_review", tool, "cad_build_drawing", "cad_check_balloon_clearance", "method/option-compare"]
+    assert recommended(result["activities"])[-4:] == [
+        "cad_prepare_review", "cad_build_drawing", "cad_check_balloon_clearance", "method/option-compare"]
 
 
 def test_replacement_checks_reach_before_comparing_candidates(library):
     result = plan_workflow([pin()], library, activities=["screw-substitution"])
     assert "service-route#按支承面试换螺钉" in result["topics"]
     assert recommended(result["activities"]) == [
-        "cad_read_assembly_structure", "cad_check_screw_substitution", "cad_check_interference",
+        "cad_read_assembly_structure", "cad_check_interference",
         "method/option-compare"]
 
 
 def test_measured_seat_rework_is_an_explicit_workflow(library):
     result = plan_workflow([pin()], library, activities=["screw-seat"])
     assert "service-route#按实测螺钉加深沉孔" in result["topics"]
-    assert "cad_plan_screw_seat" in recommended(result["activities"])
 
 
 def test_revision_comparison_is_only_planned_on_request(library):

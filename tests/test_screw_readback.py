@@ -7,6 +7,7 @@ from pydantic import ValidationError
 
 from cadmcp.gateway.server import init
 from cadmcp.screw_readback import ScrewReadback, check_screw_readback
+import retired_entries as retired
 
 
 def data():
@@ -218,7 +219,7 @@ def test_ambiguous_or_approximate_inputs_rejected():
 
 
 def test_mcp(svc):
-    server = init(svc)
+    server = retired.init(svc)
 
     async def run():
         result = await server.call_tool("cad_check_screw_readback", {"request": data()})

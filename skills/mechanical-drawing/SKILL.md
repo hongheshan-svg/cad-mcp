@@ -126,7 +126,7 @@ description: 用 cad MCP 完成非标自动化设备零件和装配的建模、�
 | 从孔位反求安装姿态或检查反装 | [孔组定位与方向复核](references/mount-search.md)，任务选 `mount-search` |
 | 变更厚度后调整背面安装件、孔口与贯通孔深度 | [厚度变化与安装面](references/mount-shift.md)，任务选 `mount-shift` |
 | 圆孔或短槽定位销的长度、伸入与背面退让 | [试验销轴向包络](references/pin-span.md)，任务选 `pin-span` |
-| 检查盲孔是否可侧靠，或两个零件是否有三段连续同轴孔壁 | [侧靠定位销](references/precision.md#侧靠定位销)，任务选 `side-locator`，孔位未知时用 `cad_find_locator_interfaces` |
+| 检查盲孔是否可侧靠，或两个零件是否有三段连续同轴孔壁 | [侧靠定位销](references/precision.md#侧靠定位销)，任务选 `side-locator` |
 | 两个吸盘共用产品顶面、需避开凹字或检查反装 | [双吸盘落点与偏置安装板](references/design-transfer.md#双吸盘落点与偏置安装板)，活动 `pickup-plate` |
 | 有运动、气动或取放 | [行程与止挡](references/motion.md)、[气动安装](references/pneumatic.md)、[气缸初选](references/pneumatic-screen.md) |
 | 出图或采购 | [零件图与打印](references/drawing.md)、[明细与序号](references/bom.md)、[批量出图](references/batch.md) |

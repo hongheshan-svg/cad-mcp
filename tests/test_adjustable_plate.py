@@ -106,35 +106,3 @@ def test_review_and_explicit_trial_do_not_promote_failed_method():
     assert not solve(req)["trial_steps"]
     req["methods"][1]["total_cost_minor"] = None
     assert not solve(req)["selection_review"]["preferred"]
-
-
-def test_source_and_export_match_through_gateway(tmp_path, svc):
-    pytest.importorskip("OCP")
-    svc.policy.read_allow.append(tmp_path)
-    api = retired.init(svc)
-    req = design()
-
-    def call():
-        out = asyncio.run(api.call_tool("cad_design_adjustable_plate", dict(request=req, export_step=True)))
-        return out.structured_content
-
-    first = call()
-    assert first["ok"], first
-    trial = first["trial_step"]
-    assert len(trial["openings"]) == 3
-    data = base64.b64decode(trial["step_base64"])
-    assert hashlib.sha256(data).hexdigest() == trial["sha256"]
-    file = tmp_path/"reference.step"
-    file.write_bytes(data)
-    req["reference"] = dict(file=str(file), sha256=trial["sha256"])
-    for track, row in zip(req["tracks"], first["methods"]["A"]["groups"].values()):
-        track.update(existing_width_mm=row["width_mm"], existing_pitch_mm=row["pitch_mm"])
-    req["methods"][0]["widths_mm"]["X"] += .5
-    second = call()
-    assert second["ok"] and second["reference"]["same_geometry"]
-    assert second["trial_step"]["removed_mm3"] > 0
-    assert not second["trial_step"]["material_added"]
-    req["blank"]["features"][0]["positions"] = [[0, .5]]
-    assert not call()["ok"]
-    req["reference"]["sha256"] = "0"*64
-    assert not call()["ok"]

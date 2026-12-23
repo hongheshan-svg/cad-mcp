@@ -7020,53 +7020,6 @@ class CadService:
         return dict(file=file, sha256=digest, configuration=data["configuration"], bindings=bindings,
                     gauge_readback=reading.model_dump(mode="json"), gauge_check=check, production_release=False)
 
-    def measure_side_locators(self, base_file, mate_file, request, *, discover=False):
-        from .. import locator_discovery
-        from ..side_locator import InstalledLocatorPair, InstalledSideLocator, LocatorPair, SideLocator, review
-
-        session = self._session()
-        target = self._target(session.target_id)
-        measure = getattr(target.adapter, "measure_side_locator", None)
-        if not measure:
-            raise CadError(CAPABILITY_UNSUPPORTED, "target cannot inspect native side locators")
-        files = [base_file, mate_file]
-        paths = [self._work_file(name, session=session) for name in files]
-        with target.lock:
-            try:
-                assembly = None
-                if isinstance(request, InstalledLocatorPair if discover else InstalledSideLocator):
-                    self.drawing_pool.require_document_headroom(target.adapter, assembly=True)
-                    root = self._work_file(request.assembly_file, session=session)
-                    structure = self.read_assembly_structure(request.assembly_file)
-                    assembly = dict(file=request.assembly_file, configuration=structure["configuration"],
-                                    sha256=structure["native_sha256"][str(root)])
-                    request = request.bind(structure, paths)
-                else:
-                    request = (LocatorPair if discover else SideLocator).model_validate(request)
-                members = [request.base, request.mate]
-                data = []
-                study = None
-                for idx, (path, member) in enumerate(zip(paths, members, strict=True)):
-                    self.drawing_pool.require_document_headroom(target.adapter)
-                    if _sha256(path) != member.sha256:
-                        raise ValueError("part digest mismatch")
-                    if discover and idx == 1:
-                        study = locator_discovery.plan(request, data[0])
-                    reading = measure(path, member, request, base=idx == 0, **({"study": study} if study else {}))
-                    if reading["configuration"] != member.configuration or reading["sha256"] != member.sha256:
-                        raise ValueError("file or configuration mismatch")
-                    data.append(reading["data"])
-                if any(_sha256(p) != m.sha256 for p, m in zip(paths, members, strict=True)):
-                    raise ValueError("part changed during measurement")
-                if assembly and _sha256(root) != assembly["sha256"]:
-                    raise ValueError("assembly changed during measurement")
-                result = (locator_discovery.summarize(request, data[0], study, data[1]) if discover
-                          else review(request, *data))
-                return dict(result, files=files, request=request.model_dump(mode="json"),
-                            assembly=assembly, assembly_pose_verified=assembly is not None)
-            except (KeyError, TypeError, ValueError) as exc:
-                raise CadError(CHECKS_NOT_PASSED, f"invalid side locator evidence: {exc}") from exc
-
     def measure_socket(self, file, probe, configuration=None, access=None):
         from ..socket_measurement import check_socket
 

@@ -97,38 +97,3 @@ def test_three_axial_walls_require_both_ends_and_the_same_diameter():
     assert not run(wall([0, 11, 0], [0, -11, 0], blind=True))
     pose[2][3] = .1
     assert not run(full)
-
-
-def test_discovery_tool_accepts_native_instances_without_trial_dimensions(tmp_path, monkeypatch):
-    monkeypatch.setattr("cadmcp.gateway.drawing_pool._available", lambda: dict(available_commit_mb=12000))
-    root, base, mate = [tmp_path / name for name in ("Pair.SLDASM", "Fork.SLDPRT", "Bar.SLDPRT")]
-    for path in (root, base, mate):
-        path.write_bytes(path.name.encode())
-    svc = CadService.__new__(CadService)
-    svc.drawing_pool = ProjectDrawings()
-    svc._session = lambda: SimpleNamespace(target_id="sw", work=tmp_path)
-    svc.read_assembly_structure = lambda _: dict(
-        ok=True, configuration="A", suppressed=[], native_sha256={str(f): _sha256(f) for f in (root, base, mate)},
-        locations=[dict(path=[f.stem+"-1"], definition=f"{f}|Default", matrix_mm=identity()) for f in (base, mate)])
-
-    def measure(path, member, request, *, base, study=None):
-        if base:
-            data = [wall([0, 0, -5], [0, 0, -2]), wall([0, 0, 2], [0, 0, 5])]
-        else:
-            assert len(study["splits"]) == 1 and not study["trials"]
-            data = dict(body_count=1, supports=[], mate_walls=[wall([0, 0, -2], [0, 0, 2])])
-        return dict(sha256=_sha256(path), configuration="Default", data=data)
-
-    svc.targets = {"sw": Target("sw", SimpleNamespace(measure_side_locator=measure))}
-    server = init(svc)
-
-    async def run():
-        req = dict(assembly_file=root.name, assembly_configuration="A", base_instance="Fork-1", mate_instance="Bar-1")
-        args = dict(base_file=base.name, mate_file=mate.name, request=req)
-        output = (await server.call_tool("cad_find_locator_interfaces", args)).structured_content
-        assert output["assembly_pose_verified"] and output["status"] == "candidates_for_review"
-        assert output["passage_candidates"][0]["wall_lengths_mm"] == [3, 4, 3]
-        replay = (await server.call_tool("cad_find_locator_interfaces", {**args, "request": output["request"]})).structured_content
-        assert not replay["assembly_pose_verified"] and replay["passage_candidates"] == output["passage_candidates"]
-
-    asyncio.run(run())

@@ -5,6 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 from cadmcp.arc_adjustment import ArcAdjustment, screen_adjustment
+import retired_entries as retired
 
 
 def pin(angle, name="p", radius=50.):
@@ -73,7 +74,7 @@ def test_gateway_binds_bytes_and_angle(tmp_path, monkeypatch):
     data = _write_step(cut(plate(), tool()))
     model.write_bytes(data)
     monkeypatch.setattr(server, "_svc", CadService(Policy(tmp_path, tmp_path/"hold"), []))
-    assert not server.cad_inspect_arc_slots(str(model), "a"*64)["ok"]
-    result = server.cad_inspect_arc_slots(str(model), hashlib.sha256(data).hexdigest(), "Z")
+    assert not retired.cad_inspect_arc_slots(str(model), "a"*64)["ok"]
+    result = retired.cad_inspect_arc_slots(str(model), hashlib.sha256(data).hexdigest(), "Z")
     assert result["ok"] and len(result["slots"]) == 1
     assert result["slots"][0]["sweep_deg"] == pytest.approx(50.)

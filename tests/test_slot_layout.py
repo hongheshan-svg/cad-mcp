@@ -92,7 +92,7 @@ def test_design_scope_and_drawings():
     assert "slot-adjustment" not in plan_workflow([plate.part], lib)["topics"]
     result = plan_workflow([plate.part], lib, activities=["slot-adjustment"])
     assert "slot-adjustment" in result["topics"] and "motion" not in result["topics"]
-    assert retired.recommended(result["activities"]) == ["cad_calc", "cad_check_slot_readback", "method/slot-layout"]
+    assert retired.recommended(result["activities"]) == ["cad_calc", "method/slot-layout"]
     for job in (plate, pin):
         assert not _prepare(job, 25)["findings"]
 

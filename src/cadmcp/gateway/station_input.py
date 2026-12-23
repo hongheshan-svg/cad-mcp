@@ -241,30 +241,6 @@ def assembly_learning(policy, request):
         raise CadError(SPEC_INVALID, str(exc)) from exc
 
 
-def damper_setting(policy, request):
-    from ..damper_setting import plan_damper_setting
-    from ..learn.step_leaf import _measure
-
-    def load(source, count):
-        bodies = []
-        _measure(count, _part_export(policy, source), _capture=bodies)
-        return bodies
-
-    try:
-        snapshot = _installed_snapshot(policy, request.evidence)
-        pair = request.access and request.access.pair
-        capture = pair and pair.trial and pair.trial.readback
-        records = _guide_records(policy, capture, component_count=3) if capture else None
-        return plan_damper_setting(request, snapshot=snapshot, load=load, records=records)
-    except OSError as exc:
-        raise CadError(DOC_NOT_FOUND, "cannot read assembly or damper export") from exc
-    except ImportError as exc:
-        from ..errors import CAPABILITY_UNSUPPORTED
-        raise CadError(CAPABILITY_UNSUPPORTED, "damper evidence requires offline geometry support") from exc
-    except (ValueError, KeyError, IndexError, TypeError, AttributeError, RuntimeError, ArithmeticError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
 def hex_key(policy, request):
     from ..hex_key import plan_hex_key
 
@@ -282,24 +258,6 @@ def inspect_saved_coupler(policy, file, digest, joint):
     except OSError as exc:
         raise CadError(DOC_NOT_FOUND, "cannot read coupler source") from exc
     return {"source_sha256": digest, **coupler_profile(saved_face_samples(raw), joint)}
-
-
-def channel_backing(policy, ref):
-    try:
-        return _bytes(_source_path(policy, ref.step, (".step", ".stp")), 8 << 20, ref.sha256)
-    except OSError as exc:
-        raise CadError(DOC_NOT_FOUND, "cannot read backing STEP") from exc
-
-
-def channel_installation(policy, design, ref):
-    from ..learn.channel_installation import prepare_fit
-
-    def review(request, snapshot, load):
-        return prepare_fit(design, request, snapshot, load)
-
-    scene = _installed_joint(policy, ref, review)
-    scene["registration"]["native_files_checked"] = scene.pop("native_files_checked")
-    return scene
 
 
 def _installed_joint(policy, request, review):
@@ -436,41 +394,6 @@ def mounting_seats(policy, source, access=None):
         raise CadError(SPEC_INVALID, str(exc)) from exc
 
 
-def adjustable_plate(policy, request, export_step, *, installation=None, access=None, fasteners=None, duty=None):
-    from ..adjustable_plate import design_adjustable_plate
-
-    try:
-        result = design_adjustable_plate(request)
-        if ref := request.reference:
-            from ..learn.adjustable_plate import check_reference
-            from ..learn.step_shoulders import _LIMIT
-
-            data = _bytes(_source_path(policy, ref.file, (".step", ".stp")), _LIMIT, ref.sha256)
-            result["reference"] = check_reference(request, data)
-        if installation:
-            from ..learn.plate_installation import review_installation
-            from ..learn.step_shoulders import _LIMIT
-
-            def load(ref):
-                return _bytes(_source_path(policy, ref.file, (".step", ".stp")), _LIMIT, ref.sha256)
-
-            return review_installation(request, result, installation, load, export_step,
-                                       access=access, fasteners=fasteners, duty=duty)
-        if export_step and result["trial_steps"]:
-            from ..learn.adjustable_plate import export_plate
-
-            result["trial_step"] = export_plate(request, result)
-        return result
-    except OSError as exc:
-        raise CadError(DOC_NOT_FOUND, "cannot read starting plate") from exc
-    except ImportError as exc:
-        from ..errors import CAPABILITY_UNSUPPORTED
-
-        raise CadError(CAPABILITY_UNSUPPORTED, "requires offline STEP geometry support") from exc
-    except (ValueError, RuntimeError, ArithmeticError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
 def ring_plate(policy, request, *, reopened=None):
     from ..catalogs.fastener import CatalogRequest, plan_catalog, read_catalog
     from ..mate_plate import MateRequest, plan_mate
@@ -524,19 +447,6 @@ def ring_plate(policy, request, *, reopened=None):
         raise CadError(SPEC_INVALID, str(exc)) from exc
 
 
-def screw_routes(policy, study):
-    from ..learn.screw_routes import check_routes
-
-    return _screw_study(policy, study, check_routes)
-
-
-def screw_substitution(policy, study, *, rework=None):
-    from functools import partial
-    from ..learn.screw_substitution import compare_replacement
-
-    return _screw_study(policy, study, partial(compare_replacement, rework=rework), study.candidate)
-
-
 def _screw_study(policy, study, evaluate, candidate=None, *, interference=None):
     from ..learn.screw_routes import registered_parts
 
@@ -573,30 +483,6 @@ def _screw_study(policy, study, evaluate, candidate=None, *, interference=None):
         raise CadError(DOC_NOT_FOUND, "cannot read screw study geometry") from exc
     except (ValueError, RuntimeError, TypeError, AttributeError, OverflowError, KeyError, IndexError) as exc:
         raise CadError(SPEC_INVALID, f"invalid screw study or assembly structure: {exc}") from exc
-
-
-def service_routes(policy, request, report, study):
-    """Read only the native parts and single-body exports for this captured pose."""
-    from ..learn.service_routes import guide_routes
-
-    expected = {(p.sha256, p.configuration) for p in request.observation.parts.values()}
-    if expected != {(e.native_sha256, e.configuration) for e in study.exports}:
-        raise CadError(CHECKS_NOT_PASSED, "STEP exports do not cover the observed native configurations")
-    paths = {}
-    try:
-        for export in study.exports:
-            native = _source_path(policy, export.native, (".sldprt",))
-            step = _source_path(policy, export.step, (".step", ".stp"))
-            _check(_sha256(native) == export.native_sha256, "native route part changed")
-            paths[export.native_sha256, export.configuration] = step, export.sha256
-        return guide_routes(request, report, study, paths)
-    except ImportError as exc:
-        from ..errors import CAPABILITY_UNSUPPORTED
-        raise CadError(CAPABILITY_UNSUPPORTED, "requires offline STEP geometry support") from exc
-    except OSError as exc:
-        raise CadError(DOC_NOT_FOUND, "cannot read route geometry") from exc
-    except (ValueError, RuntimeError, OverflowError, KeyError, IndexError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
 
 
 def _product(policy, path, row, digest):

@@ -6,6 +6,7 @@ from pydantic import ValidationError
 from test_screw_readback import check, data
 
 from cadmcp.gateway.server import init
+import retired_entries as retired
 
 
 def purchase():
@@ -18,7 +19,7 @@ def purchase():
 
 
 def test_purchase_never_waives_overlap_or_supplies_external_threads(svc):
-    server = init(svc)
+    server = retired.init(svc)
 
     async def run():
         response = await server.call_tool("cad_check_screw_readback", {"request": purchase()})

@@ -1348,22 +1348,6 @@ $inputs = @('--project', 'TrialPlates', '--uses', 'trial-uses.json', '--node', '
 
 以最终 `result.json` 的每件 verified 和 `step_all_verified` 区分复核范围。即使脚本 ok 为真，仍可能有未支持的零件。只要存在 unsupported，整批 STEP 核实标志就为假。已列入计划的零件如复开异常、导出无效或几何不符，立即失败并保留已写证据。
 
-### 双层沉槽试板
-
-用 `cad_rebuild_recessed_plate` 返回的 `uses` 生成单实例试画计划。比较计划、实际草图和复开实体。第一道宽槽从顶面往内切指定深度，第二道窄槽从实测的共面肩部切穿余厚。两道草图端心相同，宽度不同。端心距不含两端半圆。检查两轴方向的试板并用切角边作为坐标基准。每孔两层各有两个端弧，每个端弧须在其上下边界回读。确认 A-A 剖面在下层无剖面线，槽肩两侧有实料。
-
-宽槽数量、宽度、端心距和深度由一根顶视图引线表示。检查原生引线所指圆弧、窄槽引线及坐标尺寸，打印时核对中文和设计栏 AI。第一张图保存复开后再导出 STEP，双向差集为空后检查肩面、槽壁、圆孔及数量。复测时分别漏切一个宽槽、改一处槽深、平移一个端弧、漏加工一个小孔，均不得判为原件相符。记录 `saved_slots`、`saved_bores` 和 `measurement_faces_merged`。离线 `planned` 并不证明 SW 实机验证通过，底孔几何也不证明攻牙合格。
-
-### 将沉槽试板放回原装配复核
-
-已有 `cad_rebuild_recessed_plate` 输入、原始 STEP 和包含 `revised` 复开校验的报告时，用 `--source-policy policy.yaml` 指定只读范围。每个要比对的试件传一组 `--recessed-source request.json report.json`。策略用 `read_allow` 逐一列出本机原件。使用原请求中的位姿，勿对已配准副本再次变换。示例为离线运行。
-
-```powershell
-.venv/Scripts/python.exe -B scripts/win/sw2024_trial_project.py --project Review --uses uses.json --source-policy policy.yaml --recessed-source request.json report.json
-```
-
-检查 `step_checks` 里对应试件的 `assembly_reference`。来源摘要、请求及报告、重算规格、装配变换和试画任务均须一致。预检只产生 `nominal_difference`，`verified` 保持为假。按上文单实例流程完成实机复开后，检查 `saved_difference` 及两向差集。外部证据不符须阻止通过，原请求中质量、孔深和用途待核项继续保留。被列入队列的其他试件不自动获得外部原档证明。
-
 ### 已获授权的内存退出测试
 
 在独立可恢复的试装目录保存文件及摘要。使用绑定进程的 `project_memory` 采样，再用 `require_document_headroom` 等待余量。检查失败报告的 `pinned_cleanup` 和容量报告的 `standalone_client_memory.last_pinned_cleanup`。清理测量不得重置单步峰值。未经许可不关闭桌面应用。
@@ -1378,9 +1362,3 @@ $inputs = @('--project', 'TrialPlates', '--uses', 'trial-uses.json', '--node', '
 
 
 实机另查已保存零件的轴线、两槽位置、完整直段、两端直锥与复开 STEP，核对单页打印图的标注与技术要求。体积相同仍可能槽位错误。试改锥长后需重新编译，数值草图没有参数联动证明。两端倒角无法证明挡圈可装或承载，试件不得据此放行。
-
-### 定深纠偏后试建双槽销
-
-优先使用 `cad_build_lead_pin_trial`。用同一输入依次试短行程、单向导向不足、最深位置干涉及满足条件的对照。检查不合格路径没有 `pin_plan_sha256` 和夹指试建。与原文件摘要绑定的试建仅接收原始请求、计划摘要、变更号和当前单一 SW 2024 进程号。验证摘要、进程、锁屏或源文件变化时中止。默认试演回退，检查文档、检查点和实例保持。
-
-核对保存体两锥面、包围盒、体积与重新导出的单实体 STEP。槽间距改错且体积不变也应拒绝。原生图必须仅引用该试件。PDF 需为一页 A3，可提取的图号和设计人 AI 必须在标题栏，逐项核对两端锥面说明、槽位及 11 项尺寸。合成 PDF 仅验证识别器。原生关联、界线、轮廓、版面与实机材料库仍需实机核验。

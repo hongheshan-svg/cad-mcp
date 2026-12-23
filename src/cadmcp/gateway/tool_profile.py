@@ -64,7 +64,6 @@ _CORE_WORDING = {
     "cad_build_part": [("可用 cad_restore_part 恢复。", "恢复工具 cad_restore_part 只在完整目录。")],
     "cad_doc_set": [("之后与 cad_edit_existing 相同：", "之后按已有模型改型处理：")],
     "cad_check_interference": [
-        ("供 cad_check_slot_readback 使用", "供完整目录的 cad_check_slot_readback 使用"),
         ("pair_snapshot 可交 cad_compare_pair_regions。", "pair_snapshot 可交完整目录的 cad_compare_pair_regions。")],
     "cad_job_status": [("cad_draw_parallel 在安全边界", "并行出图任务（完整目录的 cad_draw_parallel）在安全边界")],
     "cad_job_cancel": [("cad_draw_parallel 在安全边界", "并行出图任务（完整目录的 cad_draw_parallel）在安全边界")],

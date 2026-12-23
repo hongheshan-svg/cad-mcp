@@ -9,6 +9,7 @@ from cadmcp.ir.assembly_resolve import identity, matmul, rotate_xyz, translate
 from cadmcp.slot_bridge import SlotBridge
 from test_guide_travel import box
 from test_module_board import _write
+import retired_entries as retired
 
 pytest.importorskip("OCP")
 
@@ -45,7 +46,7 @@ def rig(tmp_path, svc, monkeypatch):
 
 def invoke(q):
     from cadmcp.gateway import server
-    return asyncio.run(server.mcp.call_tool("cad_design_slot_bridge", {"request": q})).structured_content
+    return asyncio.run(retired.mcp.call_tool("cad_design_slot_bridge", {"request": q})).structured_content
 
 
 def test_from_mounted_step_to_bridge_and_drawing(rig):

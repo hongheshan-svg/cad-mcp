@@ -14,6 +14,7 @@ from cadmcp.gateway.server import init
 from cadmcp.gateway.service import CadService, Target
 from cadmcp.socket_access import SocketAccess
 from cadmcp.socket_measurement import SocketProbe, check_socket
+import retired_entries as retired
 
 
 def probe(**changes):
@@ -188,7 +189,7 @@ def test_mcp_read_only_workspace_and_identity(tmp_path, monkeypatch):
     report = dict(sha256=_sha256(path), configuration="A", configurations=["A", "B"], walls=walls(),
                   boundary_points=[(7., 10., -5.)])
     svc.targets = {"sw": Target("sw", SimpleNamespace(measure_socket=lambda *_: report))}
-    server = init(svc)
+    server = retired.init(svc)
 
     async def invoke():
         tools = {tool.name: tool for tool in await server.list_tools()}
