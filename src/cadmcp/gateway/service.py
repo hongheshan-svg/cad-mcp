@@ -258,7 +258,13 @@ def _compact(result: dict[str, Any], full_path: Path, n_instances: int) -> dict[
     order = {"error": 0, "warning": 1}
 
     def cap(fs):
-        return sorted(fs, key=lambda f: order.get(f.get("severity"), 2))[:FINDINGS_CAP]
+        # 同样的提示并成一条，少见的排前面：上千颗螺钉拧进螺孔的重叠不能把唯一一处真干涉挤出清单
+        groups: dict[tuple, list] = {}
+        for f in fs:
+            groups.setdefault((f.get("rule"), f.get("severity"), f.get("message")), []).append(f)
+        kept = sorted(groups.values(), key=lambda g: (order.get(g[0].get("severity"), 2), len(g)))[:FINDINGS_CAP]
+        return [{**g[0], "same_total": len(g), "same_targets": [f.get("target") for f in g[1:4]]} if len(g) > 1 else g[0]
+                for g in kept]
     if isinstance(out.get("rules"), dict) and len(out["rules"].get("findings", [])) > FINDINGS_CAP:
         out["rules"] = {**out["rules"], "findings": cap(out["rules"]["findings"]),
                         "findings_total": len(out["rules"]["findings"])}

@@ -1,7 +1,9 @@
 """标准件/外购件库。条目可带参数，如 lib:PRF-4040?L=600。"""
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass, field
+from functools import lru_cache
 from importlib import resources
 from typing import Any
 from urllib.parse import parse_qsl
@@ -40,14 +42,19 @@ def example_note(item: dict[str, Any]) -> str:
     return "示例数据，尺寸未核对，不用于新设计" + (f"；改用 {other}" if other else "")
 
 
+@lru_cache(maxsize=1)
+def _packaged_items() -> list[dict[str, Any]]:
+    """随包的库文件，进程内只解析一次（解析要零点几秒，建每个零件都会用到）。"""
+    return yaml.safe_load(resources.files("cadmcp.data").joinpath("library.yaml").read_text(encoding="utf-8"))["items"]
+
+
 class Library:
     def __init__(self, items: list[dict[str, Any]]):
         self.items = {it["code"]: it for it in items}
 
     @classmethod
     def default(cls) -> "Library":
-        text = resources.files("cadmcp.data").joinpath("library.yaml").read_text(encoding="utf-8")
-        return cls(yaml.safe_load(text)["items"])
+        return cls(copy.deepcopy(_packaged_items()))  # 各用各的副本，改了也不影响别处
 
     def search(self, query: str = "", category: str | None = None) -> list[dict[str, Any]]:
         q = query.lower()

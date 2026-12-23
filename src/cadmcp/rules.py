@@ -29,6 +29,8 @@ Finding = dict[str, Any]
 
 def _example_findings(rule: str, refs: Sequence[tuple[str, str]]) -> list[Finding]:
     """引用了示例件（library.yaml status: example）时提示。refs 为 (库引用, 出现位置)。"""
+    if not refs:
+        return []
     items, out, seen = Library.default().items, [], set()
     for ref, where in refs:
         code = ref.partition("?")[0]

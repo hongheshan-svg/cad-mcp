@@ -25,6 +25,36 @@ def balloon_edge_anchor(start, end, point):
     return start[0] + vx * fraction, start[1] + vy * fraction
 
 
+def _count_entered(start, end, boxes) -> int:
+    """引线穿过几个框：与逐个调用 _leader_enters_box 的结果相同，boxes 是 N×4 数组时批量算。"""
+    if isinstance(boxes, list):
+        return sum(_leader_enters_box(start, end, box) for box in boxes)
+    import numpy as np
+
+    first, last = np.zeros(len(boxes)), np.ones(len(boxes))
+    alive = np.ones(len(boxes), dtype=bool)
+    for axis in (0, 1):
+        at, delta = start[axis], end[axis] - start[axis]
+        lo, hi = boxes[:, axis], boxes[:, axis + 2]
+        alive &= (max(at, end[axis]) > lo) & (min(at, end[axis]) < hi) & (hi > lo)
+        if delta:
+            t0, t1 = (lo - at) / delta, (hi - at) / delta
+            first, last = np.maximum(first, np.minimum(t0, t1)), np.minimum(last, np.maximum(t0, t1))
+        alive &= first < last
+    return int(alive.sum())
+
+
+def _count_covering(q, boxes) -> int:
+    """点落在几个框（各放宽 1 mm）里。"""
+    if isinstance(boxes, list):
+        return sum(box[0] - 1 <= q[0] <= box[2] + 1 and box[1] - 1 <= q[1] <= box[3] + 1 for box in boxes)
+    return int(((boxes[:, 0] - 1 <= q[0]) & (q[0] <= boxes[:, 2] + 1)
+                & (boxes[:, 1] - 1 <= q[1]) & (q[1] <= boxes[:, 3] + 1)).sum())
+
+
+BULK = 64  # 件数到这个量才用数组批量算；件少时逐个算更快
+
+
 def layout_balloons(bom: list[dict[str, Any]], a, view, sheet_size, avoid: list | None = None, *,
                     avoid_part_crossings: bool = True, forbid: list | None = None, slot_forbid: list | None = None,
                     frame_left_mm: float = 5.0, targets=None, dim_lines=()
@@ -96,8 +126,12 @@ def layout_balloons(bom: list[dict[str, Any]], a, view, sheet_size, avoid: list 
             return math.dist(point, (ax, ay)) < radius
         return abs((point[0] - ax) * (by - ay) - (point[1] - ay) * (bx - ax)) / length < radius
 
-    def clearances(start, end, obstructions):
-        return sum(_leader_enters_box(start, end, box) for box in obstructions)
+    clearances = _count_entered
+    if len(rects) >= BULK:
+        import numpy as np
+
+        row_of = {name: k for k, name in enumerate(rects)}
+        all_rects, all_areas = np.array(list(rects.values()), dtype=float), np.array([area[name] for name in rects])
 
     chosen: list[tuple[float, float]] = []
     pts = []
@@ -111,8 +145,13 @@ def layout_balloons(bom: list[dict[str, Any]], a, view, sheet_size, avoid: list 
         names = specified or (r["instances"] if avoid_part_crossings else r["instances"][:1])
         for name in names:
             x0, y0, x1, y1 = rects[name]
-            obstacles = [box for other, box in rects.items() if other != name] if avoid_part_crossings else []
-            covering = [box for other, box in rects.items() if other != name and area[other] <= area[name] * 1.5]
+            if len(rects) >= BULK:
+                others = np.arange(len(rects)) != row_of[name]
+                obstacles = all_rects[others] if avoid_part_crossings else []
+                covering = all_rects[others & (all_areas <= area[name] * 1.5)]
+            else:
+                obstacles = [box for other, box in rects.items() if other != name] if avoid_part_crossings else []
+                covering = [box for other, box in rects.items() if other != name and area[other] <= area[name] * 1.5]
             bore = bore_projection(instances[name])
             # 同图号选择一个有清晰引出路径的实例。其余实例仍保留在明细表数量中。
             fractions = (0.5,) if specified else (0.5, 0.3, 0.7, 0.15, 0.85)
@@ -120,8 +159,7 @@ def layout_balloons(bom: list[dict[str, Any]], a, view, sheet_size, avoid: list 
                 for fv in fractions:
                     q = (_project(view, a, targets[name]) if specified else
                          (x0 + (x1 - x0) * fu, y0 + (y1 - y0) * fv))
-                    cover = sum(box[0] - 1 <= q[0] <= box[2] + 1 and box[1] - 1 <= q[1] <= box[3] + 1
-                                for box in covering)
+                    cover = _count_covering(q, covering)
                     near = min((math.dist(q, point) for point in chosen), default=99.0)
                     dx, dy = (q[0] - cx) / max(w, 1), (q[1] - cy) / max(h, 1)
                     preferred = "top" if dy > abs(dx) else "right" if dx >= 0 else "left"
@@ -362,12 +400,17 @@ def _assign_balloon_slots(pts: list[dict[str, Any]], view, sheet_size, forbid: l
     import numpy as np
     S = np.array([sl[3] for sl in slots])  # m × 2
 
+    known: dict[tuple, float] = {}  # 引出点和槽位在这次分配里不变，同一对只算一次
+
     def cost(p, j):
         side, ring, _, q = slots[j]
         a_ = p["anchor"]
+        if (value := known.get((id(p), j))) is not None:
+            return value
         c = math.dist(a_, q) + 25 * ring + (8 if side == "bottom" else 0)
-        c += 60 * sum(_leader_enters_box(a_, q, o) for o in p["obstacles"])
+        c += 60 * _count_entered(a_, q, p["obstacles"])
         c += 200 * sum(_leader_enters_box(a_, q, t) for t in texts)
+        known[id(p), j] = c
         return c
     res = _solve_balloon_slots(pts, slots, cost, S)
     if res is not None and res[1]:  # 求解限时内没消净：逐个挪到空槽位（精确检查：不相交、不擦圈、不被擦）
