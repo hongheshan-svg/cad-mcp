@@ -103,7 +103,7 @@ def e2e(node_config):
         svc.targets = {"sw2024": Target("sw2024", SolidWorksAdapter("2024"))}
     tid = next(t for t, v in svc.targets.items() if v.adapter.cad == "solidworks" and v.adapter.info()["adapter"] == "com")
     out = {"target": tid, "unavailable": svc.target_errors}
-    svc.change_begin("PROBE", target=tid)
+    svc.change_begin("PROBE", target=tid, existing="new")
     for spec in (BASE_PLATE, MOUNT_PLATE):
         r = svc.build(PartSpec.model_validate(spec))
         out[spec["name"]] = {k: r.get(k) for k in ("ok", "file", "regen", "measured", "summary")}

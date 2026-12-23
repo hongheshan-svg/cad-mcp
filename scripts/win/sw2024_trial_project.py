@@ -504,7 +504,7 @@ def _execute(root, service, jobs, plan, templates, result):
             call("conventions", server.cad_get_conventions)
             call("workflow", server.cad_plan_workflow,
                  [s for j in plan["jobs"] for s in (j["part"], j["drawing"])], activities=["batch"])
-            call("begin", server.cad_change_begin, project=result["project"], target=TARGET)
+            call("begin", server.cad_change_begin, project=result["project"], target=TARGET, existing="new")
             session = service._session()
             _check(session.root.resolve(strict=True) == session.root and session.root.is_relative_to(root / "ws")
                    and not any(session.work.iterdir()), "expected fresh trial workspace")

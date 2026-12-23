@@ -2263,7 +2263,7 @@ def test_sw_release_requires_measured_registered_tolerances(sw_svc, monkeypatch,
     assert contents(release) == archive and contents(incoming) == transfer
 
     monkeypatch.setattr(adapter, "read_native", lambda path: read_delivery_file(path, set()))
-    reopened = svc.change_begin("SwPrecisionRelease", base_revision="A")
+    reopened = svc.change_begin("SwPrecisionRelease", base_revision="A", existing="new")
     assert reopened["restored_drawing_tolerance_verifications"][filename]["verified_attachment_targets"] == 5
     manifest_path = release / "change_report.json"
     original_manifest = manifest_path.read_bytes()
@@ -2274,7 +2274,7 @@ def test_sw_release_requires_measured_registered_tolerances(sw_svc, monkeypatch,
     for row in legacy_proof["native_frames"]:
         del row["targets"]
     manifest_path.write_text(json.dumps(legacy_manifest), encoding="utf-8")
-    legacy = svc.change_begin("SwPrecisionRelease", base_revision="A")
+    legacy = svc.change_begin("SwPrecisionRelease", base_revision="A", existing="new")
     assert legacy["restored_drawing_tolerance_verifications"][filename]["verified_attachment_targets"] == 0
     manifest_path.write_bytes(original_manifest)
 

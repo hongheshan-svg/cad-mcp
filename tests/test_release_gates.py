@@ -373,7 +373,7 @@ def test_same_note_from_another_change_needs_a_new_signature(svc, tmp_path):
     outside = copied_outside(svc, tmp_path, "Block.m*")  # 两次修改导入同一文件，内容完全相同
     svc.policy.require_drawing_signature = True
     for attempt in (1, 2):
-        svc.change_begin("copied", sources=[str(outside)])
+        svc.change_begin("copied", sources=[str(outside)], existing="new")
         svc.prepare_review(change_note="孔径改 12")
         if attempt == 1:
             sign(svc, "release-copied")
