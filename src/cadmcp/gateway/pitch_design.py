@@ -129,7 +129,7 @@ def plan(service, file, digest):
         emit("review.json", _encoded(data))
         if queue:
             emit("queue.json", _encoded(queue))
-            result.update(plan_sha256=hashes["queue.json"], gauge_only=True, trial_tool="cad_build_link_gauge",
+            result.update(plan_sha256=hashes["queue.json"], gauge_only=True,
                           gauge_step_sha256=hashes["gauge.step"], patches=data["coupon"]["patches"],
                           warnings=[item for doc in queue["preflight"]["documents"] for item in doc["findings"]
                                     if item["severity"] == "warning"])

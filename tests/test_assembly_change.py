@@ -13,18 +13,6 @@ from cadmcp.learn.step_pair import _bounds, _mounted
 from test_guide_travel import box
 
 
-def test_route():
-    from cadmcp.design_workflow import plan_workflow
-    from cadmcp.library import Library
-
-    route = plan_workflow([], Library.default(), activities=["assembly-change"])
-    assert "part-comparison#装配变更逐体核对" in route["topics"]
-    assert route["activities"]["suggested_tools"] == ["cad_compare_assembly_change"]
-    route = plan_workflow([], Library.default(), activities=["axial-restraint"])
-    assert "motion#轴向保持与接触变化" in route["topics"]
-    assert route["activities"]["suggested_tools"] == ["cad_check_axial_restraint"]
-
-
 @pytest.fixture
 def scene(svc, monkeypatch):
     pytest.importorskip("OCP")
@@ -97,35 +85,6 @@ def test_diagnosis_never_explains_partial_evidence(scene):
         result = compare(_request(before, after, diagnose_bores=True), raw, out)
         diag = result["members"][0]["bore_diagnosis"]
         assert not result["matched"] and diag["status"] == "unresolved" and "holes" not in diag
-
-
-def test_axial_endpoints_and_crossing_midway(scene):
-    from cadmcp.axial_restraint import AxialRestraint
-    from cadmcp.learn.axial_restraint import inspect
-
-    block = box(0, 0, 0, 1, 1, 1)
-    assembly, raw = scene(("pin", block, "A", "pin", identity()),
-                          ("left", block, "B", "base", translate(-1, 0, 0)),
-                          ("right", block, "C", "base", translate(2, 0, 0)),
-                          ("far", block, "D", "base", translate(0, 10, 0)))
-    probe = dict(moving="pin", axis="X", offsets_mm=[-.1, .1, 1, 4])
-    req = AxialRestraint(basis="fixture", assembly=assembly, probes=[probe])
-    result = asyncio.run(server.mcp.call_tool("cad_check_axial_restraint", dict(
-        request=req.model_dump(mode="json")))).structured_content
-    assert result["ok"] and not result["restraint_verified"] and not result["production_release"]
-    row, = result["probes"]
-    assert row["nominal_offsets_mm"] == [.1, 1.]
-    blocked, free, seated, cross = row["trials"]
-    assert blocked["blocked_by"] == ["left"] and free["lost_contact"] == ["left"]
-    assert seated["gained_contact"] == ["right"] and seated["separated_by_bounds"] == 1
-    assert cross["neighbors"]["right"]["end"]["state"] == "separated"
-    assert cross["neighbors"]["right"]["path"]["at"] == "sweep" and cross["blocked_by"] == ["right"]
-    with pytest.raises(ValueError, match="digest"):
-        inspect(req, raw+b" ")
-    for invalid in (dict(probe, moving="absent"), dict(probe, offsets_mm=[0.]),
-                    dict(probe, offsets_mm=[1., 1.])):
-        with pytest.raises(ValidationError):
-            AxialRestraint(basis="fixture", assembly=assembly, probes=[invalid])
 
 
 def test_reordered_and_relabelled_members_with_internal_translation(scene):

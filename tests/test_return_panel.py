@@ -5,18 +5,8 @@ import pytest
 from pydantic import ValidationError
 
 from cadmcp.errors import CadError
-from cadmcp.gateway.step_change import review_panel
 from cadmcp.return_panel import ReturnPanel
 from test_module_board import _write
-
-
-def test_step_only_workflow():
-    from cadmcp.design_workflow import plan_workflow
-    from cadmcp.library import Library
-
-    workflow = plan_workflow([], Library.default(), activities=["return-panel"])
-    assert "sheet-metal" in workflow["topics"]
-    assert "cad_review_return_panel" in workflow["activities"]["suggested_tools"]
 
 
 def panel(pocket=False):
@@ -58,44 +48,6 @@ def plan(svc, shape):
     svc.change_begin("Development")
     source = _write(svc._session().work/"cover.step", shape)
     return ReturnPanel(source=source, basis="formed fixture", k_factor=.5)
-
-
-def test_development_by_independent_dimensions(svc, monkeypatch):
-    from cadmcp.gateway import server
-
-    req = plan(svc, panel())
-    monkeypatch.setattr(server, "_svc", svc)
-    length = 12 + 1.5*math.pi
-    expected = dict(basis="drawing", stock_mm=[60+2*length, 80+2*length], thickness_mm=1.,
-                    inner_radius_mm=1., k_factor=.5, net_area_mm2=4800+232*length-9*math.pi,
-                    outer_cut_mm=280+8*length, inner_cut_mm=6*math.pi, bends=8, openings=1)
-    result = asyncio.run(server.mcp.call_tool("cad_review_return_panel", dict(
-        request={**req.model_dump(mode="json"), "reference": expected}))).structured_content
-    assert result["ok"] and result["cutlist_agrees"] and not result["issues"]
-    assert len(result["preview"]) == 2 and len(result["bends"]) == 8
-    assert result["corner_trial"] is None and not result["production_release"]
-    assert result["metrics"]["stock_mm"] == pytest.approx(expected["stock_mm"][::-1])
-    req = ReturnPanel(**{**req.model_dump(), "reference": expected, "k_factor": .4})
-    changed = review_panel(svc.policy, req)
-    assert not changed["cutlist_agrees"] and "k_factor" in changed["issues"]
-    assert changed["differences"]["long_mm"] == pytest.approx(-.2*math.pi)
-    assert changed["differences"]["short_mm"] == pytest.approx(-.2*math.pi)
-    with pytest.raises(ValidationError):
-        ReturnPanel(**{**req.model_dump(), "k_factor": 1.01})
-    with pytest.raises(CadError):
-        review_panel(svc.policy, req.model_copy(update={"source": req.source.model_copy(
-            update={"sha256": "0"*64})}))
-
-
-def test_reject_blind_pocket(svc):
-    with pytest.raises(CadError, match="opening counts|skin"):
-        review_panel(svc.policy, plan(svc, panel(True)))
-
-
-def test_reject_plain_plate(svc):
-    from test_assembly_step import blank
-    with pytest.raises(CadError, match="eight paired"):
-        review_panel(svc.policy, plan(svc, blank()))
 
 
 def test_candidate_depends_on_measured_edges_and_never_replaces_original():

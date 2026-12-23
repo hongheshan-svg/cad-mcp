@@ -7,7 +7,6 @@ import pytest
 
 from cadmcp.gateway import server
 from cadmcp.learn.bench_export import _roundtrip
-from cadmcp.learn.pivot_sweep import sweep
 from cadmcp.learn.step_pair import _bounds
 from cadmcp.pivot_sweep import PivotSweep, swept_box, transform
 from test_guide_travel import box
@@ -48,97 +47,3 @@ def scene(svc, monkeypatch):
         return req, raw
 
     return make
-
-
-def test_independent_not_just_simultaneous(scene):
-    req, raw = scene(0., 10., independent=True)
-    result = sweep(req, raw)
-    row, = result["pairs"]
-    assert row["status"] == "collision"
-    assert row["witness"]["degrees"] == {"Left": 90., "Right": 0.}
-    assert all(r["gap_mm"] > 1. for r in row["probes"] if sum(r["degrees"].values()) == 0.)
-
-
-def test_subdivision_detects_between_samples_or_holds(scene):
-    angle = math.radians(22.5)
-    req, raw = scene(10*math.cos(angle), 10*math.sin(angle))
-    row, = sweep(req, raw)["pairs"]
-    assert all(p["gap_mm"] > 1. for p in row["probes"])
-    assert row["status"] == "collision" and row["witness"]["degrees"] == {"Left": 22.5}
-    angle = math.radians(5.625)
-    req, raw = scene(10*math.cos(angle), 10*math.sin(angle), pair_budget=5)
-    row, = sweep(req, raw)["pairs"]
-    assert row["status"] == "unresolved" and row["reason"] == "sample_budget"
-
-
-def test_single_point_contact_is_not_a_clearance(scene):
-    req, raw = scene(10.4, 0.)
-    row, = sweep(req, raw)["pairs"]
-    assert row["status"] == "clearance_hold" and row["witness"]["gap_mm"] < 1e-6
-    assert row["witness"]["overlap_mm3"] == 0
-
-
-def test_proof_and_identity(scene):
-    req, raw = scene(6., 6.)
-    row, = sweep(req, raw)["pairs"]
-    assert row["status"] == "bounded_clear" and .06 < row["lower_bound_mm"] < 1.6
-    with pytest.raises(ValueError, match="digest"):
-        sweep(req, raw+b"x")
-    with pytest.raises(ValueError, match="distinct"):
-        PivotSweep(**{**req.model_dump(), "groups": req.groups*2})
-
-
-@pytest.mark.parametrize("axis", range(3))
-@pytest.mark.parametrize("orientation", [-1, 1])
-def test_opening_bound_for_mirrored_seats(scene, axis, orientation):
-    from cadmcp.learn.pivot_seat import review
-    from cadmcp.pivot_sweep import SwingGroup
-
-    u, v = (axis+1) % 3, (axis+2) % 3
-    def part(low, high):
-        pt, size = [0.]*3, [2.]*3
-        pt[u], pt[v], size[u] = low, 8. if orientation > 0 else -10., high-low
-        return box(*pt, *size)
-    src = {"Panel": part(0., 1.), "Seat": part(-1., 0.)}
-    group = SwingGroup(name="Leaf", members=["Panel"], pivot_mm=[0., 0., 0.],
-                       turn_deg=-90.*orientation)
-    row = dict(pair=["Seat", "Panel"], axes=["Leaf"], status="clearance_hold",
-               probes=[dict(degrees={"Leaf": 0.}, gap_mm=0., overlap_mm3=0.)])
-    boxes = {k: _bounds(o) for k, o in src.items()}
-    result = review(row, {"Panel": group}, axis, src, boxes, .2)
-    assert result["status"] == "opening_bound" and result["initial_patch_mm2"] == pytest.approx(4.)
-    assert result["sine_coefficient_mm"] == pytest.approx(8.)
-    assert result["stop_to_panel_edge_mm"] == pytest.approx(0.)
-    assert result["clearance_from_deg"] > 0. and result["tail_lower_bound_mm"] > .2
-    group.turn_deg *= -1
-    assert review(row, {"Panel": group}, axis, src, boxes, .2)["status"] == "unresolved"
-
-
-def test_sliding_contact_not_waived(scene):
-    req, _ = scene(2., 1.)
-    _, raw = _roundtrip(dict(Panel=box(-1, -1, 0, 2, 2, 2), Post=box(-2, -2, -1, 4, 4, 1)))
-    req.scene.sha256 = hashlib.sha256(raw).hexdigest()
-    req.bounds_mm = dict(Panel=((-1., -1., 0.), (1., 1., 2.)), Post=((-2., -2., -1.), (2., 2., 0.)))
-    req.inspect_seats = True
-    result = sweep(req, raw)
-    assert result["seat_summary"] == {"sliding_risk": 1}
-    assert result["status"] == "hold" and result["summary"]["clearance_hold"] == 1
-
-
-def test_full_stop_margin_includes_inner_boundaries(scene):
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
-    from cadmcp.learn.pivot_seat import _patch
-
-    panel = box(0, 0, 0, 2, 10, 10)
-    stop = box(-1, 4, 4, 1, 2, 2)
-    detail = {}
-    assert _patch(panel, stop, 0, 1, 0., detail=detail) == pytest.approx(4.)
-    assert detail["stop_to_panel_edge_mm"] == pytest.approx(4.)
-    hole = box(-1, 6.25, 4, 4, 2, 2)
-    drilled = BRepAlgoAPI_Cut(panel, hole).Shape()
-    detail = {}
-    _patch(drilled, stop, 0, 1, 0., detail=detail)
-    assert detail["stop_to_panel_edge_mm"] == pytest.approx(.25)
-    detail = {}
-    assert _patch(drilled, box(-1, 5, 4, 1, 2, 2), 0, 1, 0., detail=detail) == pytest.approx(2.5)
-    assert "stop_to_panel_edge_mm" not in detail

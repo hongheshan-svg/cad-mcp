@@ -20,6 +20,7 @@ from cadmcp.learn.slot_bridge import _box
 from cadmcp.learn.step_pair import _read, _write_step
 from cadmcp.policy import Policy
 from test_register_drive import assembly  # noqa: F401
+import retired_entries as retired
 
 
 def digest(data):
@@ -56,7 +57,7 @@ def test_four_states_share_one_verified_queue(project, monkeypatch):
     service, file, _ = project
     monkeypatch.setattr(server, "_svc", service)
     args = dict(file=str(file), sha256=digest(file.read_bytes()))
-    result = asyncio.run(server.mcp.call_tool("cad_plan_drive_project", args)).structured_content
+    result = asyncio.run(retired.mcp.call_tool("cad_plan_drive_project", args)).structured_content
     assert result["ok"] and not result["issues"], result
     assert not result["native_executed"] and not result["production_release"]
     assert len(result["states"]) == 4 and all(x["preserved"] == 8 and x["added"] == 2

@@ -13,6 +13,7 @@ from cadmcp.learn.slot_bridge import _box
 from cadmcp.learn.step_access import _cylinder
 from cadmcp.learn.step_pair import _bounds
 from test_face_drive_slot import slotted
+import retired_entries as retired
 
 
 @pytest.fixture(scope="module")
@@ -96,7 +97,7 @@ def test_mcp_handles_intermediate_obstacle_and_wrong_source(scene, tmp_path, mon
 
     async def call(query):
         args = dict(request=query, solidworks_plan=True)
-        return (await server.mcp.call_tool("cad_check_face_drive", args)).structured_content
+        return (await retired.mcp.call_tool("cad_check_face_drive", args)).structured_content
 
     trial = asyncio.run(call(q))
     assert trial["ok"] and trial["status"] == "hold"
@@ -110,7 +111,7 @@ def test_mcp_handles_intermediate_obstacle_and_wrong_source(scene, tmp_path, mon
     assert stopped["ok"] and stopped["issues"] == ["holder_path"] and "solidworks" not in stopped
     assert stopped["holder"]["blocked"] == ["fixture"]
     async def summary(query):
-        return (await server.mcp.call_tool("cad_check_face_drive", dict(request=query))).structured_content
+        return (await retired.mcp.call_tool("cad_check_face_drive", dict(request=query))).structured_content
 
     small = asyncio.run(summary(q | dict(trial_mm=8.2)))
     assert small["summary"] and small["issues"] == ["insertion"]

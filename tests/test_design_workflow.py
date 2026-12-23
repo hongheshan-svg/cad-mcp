@@ -47,9 +47,7 @@ def test_arc_mate_tools_are_specific_to_circular_travel(library):
     workflow = plan_workflow([], library, activities=["arc-slot"])
     assert "slot-adjustment#同心圆弧槽与共同转角" in workflow["topics"]
     tools = recommended(workflow["activities"])
-    assert "cad_design_arc_mate" in tools
-    linear = plan_workflow([], library, activities=["slot-pattern"])
-    assert "cad_design_arc_mate" not in recommended(linear["activities"])
+    assert "method/option-compare" in tools
 
 
 def test_slot_pattern_can_start_from_measured_assembly(library):
@@ -81,12 +79,6 @@ def test_parallel_fingers_routes_before_specs(library):
     assert plan["status"] == "guidance_only"
     assert "station-plan#平行夹指张开试装" in plan["topics"]
     assert not any("pneumatic" in t for t in plan["topics"])
-
-
-def test_reverse_counterbore_review_is_only_suggested_for_joint_comparison(library):
-    for tasks in (["part-comparison"], ["counterbore-joint"], ["part-comparison", "counterbore-joint"]):
-        result = plan_workflow([pin()], library, activities=tasks)
-        assert ("cad_review_counterbore_faces" in recommended(result["activities"])) == (len(tasks) == 2)
 
 
 def test_side_locators_are_opt_in(library):

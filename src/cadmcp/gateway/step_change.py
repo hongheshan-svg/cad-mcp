@@ -14,73 +14,12 @@ def _load(policy, ref):
     return _bytes(_source_path(policy, ref.file, (".step", ".stp")), _LIMIT, ref.sha256)
 
 
-def plan_tube_shift(policy, request):
-    data = _load(policy, request.tube.source)
-    scene = _load(policy, request.installed.assembly.scene) if request.installed else None
-    try:
-        from ..learn.tube_shift import plan
-
-        return dict(ok=True, **plan(request, data, scene))
-    except ImportError as exc:
-        raise CadError(CAPABILITY_UNSUPPORTED, "STEP geometry support required") from exc
-    except (ValueError, RuntimeError, ArithmeticError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-def rebuild_tube_member(policy, request):
-    data = _load(policy, request.source)
-    try:
-        from ..learn.tube_member import rebuild
-
-        return dict(ok=True, **rebuild(request, data))
-    except ImportError as exc:
-        raise CadError(CAPABILITY_UNSUPPORTED, "STEP geometry support required") from exc
-    except (ValueError, RuntimeError, ArithmeticError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-def check_axial_restraint(policy, request):
-    data = _load(policy, request.assembly.scene)
-    try:
-        from ..learn.axial_restraint import inspect
-
-        return dict(ok=True, **inspect(request, data))
-    except ImportError as exc:
-        raise CadError(CAPABILITY_UNSUPPORTED, "STEP geometry support required") from exc
-    except (ValueError, RuntimeError, ArithmeticError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
 def compare_assembly(policy, request):
     before, after = (_load(policy, item.scene) for item in (request.before, request.after))
     try:
         from ..learn.assembly_change import compare
 
         return dict(ok=True, **compare(request, before, after))
-    except ImportError as exc:
-        raise CadError(CAPABILITY_UNSUPPORTED, "STEP geometry support required") from exc
-    except (ValueError, RuntimeError, ArithmeticError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-def check_panel_insert(policy, request):
-    data = _load(policy, request.scene)
-    try:
-        from ..learn.panel_insert import inspect
-
-        return dict(ok=True, **inspect(request, data))
-    except ImportError as exc:
-        raise CadError(CAPABILITY_UNSUPPORTED, "STEP geometry support required") from exc
-    except (ValueError, RuntimeError, ArithmeticError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-def fit_end_clearance(policy, request):
-    data = _load(policy, request.scene)
-    try:
-        from ..learn.end_clearance import fit
-
-        return dict(ok=True, **fit(request, data))
     except ImportError as exc:
         raise CadError(CAPABILITY_UNSUPPORTED, "STEP geometry support required") from exc
     except (ValueError, RuntimeError, ArithmeticError) as exc:
@@ -96,67 +35,6 @@ def read_sw_part_bounds(policy, request):
         evidence = saved_part_bounds(data, configuration=request.configuration, expected_sha256=ref.sha256,
                                      transform_mm=[*request.world_from_part, (0., 0., 0., 1.)])
         return dict(ok=True, **evidence)
-    except (ValueError, RuntimeError, ArithmeticError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-def check_pivot_withdrawal(policy, request):
-    ctx = request.context
-    sources = [_load(policy, ref) for ref in (ctx.host, ctx.original, ctx.motion.scene)]
-    try:
-        from ..learn.pivot_withdrawal import check
-
-        return dict(ok=True, **check(request, *sources))
-    except ImportError as exc:
-        raise CadError(CAPABILITY_UNSUPPORTED, "STEP geometry support required") from exc
-    except (ValueError, RuntimeError, ArithmeticError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-def check_pivot_context(policy, request):
-    sources = [_load(policy, ref) for ref in (request.host, request.original, request.motion.scene)]
-    try:
-        from ..learn.pivot_context import check
-
-        return dict(ok=True, **check(request, *sources))
-    except ImportError as exc:
-        raise CadError(CAPABILITY_UNSUPPORTED, "STEP geometry support required") from exc
-    except (ValueError, RuntimeError, ArithmeticError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-def trial_pin_relief(policy, request):
-    data = _load(policy, request.scene)
-    try:
-        from ..learn.pin_relief import relieve
-
-        return dict(ok=True, **relieve(request, data))
-    except ImportError as exc:
-        raise CadError(CAPABILITY_UNSUPPORTED, "STEP geometry support required") from exc
-    except (ValueError, RuntimeError, ArithmeticError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-def balance_pair(policy, request):
-    data = _load(policy, request.scene)
-    try:
-        from ..learn.paired_span import balance
-
-        return dict(ok=True, **balance(request, data))
-    except ImportError as exc:
-        raise CadError(CAPABILITY_UNSUPPORTED, "STEP geometry support required") from exc
-    except (ValueError, RuntimeError, ArithmeticError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-def review_panel(policy, request):
-    data = _load(policy, request.source)
-    try:
-        from ..learn.return_panel import develop
-
-        return dict(ok=True, **develop(data, request))
-    except ImportError as exc:
-        raise CadError(CAPABILITY_UNSUPPORTED, "STEP geometry support required") from exc
     except (ValueError, RuntimeError, ArithmeticError) as exc:
         raise CadError(SPEC_INVALID, str(exc)) from exc
 

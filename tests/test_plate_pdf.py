@@ -64,27 +64,6 @@ def test_ambiguous_callouts_never_assign_first(plate):
         compare_text(plate, "plate", text + "\n版本号 C")
 
 
-def test_pdf_policy_and_hashes(tmp_path, plate):
-    svc = CadService.from_config(None, workspace_root=str(tmp_path / "ws"))
-    src = tmp_path / "Plate.stp"
-    pdf = tmp_path / "PLATE.pdf"
-    pdf.write_bytes(b"not a PDF")
-    args = dict(file=str(src), pdf=str(pdf), material="Q235", expected_sha256=plate["step_sha256"])
-    for code, change in [
-        ("POLICY_DENIED", {}),
-        ("SPEC_INVALID", {"pdf": str(tmp_path / "wrong.pdf")}),
-        ("SPEC_INVALID", {"pdf": str(tmp_path / "another" / pdf.name)}),
-        ("CHECKS_NOT_PASSED", {"expected_sha256": "0"*64}),
-        ("CHECKS_NOT_PASSED", {"expected_pdf_sha256": "0"*64}),
-        ("SPEC_INVALID", {"expected_pdf_sha256": sha256(pdf.read_bytes()).hexdigest()}),
-    ]:
-        with pytest.raises(CadError) as exc:
-            svc.compare_step_plate_pdf(**{**args, **change})
-        assert exc.value.code == code
-        svc.policy.read_allow = [tmp_path]
-    assert not svc.sessions
-
-
 def test_conflicting_tolerance_notes_hold_without_guessing(plate):
     text = sheet("1- 10 5.7\n5.5 THRU").replace(
         "技术要求", "技术要求\n尺寸公差 GB/T 1804-m\n未注公差 GB/T 1804-f")

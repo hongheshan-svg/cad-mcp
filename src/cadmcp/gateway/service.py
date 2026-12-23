@@ -6030,15 +6030,6 @@ class CadService:
         return dict(ok=True, frame_basis=frame_basis, before_sha256=before_sha256,
                     after_sha256=after_sha256, **result)
 
-    def compare_step_plate_pdf(self, file: str, pdf: str, material: str, expected_sha256: str,
-                               expected_pdf_sha256: str | None = None,
-                               material_density_kg_m3: float | None = None,
-                               additional_pairs: list[dict[str, str]] | None = None) -> dict[str, Any]:
-        draft = self.draft_step_plate(file, "SourceReview", material, expected_sha256,
-                                      material_density_kg_m3=material_density_kg_m3, pdf=pdf,
-                                      expected_pdf_sha256=expected_pdf_sha256, additional_pairs=additional_pairs)
-        return dict(ok=True, **draft["source_review"])
-
     def _plate_pair_paths(self, file, step_hash, pairs, *, recheck=False):
         from ..learn.step_shoulders import _LIMIT
 

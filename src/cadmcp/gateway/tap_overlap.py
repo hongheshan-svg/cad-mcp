@@ -1,6 +1,5 @@
 """Bind tap callouts and assembly interference evidence to unchanged local files."""
 import json
-import math
 from pathlib import Path
 
 from ..changeset import _sha256

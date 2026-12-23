@@ -86,33 +86,3 @@ def test_wrong_tip_bound_and_open_end():
     row = _change(slope, spec)
     assert row["short_side_deficit_mm"] == pytest.approx(1.9625)
     assert row["long_side_deficit_mm"] == 0 and "trial_straight_mm" not in row
-
-
-def test_mcp_checks_both_sources_before_returning_trial(tmp_path, monkeypatch):
-    svc = CadService.from_config(None, workspace_root=str(tmp_path / "workspace"))
-    monkeypatch.setattr(server, "_svc", svc)
-    data, _, spec = _case()
-    step, pdf = tmp_path / "P.step", tmp_path / "P.pdf"
-    step.write_bytes(data)
-    pdf.write_bytes(b"%PDF-1.4\ntest only")
-    group = spec["drawing_groups"][0]
-    group["drawing_sha256"] = hashlib.sha256(pdf.read_bytes()).hexdigest()
-
-    def call():
-        args = dict(file=str(step), pdf=str(pdf), request=spec)
-        return asyncio.run(server.mcp.call_tool("cad_review_step_threads", args)).structured_content
-
-    assert call()["error"]["code"] == "POLICY_DENIED"
-    svc.policy.read_allow.append(pdf)
-    assert call()["error"]["code"] == "POLICY_DENIED"
-    svc.policy.read_allow.append(step)
-    result = call()
-    assert result["ok"] and result["hash_verified"] and not result["drawing_verified"]
-    assert not result["native_executed"] and not result["production_release"]
-    assert result["drawing_reviews"][0]["change_review"]["sites"][0]["trial_straight_mm"] == 5.5
-    step.write_bytes(data+b" ")
-    assert call()["error"]["code"] == "CHECKS_NOT_PASSED"
-    step.write_bytes(data)
-    pdf.write_bytes(b"%PDF-1.4\nchanged")
-    assert call()["error"]["code"] == "CHECKS_NOT_PASSED"
-    assert not svc.sessions

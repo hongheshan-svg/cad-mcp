@@ -106,8 +106,7 @@ def _run(service, file, digest, q, emit):
         emit("review.json", _json(data))
         emit("queue.json", _json(queue))
         result.update(plan_sha256=token, documents=[d["name"] for d in queue["preflight"]["documents"]],
-                      findings=[f for d in queue["preflight"]["documents"] for f in d["findings"]],
-                      next_tool="cad_build_drive_project")
+                      findings=[f for d in queue["preflight"]["documents"] for f in d["findings"]])
         return result, queue
     except ImportError as exc:
         raise CadError(CAPABILITY_UNSUPPORTED, "offline STEP support required") from exc

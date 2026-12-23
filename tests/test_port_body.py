@@ -79,46 +79,6 @@ def test_outside_stock_and_reimport(tmp_path):
     assert changed["extra_solid"] and "source_geometry_mismatch" in changed["issues"]
 
 
-def test_compiled_port_geometry_with_off_center_radial_hole(tmp_path):
-    pytest.importorskip("OCP")
-    import hashlib
-    import inspect
-
-    from OCP.STEPControl import STEPControl_AsIs, STEPControl_Writer
-    from cadmcp.adapters.solidworks.executor import SwExecutor
-    from cadmcp.adapters.solidworks.port_body import compile_port_body, prepare_port_plan, replay_port_geometry
-
-    raw = spec()
-    raw["ports"][1]["x_mm"] = .25
-    raw["chamfer_mm"] = 0
-    raw["ports"][2]["point_deg"] = 180
-    raw["ports"][2]["bands"] = [dict(diameter_mm=3, length_mm=2), dict(diameter_mm=2, length_mm=7.5)]
-    req = PortBody.model_validate(raw)
-    dest = tmp_path/"ref.step"
-    writer = STEPControl_Writer()
-    writer.Transfer(reconstruct(req)[0], STEPControl_AsIs)
-    writer.Write(str(dest))
-    data = dest.read_bytes()
-    digest = hashlib.sha256(data).hexdigest()
-    report = review_ports(req, data)
-    assert not report["issues"]
-    plan = prepare_port_plan(req, digest, data, report)
-    assert plan["status"] == "offline_replayed" and not plan["executed"]
-    assert plan["port_features"]["Port_2"] == "T"
-    assert plan["operations"][-2]["op"] == "verify_port_body"
-    assert plan["operations"][-1]["op"] == "save_as"
-    for op in plan["operations"]:
-        inspect.signature(getattr(SwExecutor, "op_"+op["op"])).bind(None, **op["args"])
-    ops = compile_port_body(req, digest, report["reference_mm3"], plan["center_mm"])
-    i = next(i for i, op in enumerate(ops) if op.args.get("feature") == "Port_2")
-    assert ops[i-2].args["plane"] == "Top Plane"
-    assert all(q[0] == .25 for q in ops[i-1].args["centerline"])
-    ops[i-2].args["plane"] = "Right Plane"
-    with pytest.raises(ValueError, match="outside sketch plane"):
-        replay_port_geometry(ops)
-    assert not prepare_port_plan(req, digest, data, {"issues": ["port_pair_review"]})["operations"]
-
-
 def test_midplane_cut_does_not_retry_a_failed_feature():
     from types import SimpleNamespace
     from cadmcp.adapters.solidworks.executor import SwExecutor, OpFailed
@@ -197,22 +157,6 @@ def test_depth_search_needs_shallow_connection_and_deep_isolation():
     assert s["selected_mm"] == 9.5
 
 
-def test_spec_only_plan_and_unrelated_failure():
-    pytest.importorskip("OCP")
-    from retired_entries import cad_plan_port_body
-
-    r = cad_plan_port_body(PortBody.model_validate(spec()), solidworks_plan=True)
-    sw = r["solidworks"]
-    assert sw["compared_to"] == "specification" and not sw["executed"]
-    props = sw["operations"][2]["args"]["properties"]
-    assert "CADMCP_SOURCE_SHA256" not in props and props["Designer"] == "AI"
-    raw = spec()
-    raw["ports"][2]["bands"][0]["length_mm"] = 2
-    bad = cad_plan_port_body(PortBody.model_validate(raw), depth=window(), solidworks_plan=True)
-    assert bad["issues"] == ["port_pair_review"]
-    assert bad["candidate"] is None and not bad["solidworks"]["operations"]
-
-
 def test_grid_tie_break_and_logarithmic_search():
     from cadmcp.port_depth import search_depth
 
@@ -267,79 +211,10 @@ def test_ball_limit_at_step_and_parallel_rejection():
         PortBody.model_validate(data)
 
 
-def test_sheet_uses_candidate_and_matches_native_digest():
-    pytest.importorskip("OCP")
-    from xml.etree import ElementTree as ET
-    from retired_entries import cad_plan_port_body
-    from cadmcp.port_sheet import PortSheet
-
-    info = PortSheet(part_no="CROSS-A", title="独立样件")
-    req = PortBody.model_validate(spec(8))
-    report = cad_plan_port_body(req, window(), solidworks_plan=True, drawing=info)
-    sheet = report["drawing"]
-    assert sheet["spec_sha256"] == report["solidworks"]["operations"][2]["args"]["properties"]["CADMCP_SPEC_SHA256"]
-    svg, = sheet["pages"]
-    root = ET.fromstring(svg)
-    assert root.attrib["viewBox"] == "0 0 420 297"
-    values = list(root.itertext())
-    assert "7.35" in values and "CROSS-A" in values and "独立样件" in values
-    assert "禁止投产" in svg and "AI" in svg
-    assert "P1 · 1" in values and "P3 · 1" in values
-    assert report["drawing"]["port_names"]["P2"] == "T"
-    rejected = cad_plan_port_body(req, window(shortest_mm=7.4), drawing=info)
-    assert rejected["drawing"]["status"] == "withheld" and not rejected["drawing"]["pages"]
-
-
-def test_sheet_section_area_and_multipage():
-    pytest.importorskip("OCP")
-    from cadmcp.learn.port_body import axial_section, plan_ports
-    from cadmcp.port_sheet import PortSheet, port_sheet
-
-    req = PortBody.model_validate(dict(basis="test", length_mm=30, diameter_mm=12, chamfer_mm=0,
-        ports=[dict(name=side, side=side, point_deg=180, bands=[
-            dict(diameter_mm=d, length_mm=1) for d in range(10, 1, -1)]) for side in ["+X", "-X"]],
-        pairs=[dict(first="+X", second="-X", intent="isolate", minimum_web_mm=2)]))
-    report, body = plan_ports(req)
-    loop, = axial_section(body, req)
-    area = abs(sum(a*d-b*c for (a, b), (c, d) in zip(loop, loop[1:]+loop[:1])))/2
-    assert area == pytest.approx(30*12-2*sum(range(2, 11)))
-    info = PortSheet(title="test", part_no="123")
-    first, last = port_sheet(req, report, info, body)["pages"]
-    assert "P1 · 1" in first and "P2 · 9" in last
-    assert "1 / 2" in first and "2 / 2" in last
-
-
-def test_sheet_identity_rejects_markup():
-    from cadmcp.port_sheet import PortSheet
-
-    with pytest.raises(ValueError):
-        PortSheet(title="<script>", part_no="a")
-
-
 def tapped(depth=2, lead=1.9, clearance=.2):
     return dict(basis="trial thread envelope", major_max_mm=2.6, thread_depth_mm=depth,
                 process=dict(basis="trial process", lead_mm=lead, overtravel_mm=.1,
                              bottom_clearance_mm=clearance))
-
-
-def test_ring_interruption_is_distinct_from_communication():
-    pytest.importorskip("OCP")
-    from retired_entries import cad_plan_port_body
-    from cadmcp.port_sheet import PortSheet
-
-    raw = spec()
-    raw["ports"][1]["tap"] = tapped(3.1, 1)
-    report = cad_plan_port_body(PortBody.model_validate(raw), solidworks_plan=True,
-                                drawing=PortSheet(title="trial", part_no="ABC"))
-    assert report["pairs"][-1]["status"] == "connected"
-    check = report["tap_review"]["taps"]["T"]
-    assert check["bottom"]["margin_mm"] > 0
-    assert check["reasons"] == ["thread_ring_review"]
-    hit, = check["interruptions"]
-    assert hit["first_intrusion_mm"] == pytest.approx(3, abs=1e-5)
-    assert hit["other"] == "R"
-    assert report["candidate"] is None and report["issues"] == ["port_tap_review"]
-    assert report["drawing"]["pages"] == [] and report["solidworks"]["operations"] == []
 
 
 def test_thread_ring_tangent_requires_review():
@@ -396,32 +271,6 @@ def flat_search(**changes):
                                              basis="trial") | changes)
 
 
-def test_flat_search_restores_ring_and_replays_selected_geometry():
-    pytest.importorskip("OCP")
-    from retired_entries import cad_plan_port_body
-    from cadmcp.port_sheet import PortSheet
-
-    raw = spec()
-    raw["ports"][1]["tap"] = tapped(3.1, 1)
-    req = PortBody.model_validate(raw)
-    info = PortSheet(part_no="TRIAL", title="test")
-    result = cad_plan_port_body(req, flat=flat_search(), drawing=info, solidworks_plan=True)
-    assert req.flats[0].radius_mm == 4
-    a, b, c = result["flat_search"]["trials"]
-    assert a["samples"][1]["tap_reasons"]["T"] == ["thread_ring_review"]
-    assert [s["radius_mm"] for s in b["samples"]] == [4.15, 4.2, 4.25]
-    assert b["passed"] and not c["passed"] and c["samples"][2]["issues"] == ["seat_space"]
-    assert result["candidate"]["flats"][0]["radius_mm"] == 4.2
-    assert result["ports"]["T"]["entry_mm"] == [0, 0, -4.2]
-    assert result["solidworks"]["status"] == "offline_replayed"
-    assert "P2 面距试算　4 → 4.2" in result["drawing"]["pages"][0]
-    assert result["drawing"]["spec_sha256"] == PortBody.model_validate(result["candidate"]).spec_digest()
-    failed = cad_plan_port_body(req, flat=flat_search(seat_diameter_mm=5.5), drawing=info,
-                                solidworks_plan=True)
-    assert failed["issues"] == ["no_flat_setting"] and failed["candidate"] is None
-    assert failed["drawing"]["pages"] == [] and failed["solidworks"]["operations"] == []
-
-
 def test_flat_search_nearest_setting_and_invalid_constraints():
     pytest.importorskip("OCP")
     from cadmcp.learn.port_body import plan_ports
@@ -444,33 +293,6 @@ def test_flat_search_nearest_setting_and_invalid_constraints():
         plan_ports(PortBody.model_validate(raw), flat=flat_search())
 
 
-def test_flat_stock_changes_are_opt_in_and_sheet_uses_selected_pair():
-    pytest.importorskip("OCP")
-    from retired_entries import cad_plan_port_body
-    from cadmcp.port_sheet import PortSheet
-
-    raw = spec()
-    raw["ports"][1]["tap"] = tapped(3.1, 1)
-    req = PortBody.model_validate(raw)
-    settings = dict(radii_mm=[4.2], seat_diameter_mm=6.1)
-    locked = cad_plan_port_body(req, flat=flat_search(**settings))
-    assert locked["issues"] == ["no_flat_setting"]
-    assert locked["flat_search"]["selected_diameter_mm"] is None
-    allowed = flat_search(**settings, stock_diameters_mm=[10.6, 10, 10.5, 10.4])
-    result = cad_plan_port_body(req, flat=allowed, solidworks_plan=True,
-                                drawing=PortSheet(part_no="PAIR", title="test"))
-    search = result["flat_search"]
-    assert [r["passed"] for r in search["trials"]] == [False, False, True, True]
-    assert req.diameter_mm == 10 and result["candidate"]["diameter_mm"] == 10.5
-    assert search["envelope_radius_change_mm"] == .25 and search["seat_shift_mm"] == .2
-    assert search["cylinder_volume_change_pct"] == pytest.approx(10.25)
-    row = search["trials"][2]["samples"][-1]
-    assert row["seat_edge_margin_mm"] == pytest.approx((9.5**.5)-3.05)
-    svg, = result["drawing"]["pages"]
-    assert "外径 10 → 10.5" in svg and f'{row["available_seat_mm"]:.4f}' in svg
-    assert result["solidworks"]["status"] == "offline_replayed"
-
-
 def test_flat_stock_rejects_invalid_grid_and_skips_incompatible_blank():
     pytest.importorskip("OCP")
     from cadmcp.learn.port_body import plan_ports
@@ -491,30 +313,6 @@ def installation(**changes):
     return dict(basis="synthetic assembly", travel_x_mm=[0, 10], clearance_mm=0,
                 fitting_box_mm=[-1, 1, -1, 1, -7, -3],
                 stationary_mm={"guard": [4, 5, -1, 1, -9, -7.25]}) | changes
-
-
-def test_fitting_sweep_checks_interior_and_entire_face_tolerance():
-    pytest.importorskip("OCP")
-    from retired_entries import cad_plan_port_body
-    from cadmcp.port_sheet import PortSheet
-
-    req = PortBody.model_validate(spec())
-    result = cad_plan_port_body(req, flat=flat_search(radii_mm=[4.2], installation=installation()),
-                                solidworks_plan=True, drawing=PortSheet(title="trial", part_no="A"))
-    from cadmcp.learn.port_body import plan_ports
-    with pytest.raises(ValueError, match="zero frame"):
-        plan_ports(req, flat=flat_search(installation=installation(fitting_box_mm=[1, 2, 3, 4, 5, 6])))
-    trial, = result["flat_search"]["trials"]
-    assert all(row["passed"] for row in trial["samples"])
-    assert not trial["passed"] and trial["installation"]["pairs"] == 2
-    hit, = trial["installation"]["review"]
-    assert hit["part"] == "fitting" and hit["closest_travel_mm"] == [3, 6]
-    assert hit["min_box_gap_mm"] == 0
-    assert "installation_review" in result["issues"]
-    assert not result["candidate"] and not result["solidworks"]["operations"]
-    assert not result["drawing"]["pages"]
-    alt = cad_plan_port_body(req, flat=flat_search(radii_mm=[4.2, 3.7], installation=installation()))
-    assert alt["flat_search"]["selected_mm"] == 3.7
 
 
 def test_installation_co_motion_direction_clearance_and_stock():
