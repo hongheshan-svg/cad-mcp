@@ -17,7 +17,7 @@ from typing import Any
 
 from .. import standards
 from ..approach import _pair, _vector
-from ..ir.assembly_resolve import apply, identity, matmul, motion_matrix, translate, world_box
+from ..ir.assembly_resolve import apply, identity, matmul, motion_chain, motion_matrix, translate, world_box
 from ..ir.resolve import Box
 from ..process_order import ProcessRoute, check_process_order
 
@@ -388,6 +388,27 @@ def check_machine(layout: Mapping, poses: Mapping, instances: Mapping, products:
                     continue
                 fractions[key] = (f, motion_matrix(dict(motion, axis=axis), f) if rotary
                                   else translate(*(f * travel * v for v in axis)))
+        own = dict(fractions)  # 各级自身的位移；串联运动再按链逐级合成
+        for inst, data in instances.items():
+            rows = data.get("motions") or {}
+            for name, motion in rows.items():
+                key = f"{inst}.{name}"
+                if not motion.get("rides_on") or key not in own:
+                    continue
+                try:
+                    chain = motion_chain(rows, name)
+                except ValueError as exc:
+                    out.add("error", "state_invalid", f"instances.{inst}.motions.{name}",
+                            f"运动 {key}：{exc}，随动件未检查", "改正 rides_on", state)
+                    fractions.pop(key, None)
+                    continue
+                if any(f"{inst}.{n}" not in own for n in chain):
+                    fractions.pop(key, None)
+                    continue
+                m = own[f"{inst}.{chain[0]}"][1]
+                for n in chain[1:]:
+                    m = matmul(m, own[f"{inst}.{n}"][1])
+                fractions[key] = (own[key][0], m)
         for inst, wanted in settings.items():
             motions = (instances.get(inst) or {}).get("motions") or {}
             if not any(wanted in (m.get("states") or {}) for m in motions.values()):
@@ -490,9 +511,16 @@ def check_machine(layout: Mapping, poses: Mapping, instances: Mapping, products:
             d = tuple(q - p for p, q in zip(old.center, new.center))
             if max(map(abs, d)) > 1e-6:
                 moves = moves_of.get(name)
-                drive = f"{new.owner}.{moves}" if moves else None
-                if drive and abs(f0.get(drive, (0,))[0] - f1.get(drive, (0,))[0]) <= 1e-12:
-                    drive = None
+                drive = None
+                if moves:  # 驱动它的是链上本区间内真正动了的那些运动
+                    rows_ = (instances.get(new.owner) or {}).get("motions") or {}
+                    try:
+                        links = motion_chain(rows_, moves)
+                    except ValueError:
+                        links = [moves]
+                    changed = [n for n in links if abs(f0.get(f"{new.owner}.{n}", (0,))[0]
+                                                       - f1.get(f"{new.owner}.{n}", (0,))[0]) > 1e-12]
+                    drive = ",".join(f"{new.owner}.{n}" for n in changed) or None
                 motion[name] = (d, _axis_of(d), drive)
         for name in sorted(turning):
             sweep_skipped += 1

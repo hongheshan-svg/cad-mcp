@@ -1,0 +1,11 @@
+name: ${prefix}_XUnit
+part_no: "${x_model}"
+title: X 轴导杆气缸缸体（外购，外形占位）
+material: AL6061-T6
+material_density_kg_m3: "${xz_xb_density}"
+category: purchased
+parameters: {L: "${x_body_l_mm}", W: "${x_body_w_mm}", H: "${x_body_h_mm}"}
+base: {type: extrude, thickness: H, profile: {shape: rect, width: L, height: W}}
+references:
+  - {name: CS_X0, origin: ["${xz_x0}", 0, "${xz_x_mid}"]}
+  - {name: CS_X1, origin: ["${xz_x1}", 0, "${xz_x_mid}"]}

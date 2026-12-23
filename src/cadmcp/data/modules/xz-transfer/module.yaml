@@ -1,0 +1,146 @@
+entry:
+  id: module/xz-transfer
+  title: X-Z 两轴气缸取放搬运（外购导杆气缸 + 安装板 + Z 轴连接板 + 末端连接板）
+  summary: 两只外购导杆气缸按样本参数输入，Z 轴骑在 X 轴上，末端朝下装气爪或吸盘。顺序为 Z 下取件、Z 先升、X 平移、Z 下放、Z 升、X 返回。校核各轴推力与负载率、X 全伸出时的力矩和末端下垂、到位动能、各轴时间与节拍、Z 轴连接板应力变形。
+  applies_when: ["two_end_positions_only", "shock_absorbed", "x_moves_only_when_z_up"]
+  stages: [concept, detail]
+  functions: [transfer, push]
+  tags: [两轴, 取放, 搬运, 上下料, 气缸, 导杆气缸, 滑台, 机械手, XZ, 串联]
+  related: [module/parallel-gripper, module/guided-push]
+  source: 刚体静力与悬臂梁基本式；气缸参数全部由调用方按样本给出
+inputs:
+  - {name: x_model, type: string, description: X 轴导杆气缸/滑台订货型号，外购件}
+  - {name: x_source, type: string, description: X 轴下列样本参数的出处（厂家样本名称与页码或图号）}
+  - {name: x_body_l_mm, type: number, unit: "mm", min: 20, max: 600, description: X 轴缸体沿运动方向的长度}
+  - {name: x_body_w_mm, type: number, unit: "mm", min: 20, max: 300, description: X 轴缸体宽（水平横向 Y）}
+  - {name: x_body_h_mm, type: number, unit: "mm", min: 15, max: 200, description: X 轴缸体另一方向厚度（X 轴为高，Z 轴为前后深度）}
+  - {name: x_plate_t_mm, type: number, unit: "mm", min: 5, max: 60, description: X 轴端板厚（沿运动方向）}
+  - {name: x_plate_w_mm, type: number, unit: "mm", min: 20, max: 300, description: X 轴端板宽（Y）}
+  - {name: x_plate_h_mm, type: number, unit: "mm", min: 15, max: 200, description: X 轴端板另一方向尺寸（X 轴为高，Z 轴为前后深度）}
+  - {name: x_plate_gap_mm, type: number, unit: "mm", min: 0, max: 100, description: X 轴缩回时端板背面到缸体前端面的距离}
+  - {name: x_stroke_mm, type: number, unit: "mm", min: 5, max: 500, description: X 轴行程（样本标准行程，即本轴工艺行程；须另设限位时在此填限位后的行程不适用）}
+  - {name: x_guide_rod_mm, type: number, unit: "mm", min: 4, max: 50, description: X 轴导杆直径（两根）}
+  - {name: x_rod_pitch_mm, type: number, unit: "mm", min: 10, max: 250, description: X 轴两导杆中心距（Y）}
+  - {name: x_extend_force_N, type: number, unit: "N", min: 5, max: 20000, description: X 轴样本中工作气压下的伸出推力}
+  - {name: x_retract_force_N, type: number, unit: "N", min: 5, max: 20000, description: X 轴样本中工作气压下的缩回拉力}
+  - {name: x_total_mass_kg, type: number, unit: "kg", min: 0.05, max: 80, description: X 轴整个气缸质量}
+  - {name: x_moving_mass_kg, type: number, unit: "kg", min: 0.02, max: 40, description: X 轴运动部分质量（导杆+端板）}
+  - {name: x_allow_kinetic_J, type: number, unit: "J", min: 0.005, max: 100, description: X 轴样本允许的到位动能}
+  - {name: x_max_speed_mm_s, type: number, unit: "mm/s", min: 20, max: 3000, description: X 轴样本允许的最高速度}
+  - {name: x_plate_screw, type: string, choices: [M3, M4, M5, M6, M8], description: X 轴端板安装螺孔规格（4 个）}
+  - {name: x_plate_pitch_w_mm, type: number, unit: "mm", min: 10, max: 280, description: X 轴端板螺孔 Y 向孔距}
+  - {name: x_plate_pitch_h_mm, type: number, unit: "mm", min: 8, max: 180, description: X 轴端板螺孔另一方向孔距}
+  - {name: x_plate_thread_depth_mm, type: number, unit: "mm", min: 3, max: 30, description: X 轴端板螺孔有效深度}
+  - {name: x_mount_screw, type: string, choices: [M3, M4, M5, M6, M8], description: X 轴缸体安装螺孔规格（4 个）}
+  - {name: x_mount_pitch_l_mm, type: number, unit: "mm", min: 10, max: 500, description: X 轴缸体安装螺孔沿运动方向孔距}
+  - {name: x_mount_pitch_w_mm, type: number, unit: "mm", min: 10, max: 280, description: X 轴缸体安装螺孔 Y 向孔距}
+  - {name: x_mount_thread_depth_mm, type: number, unit: "mm", min: 3, max: 30, description: X 轴缸体安装螺孔有效深度}
+  - {name: x_time_s, type: number, unit: "s", min: 0.05, max: 10, description: X 轴单程动作时间}
+  - {name: z_model, type: string, description: Z 轴导杆气缸/滑台订货型号，外购件}
+  - {name: z_source, type: string, description: Z 轴下列样本参数的出处（厂家样本名称与页码或图号）}
+  - {name: z_body_l_mm, type: number, unit: "mm", min: 20, max: 600, description: Z 轴缸体沿运动方向的长度}
+  - {name: z_body_w_mm, type: number, unit: "mm", min: 20, max: 300, description: Z 轴缸体宽（水平横向 Y）}
+  - {name: z_body_h_mm, type: number, unit: "mm", min: 15, max: 200, description: Z 轴缸体另一方向厚度（X 轴为高，Z 轴为前后深度）}
+  - {name: z_plate_t_mm, type: number, unit: "mm", min: 5, max: 60, description: Z 轴端板厚（沿运动方向）}
+  - {name: z_plate_w_mm, type: number, unit: "mm", min: 20, max: 300, description: Z 轴端板宽（Y）}
+  - {name: z_plate_h_mm, type: number, unit: "mm", min: 15, max: 200, description: Z 轴端板另一方向尺寸（X 轴为高，Z 轴为前后深度）}
+  - {name: z_plate_gap_mm, type: number, unit: "mm", min: 0, max: 100, description: Z 轴缩回时端板背面到缸体前端面的距离}
+  - {name: z_stroke_mm, type: number, unit: "mm", min: 5, max: 500, description: Z 轴行程（样本标准行程，即本轴工艺行程；须另设限位时在此填限位后的行程不适用）}
+  - {name: z_guide_rod_mm, type: number, unit: "mm", min: 4, max: 50, description: Z 轴导杆直径（两根）}
+  - {name: z_rod_pitch_mm, type: number, unit: "mm", min: 10, max: 250, description: Z 轴两导杆中心距（Y）}
+  - {name: z_extend_force_N, type: number, unit: "N", min: 5, max: 20000, description: Z 轴样本中工作气压下的伸出推力}
+  - {name: z_retract_force_N, type: number, unit: "N", min: 5, max: 20000, description: Z 轴样本中工作气压下的缩回拉力}
+  - {name: z_total_mass_kg, type: number, unit: "kg", min: 0.05, max: 80, description: Z 轴整个气缸质量}
+  - {name: z_moving_mass_kg, type: number, unit: "kg", min: 0.02, max: 40, description: Z 轴运动部分质量（导杆+端板）}
+  - {name: z_allow_kinetic_J, type: number, unit: "J", min: 0.005, max: 100, description: Z 轴样本允许的到位动能}
+  - {name: z_max_speed_mm_s, type: number, unit: "mm/s", min: 20, max: 3000, description: Z 轴样本允许的最高速度}
+  - {name: z_plate_screw, type: string, choices: [M3, M4, M5, M6, M8], description: Z 轴端板安装螺孔规格（4 个）}
+  - {name: z_plate_pitch_w_mm, type: number, unit: "mm", min: 10, max: 280, description: Z 轴端板螺孔 Y 向孔距}
+  - {name: z_plate_pitch_h_mm, type: number, unit: "mm", min: 8, max: 180, description: Z 轴端板螺孔另一方向孔距}
+  - {name: z_plate_thread_depth_mm, type: number, unit: "mm", min: 3, max: 30, description: Z 轴端板螺孔有效深度}
+  - {name: z_mount_screw, type: string, choices: [M3, M4, M5, M6, M8], description: Z 轴缸体安装螺孔规格（4 个）}
+  - {name: z_mount_pitch_l_mm, type: number, unit: "mm", min: 10, max: 500, description: Z 轴缸体安装螺孔沿运动方向孔距}
+  - {name: z_mount_pitch_w_mm, type: number, unit: "mm", min: 10, max: 280, description: Z 轴缸体安装螺孔 Y 向孔距}
+  - {name: z_mount_thread_depth_mm, type: number, unit: "mm", min: 3, max: 30, description: Z 轴缸体安装螺孔有效深度}
+  - {name: z_time_s, type: number, unit: "s", min: 0.05, max: 10, description: Z 轴单程动作时间}
+  - {name: x_allow_moment_Nm, type: number, unit: "N·m", min: 0.5, max: 2000, description: 样本允许的静力矩（以 X 缸体前端面导向处为矩心）}
+  - {name: x_guide_play_mm, type: number, unit: "mm", min: 0, max: 2, description: 样本给出的全伸出时导向间隙引起的端部下沉（只能填样本值；弹性挠度另算）}
+  - {name: tool_mass_kg, type: number, unit: "kg", min: 0.02, max: 30, description: 末端气爪（或吸盘）、连接件与工件的总质量}
+  - {name: tool_pitch_x_mm, type: number, unit: "mm", min: 12, max: 200, description: 末端 M6 螺孔沿 X 孔距（与 parallel-gripper 配对时等于其安装板 M6 孔距）}
+  - {name: tool_pitch_y_mm, type: number, unit: "mm", min: 12, max: 200, description: 末端 M6 螺孔沿 Y 孔距}
+  - {name: grip_time_s, type: number, unit: "s", min: 0, max: 10, description: 每次抓取或放下的气爪动作及确认时间}
+  - {name: cycle_time_s, type: number, unit: "s", min: 0.5, max: 120, description: 节拍上限（一个取放循环）}
+  - {name: load_rate, type: number, min: 0.1, max: 0.8, required: false, default: 0.5, description: 气缸负载率上限（经验取值）}
+  - {name: friction, type: number, min: 0.0, max: 0.4, required: false, default: 0.2, description: 导向摩擦系数（假设值）}
+  - {name: max_deflection_mm, type: number, unit: "mm", min: 0.02, max: 2, required: false, default: 0.2, description: X 全伸出时末端工装处允许的下垂}
+  - {name: allow_stress_MPa, type: number, unit: "MPa", min: 10, max: 120, required: false, default: 60, description: Z 轴连接板许用应力（6061-T6 保守取值）}
+  - {name: two_end_positions_only, type: boolean, description: 两轴是否都只在两端停靠（无中间停位）}
+  - {name: shock_absorbed, type: boolean, description: 到位冲击是否由缸内缓冲或外加缓冲器吸收}
+  - {name: x_moves_only_when_z_up, type: boolean, description: 控制上是否保证 Z 缩回到位后 X 才动作（磁性开关互锁）}
+ports:
+  - name: base_face
+    kind: mounting
+    ref: base.MP_Bottom
+    description: 安装板下面，四角 M8 沉头螺钉固定到机架；机架须让开安装板前端下方的 Z 轴行程空间
+    holes: {component: base, feature: FrameFix, screw: M8}
+    surface_mm: ["${xz_base_l}", "${xz_base_w}"]
+  - name: tool_face
+    kind: output
+    ref: toolplate.CS_Tool
+    normal: [0, 0, -1]
+    description: 末端连接板下面（4×M6 螺纹通孔，气爪安装板从它的下面用螺钉拧入）
+    holes: {component: toolplate, feature: Tool, screw: M6}
+    surface_mm: ["${xz_tool_l}", "${xz_tool_w}"]
+    moves_with: z
+motions:
+  - name: x
+    kind: linear
+    from: xbody.CS_X0
+    to: xbody.CS_X1
+    states: {pick_up: 0, pick_down: 0, place_up: 1, place_down: 1}
+    default: pick_up
+    section_mm: "${xz_x_rod_env}"
+    tip_mm: 1
+  - name: z
+    kind: linear
+    rides_on: x
+    from: zbody.CS_Z0
+    to: zbody.CS_Z1
+    states: {pick_up: 0, pick_down: 1, place_up: 0, place_down: 1}
+    default: pick_up
+    section_mm: "${xz_z_rod_env}"
+    tip_mm: 1
+action_points:
+  - {name: tool, ref: toolplate.CS_Tool, normal: [0, 0, -1], function: transfer, moves_with: z}
+select:
+  - name: xz
+    func: "sizing:transfer"
+    args: {x_model: x_model, x_source: x_source, x_body_l_mm: x_body_l_mm, x_body_w_mm: x_body_w_mm, x_body_h_mm: x_body_h_mm, x_plate_t_mm: x_plate_t_mm, x_plate_w_mm: x_plate_w_mm, x_plate_h_mm: x_plate_h_mm, x_plate_gap_mm: x_plate_gap_mm, x_stroke_mm: x_stroke_mm, x_guide_rod_mm: x_guide_rod_mm, x_rod_pitch_mm: x_rod_pitch_mm, x_extend_force_N: x_extend_force_N, x_retract_force_N: x_retract_force_N, x_total_mass_kg: x_total_mass_kg, x_moving_mass_kg: x_moving_mass_kg, x_allow_kinetic_J: x_allow_kinetic_J, x_max_speed_mm_s: x_max_speed_mm_s, x_plate_screw: x_plate_screw, x_plate_pitch_w_mm: x_plate_pitch_w_mm, x_plate_pitch_h_mm: x_plate_pitch_h_mm, x_plate_thread_depth_mm: x_plate_thread_depth_mm, x_mount_screw: x_mount_screw, x_mount_pitch_l_mm: x_mount_pitch_l_mm, x_mount_pitch_w_mm: x_mount_pitch_w_mm, x_mount_thread_depth_mm: x_mount_thread_depth_mm, x_time_s: x_time_s, z_model: z_model, z_source: z_source, z_body_l_mm: z_body_l_mm, z_body_w_mm: z_body_w_mm, z_body_h_mm: z_body_h_mm, z_plate_t_mm: z_plate_t_mm, z_plate_w_mm: z_plate_w_mm, z_plate_h_mm: z_plate_h_mm, z_plate_gap_mm: z_plate_gap_mm, z_stroke_mm: z_stroke_mm, z_guide_rod_mm: z_guide_rod_mm, z_rod_pitch_mm: z_rod_pitch_mm, z_extend_force_N: z_extend_force_N, z_retract_force_N: z_retract_force_N, z_total_mass_kg: z_total_mass_kg, z_moving_mass_kg: z_moving_mass_kg, z_allow_kinetic_J: z_allow_kinetic_J, z_max_speed_mm_s: z_max_speed_mm_s, z_plate_screw: z_plate_screw, z_plate_pitch_w_mm: z_plate_pitch_w_mm, z_plate_pitch_h_mm: z_plate_pitch_h_mm, z_plate_thread_depth_mm: z_plate_thread_depth_mm, z_mount_screw: z_mount_screw, z_mount_pitch_l_mm: z_mount_pitch_l_mm, z_mount_pitch_w_mm: z_mount_pitch_w_mm, z_mount_thread_depth_mm: z_mount_thread_depth_mm, z_time_s: z_time_s, x_allow_moment_Nm: x_allow_moment_Nm, x_guide_play_mm: x_guide_play_mm, tool_mass_kg: tool_mass_kg, tool_pitch_x_mm: tool_pitch_x_mm, tool_pitch_y_mm: tool_pitch_y_mm, grip_time_s: grip_time_s, cycle_time_s: cycle_time_s, load_rate: load_rate, friction: friction, max_deflection_mm: max_deflection_mm, allow_stress_MPa: allow_stress_MPa, prefix: prefix}
+checks:
+  - {name: X 轴所需推力（按负载率）不超过气缸推力, left: xz_x_force_required, op: "<=", right: xz_x_force_min, unit: N}
+  - {name: Z 轴提升力（按负载率）不超过缩回拉力, left: xz_z_force_required, op: "<=", right: z_retract_force_N, unit: N}
+  - {name: Z 轴下行力（按负载率）不超过伸出推力, left: xz_z_down_required, op: "<=", right: z_extend_force_N, unit: N}
+  - {name: X 全伸出静力矩, left: xz_moment, op: "<=", right: x_allow_moment_Nm, unit: N·m}
+  - {name: X 全伸出末端下垂（导向间隙+导杆与连接板变形）, left: xz_droop, op: "<=", right: max_deflection_mm, unit: mm}
+  - {name: X 轴到位动能, left: xz_x_kinetic, op: "<=", right: x_allow_kinetic_J, unit: J}
+  - {name: Z 轴到位动能, left: xz_z_kinetic, op: "<=", right: z_allow_kinetic_J, unit: J}
+  - {name: X 轴峰值速度, left: xz_x_speed, op: "<=", right: x_max_speed_mm_s, unit: mm/s}
+  - {name: Z 轴峰值速度, left: xz_z_speed, op: "<=", right: z_max_speed_mm_s, unit: mm/s}
+  - {name: 循环时间不超过节拍, left: xz_cycle, op: "<=", right: cycle_time_s, unit: s}
+  - {name: Z 轴连接板弯曲应力, left: xz_stress, op: "<=", right: allow_stress_MPa, unit: MPa}
+acceptance:
+  - 动作顺序固定为：Z 下取件 → 气爪夹紧 → Z 升 → X 伸出 → Z 下放件 → 松开 → Z 升 → X 缩回；Z 未缩回到位时 X 不得动作（磁性开关互锁，断气断电时也须保持 Z 不下落）
+  - 两轴全行程手动推动顺畅无卡滞；X 全伸出时实测末端下垂不超过 ${max_deflection_mm} mm（本设计计算值 ${xz_droop} mm）
+  - 一个循环实测不超过 ${cycle_time_s} s（计算 ${xz_cycle} s）
+assumptions:
+  - 气缸推拉力、质量、力矩、动能、间隙下垂、速度和安装尺寸取自 ${x_model}（${x_source}）、${z_model}（${z_source}），本模板不核实
+  - 时间按等加速到中点再等减速估算（峰值速度 2S/t），气缸实际速度曲线由节流阀决定，须实测
+  - 导向摩擦系数 ${friction}、负载率上限 ${load_rate}、许用应力 ${allow_stress_MPa} MPa 为假设或经验取值
+  - 下垂只计样本给出的导向间隙、两根导杆弯曲和 Z 轴连接板外伸段弯曲；缸体、安装板、机架和螺钉连接按刚性；振动与残余摆动未计
+  - 竖直轴失气会下落，须加带锁气缸或先导单向阀（本模板未含阀件）
+  - 气管、磁性开关、缓冲器、限位挡块和防护罩未建模；安装板前端下方须让开 Z 轴端板全行程空间
+  - 模拟目标的干涉只比包围盒：导杆包络伸入缸体和端板属同一机构内部，须用精确干涉复核
+specs:
+  parts: [base.yaml, xbody.yaml, xplate.yaml, bracket.yaml, zbody.yaml, zplate.yaml, toolplate.yaml]
+  assembly: assembly.yaml
+  drawings: [base_drawing.yaml, bracket_drawing.yaml, toolplate_drawing.yaml, assembly_drawing.yaml]

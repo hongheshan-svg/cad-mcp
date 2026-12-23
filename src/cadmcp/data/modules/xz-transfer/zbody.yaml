@@ -1,0 +1,12 @@
+name: ${prefix}_ZUnit
+part_no: "${z_model}"
+title: Z 轴导杆气缸缸体（外购，外形占位）
+material: AL6061-T6
+material_density_kg_m3: "${xz_zb_density}"
+category: purchased
+parameters: {D: "${z_body_h_mm}", W: "${z_body_w_mm}", H: "${z_body_l_mm}"}
+base: {type: extrude, thickness: H, profile: {shape: rect, width: D, height: W}}
+references:
+  - {name: CS_Mount, origin: ["${xz_z_back}", 0, "${xz_z_mid}"]}
+  - {name: CS_Z0, origin: [0, 0, "${xz_z0}"]}
+  - {name: CS_Z1, origin: [0, 0, "${xz_z1}"]}

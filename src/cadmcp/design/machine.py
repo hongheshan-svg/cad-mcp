@@ -10,7 +10,7 @@ from typing import Any
 from .. import standards
 from ..errors import CadError
 from ..ir import AssemblySpec, DrawingSpec, PartSpec
-from ..ir.assembly_resolve import apply, identity, invert_rigid, matmul, motion_matrix, world_box
+from ..ir.assembly_resolve import apply, chain_matrix, identity, invert_rigid, matmul, motion_chain, motion_matrix, world_box
 from ..ir.resolve import Box, resolve_part
 from ..library import Library
 from ..registry import modules
@@ -30,11 +30,11 @@ THREAD_TEXT = ("已声明的螺纹连接且对端有够深的同规格螺纹孔�
 
 # ---------------- 几何小工具 ----------------
 def _moved(ref_inst: str, moves: str | None, motions: Mapping, settings: Mapping) -> list:
-    """随动件在该状态下相对比例 0 处的刚体变换（实例坐标）；状态名规则与 posegraph 一致。"""
+    """随动件在当前状态下相对比例 0 处的位移（串联运动逐级合成）。"""
     if not moves:
         return identity()
-    motion = motions[ref_inst][moves]
-    return motion_matrix(motion, _fraction(motion, settings.get(ref_inst)))
+    rows = motions[ref_inst]
+    return chain_matrix(rows, moves, lambda name: _fraction(rows[name], settings.get(ref_inst)))
 
 
 def port_world(pose: Mapping, frames: Mapping, motions: Mapping, settings: Mapping, ref: str) -> list:
@@ -217,7 +217,8 @@ def interface_summary(concept: Concept, expansions: Mapping, library: Library | 
     geometry = _geometry(Findings(), chosen, expansions, library or Library.default())
     return {inst: dict(interfaces={n: brief(f) for n, f in row["frames"].items()},
                        action_points={n: brief(f) for n, f in row["action_points"].items()},
-                       **({"motions": {n: {k: m[k] for k in ("kind", "axis", "center", "angle_deg", "travel_mm", "states", "default")
+                       **({"motions": {n: {k: m[k] for k in ("kind", "axis", "center", "angle_deg", "travel_mm", "states", "default",
+                                                              "rides_on")
                                            if k in m}
                                        for n, m in row["motions"].items()}} if row["motions"] else {}))
             for inst, row in geometry.items()}
@@ -338,10 +339,22 @@ def _check_concurrent(out, report: list, concurrent: set, pairs: list, poses: Ma
                     b = world_box(m, Box(*leaf["bbox"]))
                     boxes.append((b.xmin, b.xmax, b.ymin, b.ymax, b.zmin, b.zmax))
                     placed.append(m)
-                turning = (owner == inst and leaf.get("moves_with") == name
-                           and motions[inst][name].get("kind") == "rotary")
-                if turning:  # 整圈分度时两端位姿相同，须按圆弧取包络
-                    boxes = _arc_boxes(motions[inst][name], poses[low][owner], leaf)
+                moved_by = leaf.get("moves_with")
+                chain = motion_chain(motions[owner], moved_by) if owner == inst and moved_by else []
+                turning = name in chain and motions[inst][name].get("kind") == "rotary"
+                if turning:  # 整圈分度时两端位姿相同，须按圆弧取包络；串联时上级先合进位姿、下级先合进叶子
+                    rows, here = motions[inst], settings[low]
+                    above, below = identity(), identity()
+                    for n, link in enumerate(chain):
+                        if link == name:
+                            continue
+                        m = motion_matrix(rows[link], _fraction(rows[link], here.get(inst)))
+                        if n < chain.index(name):
+                            above = matmul(above, m)
+                        else:
+                            below = matmul(below, m)
+                    boxes = _arc_boxes(rows[name], matmul(poses[low][owner], above),
+                                       dict(leaf, matrix=matmul(below, leaf["matrix"])))
                 elif max(abs(x - y) for u, v in zip(*placed) for x, y in zip(u, v)) <= 1e-6:
                     continue
                 if old := swept.get((inst, name), {}).get(f"{owner}/{leaf['path']}"):

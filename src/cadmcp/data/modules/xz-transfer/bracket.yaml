@@ -1,0 +1,20 @@
+name: ${prefix}_ZBracket
+part_no: ${prefix}-02
+title: Z 轴连接板
+material: AL6061-T6
+surface_treatment: 阳极氧化黑
+parameters: {L: "${xz_bracket_h}", W: "${xz_bracket_w}", T: "${xz_bracket_t}"}
+base: {type: extrude, thickness: T, profile: {shape: rect, width: L, height: W, center: ["${xz_bracket_uc}", 0]}}
+features:
+  - {feature: hole, name: XPlate, type: counterbore, size: "${x_plate_screw}", positions: [["-${xz_xp_u}", "-${xz_xp_y}"], ["${xz_xp_u}", "-${xz_xp_y}"], ["-${xz_xp_u}", "${xz_xp_y}"], ["${xz_xp_u}", "${xz_xp_y}"]]}
+  - {feature: hole, name: ZMount, type: counterbore, size: "${z_mount_screw}", face: bottom, positions: [["${xz_zm_u0}", "-${xz_zm_y}"], ["${xz_zm_u1}", "-${xz_zm_y}"], ["${xz_zm_u0}", "${xz_zm_y}"], ["${xz_zm_u1}", "${xz_zm_y}"]]}
+references:
+  - {name: CS_Z, origin: ["${xz_zm_z}", 0, T], rotate: [0, -90, 0]}
+datums:
+  - {name: A, target: "face:bottom"}
+tolerances:
+  - {type: flatness, value: 0.05, target: "face:bottom"}
+  - {type: parallelism, value: 0.05, target: "face:top", datums: [A]}
+roughness:
+  - {target: "face:bottom", ra: 1.6}
+  - {target: "face:top", ra: 1.6}

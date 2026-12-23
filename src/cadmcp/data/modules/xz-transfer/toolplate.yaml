@@ -1,0 +1,20 @@
+name: ${prefix}_ToolPlate
+part_no: ${prefix}-03
+title: 末端连接板
+material: AL6061-T6
+surface_treatment: 阳极氧化黑
+parameters: {L: "${xz_tool_l}", W: "${xz_tool_w}", T: "${xz_tool_t}"}
+base: {type: extrude, thickness: T, profile: {shape: rect, width: L, height: W}}
+features:
+  - {feature: hole, name: ZPlate, type: counterbore, size: "${z_plate_screw}", face: bottom, positions: [["-${xz_zp_x}", "-${xz_zp_y}"], ["${xz_zp_x}", "-${xz_zp_y}"], ["-${xz_zp_x}", "${xz_zp_y}"], ["${xz_zp_x}", "${xz_zp_y}"]]}
+  - {feature: hole, name: Tool, type: tapped, size: M6, depth: through, positions: [["-${xz_tool_x}", "-${xz_tool_y}"], ["${xz_tool_x}", "-${xz_tool_y}"], ["-${xz_tool_x}", "${xz_tool_y}"], ["${xz_tool_x}", "${xz_tool_y}"]]}
+references:
+  - {name: CS_Tool, origin: [0, 0, 0]}
+  - {name: CS_Top, origin: [0, 0, T]}
+datums:
+  - {name: A, target: "face:bottom"}
+tolerances:
+  - {type: flatness, value: 0.05, target: "face:bottom"}
+  - {type: parallelism, value: 0.05, target: "face:top", datums: [A]}
+roughness:
+  - {target: "face:top", ra: 1.6}

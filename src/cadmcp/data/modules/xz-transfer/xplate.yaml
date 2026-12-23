@@ -1,0 +1,10 @@
+name: ${prefix}_XEndPlate
+part_no: "${x_model}-端板"
+title: X 轴端板（外购件组成部分，外形占位）
+material: AL6061-T6
+material_density_kg_m3: "${xz_xp_density}"
+category: purchased
+parameters: {L: "${x_plate_h_mm}", W: "${x_plate_w_mm}", T: "${x_plate_t_mm}"}
+base: {type: extrude, thickness: T, profile: {shape: rect, width: L, height: W}}
+references:
+  - {name: CS_Face, origin: [0, 0, T]}
