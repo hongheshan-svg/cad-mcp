@@ -5,6 +5,7 @@
 由 build.py 调用；也可对安装目录里的 CadMCP.exe 单独运行（在源码目录、构建环境里）。"""
 from __future__ import annotations
 
+import json
 import os
 import sys
 import tempfile
@@ -34,7 +35,9 @@ async def smoke(command: list[str], folder: Path) -> None:
         await session.initialize()
 
         async def call(name, **arguments):
-            out = (await session.call_tool(name, arguments)).structured_content
+            reply = await session.call_tool(name, arguments)
+            # 带缩略图的工具只有文字结果
+            out = reply.structured_content or json.loads(reply.content[0].text)
             assert out and out.get("ok"), (name, out)
             return out
 

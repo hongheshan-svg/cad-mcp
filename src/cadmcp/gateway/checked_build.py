@@ -7,6 +7,7 @@ from typing import Annotated
 
 from pydantic import Field, WithJsonSchema, model_validator
 
+from .. import thumbnails
 from ..adapters.base import BuildResult
 from ..changeset import _sha256
 from ..drawing_delivery import Label
@@ -207,6 +208,7 @@ def _plan(svc, session, target, request, sockets, workspace):
             taken.add(name.casefold())
             if spec.kind == "part" and spec.casting:
                 raise CadError(SPEC_INVALID, "use cad_build_part for coupled casting blanks")
+            svc._check_naming(session, spec)
             planned, refs = {}, {}
             if spec.kind == "assembly":
                 planned, refs = workspace.plan(spec, step.workspace_steps)
@@ -454,4 +456,7 @@ def build_checked(svc, request, *, expected_pid=None, verify_step=None, verify_s
                                hint="检查变更工作区与打开文档，禁止自动重放", details=details) from restore
             record_failure()
             raise CadError(error.code, error.message, hint=error.hint, details=details) from exc
-        return dict(header, ok=True, steps=completed, artifacts=artifacts, rollback_to=checkpoint, report=summary)
+        built = {name: m for name, m in svc.models[session.id].items() if name in artifacts}
+        shown = thumbnails.products(built)
+        return dict(header, ok=True, steps=completed, artifacts=artifacts, rollback_to=checkpoint, report=summary,
+                    **({"thumbnails": shown} if shown else {}))

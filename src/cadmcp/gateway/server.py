@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import functools
 import gc
+import inspect
 import logging
 import sys
 import traceback
@@ -18,6 +19,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field, StrictFloat
 
 from .. import __version__
+from . import calllog
 from .checked_build import CheckedBuild, build_checked
 from ..step_change import StepChange
 from ..native_resize import SpanFamily
@@ -246,7 +248,10 @@ def _run_on_service_thread(fn):
     return worker.submit(_unless_stopping(worker, fn)).result() if worker is not None else fn()
 
 
-def _submit_job(tool, args, fn):
+def _submit_job(tool, args, work):
+    def fn():  # 提交时那次调用很快就返回，真正的用时和结果记在这里
+        return calllog.record(tool, args, work, note="（后台任务）")
+
     worker = _service_thread
     if worker is None:
         return _jobs.submit(tool, args, fn)
@@ -283,11 +288,15 @@ def safe(fn):
                 return CadError(NATIVE_ERROR, f"{type(e).__name__}: {e}",
                                 hint="内部错误，已记录；可重试或回滚").to_dict() | {"trace": traceback.format_exc(limit=3)}
 
-        if fn.__name__ in _JOB_FREE:
-            return execute()
-        if (job := _jobs.running()) is not None:
-            return busy(job)
-        return _run_on_service_thread(execute)
+        def dispatch():
+            if fn.__name__ in _JOB_FREE:
+                return execute()
+            if (job := _jobs.running()) is not None:
+                return busy(job)
+            return _run_on_service_thread(execute)
+        return calllog.record(fn.__name__, {**dict(zip(names, a)), **kw}, dispatch)
+
+    names = tuple(inspect.signature(fn).parameters)
     return wrapper
 
 
@@ -601,6 +610,7 @@ def cad_change_begin(project: str, sources: list[str] | None = None, target: str
                      output_dir: str | None = None, existing: str = "ask") -> dict[str, Any]:
     """开启隔离变更会话。必须传 output_dir，图纸保存到那里：填 AI 软件当前项目文件夹的绝对路径，没有就问用户存哪里。
     返回的 model_dir（原生模型、工程图、规格）和 export_dir（PDF、STEP、BOM）是实际目录，发布版本在 output_dir/发布/ 下；
+    返回 naming 时，新零件和装配的图号（part_no）、文件名（name）必须照它取，project_name 是图纸标题栏的项目名称。
     已有的同名项目文件夹不会被覆盖，会改用 项目名-2 等。续版不传时沿用上一版的 output_dir。
     existing 决定同一项目（项目名 + output_dir；没传 output_dir 时按 target）有没提交的会话时怎么办：
     "ask"（默认）不新建，返回错误并说明已有哪个会话、文件夹在哪、有几个模型；"continue" 接着画最近的那个（CadMCP 重启过也能从磁盘恢复，
@@ -617,9 +627,11 @@ def cad_change_begin(project: str, sources: list[str] | None = None, target: str
     含已核验 BOM 的交付包会在工作区重新核对原生明细。基准工作簿路径见 restored_bom_workbooks。
     SolidWorks 和 Creo 的 restored_native_models 返回原生零件、装配和关联工程图的工作区相对路径。用 cad_edit_existing 修改零件或装配。
     SolidWorks 和 Creo 按归档记录校验共享库件。external_native_references_verified 表示归档包含外部引用校验记录。"""
-    return svc().change_begin(project, sources, target, base_revision, base_delivery=base_delivery,
-                              reference_map=reference_map, include_references=include_references,
-                              output_dir=output_dir, existing=existing)
+    naming = svc().naming_rules()  # 设置写坏时先报错，不留下空会话
+    result = svc().change_begin(project, sources, target, base_revision, base_delivery=base_delivery,
+                                reference_map=reference_map, include_references=include_references,
+                                output_dir=output_dir, existing=existing)
+    return {**result, "naming": naming} if naming else result
 
 
 @mcp.tool(annotations=RO)

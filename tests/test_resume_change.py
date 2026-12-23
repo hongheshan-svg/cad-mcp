@@ -480,3 +480,17 @@ def test_status_without_session_lists_unfinished(tmp_path, out):
     assert status["change_id"] is None
     assert (row["project"], row["model_dir"], row["models"], row["resumable"]) == ("P", begun["model_dir"], 3, True)
     assert row["updated"] and "continue" in status["next"]
+
+
+def test_naming_rules_are_returned_when_continuing(tmp_path, out):
+    from cadmcp.drawing_info import DrawingInfo
+    from cadmcp.gateway import server
+
+    svc = service(tmp_path)
+    svc.drawing_info_file = tmp_path / "drawing-info.json"
+    DrawingInfo(project_name="示例产线").save(svc.drawing_info_file)
+    server.init(svc)
+    server.cad_change_begin("P", output_dir=str(out))
+    server.cad_build_part(plate())
+    resumed = server.cad_change_begin("P", output_dir=str(out), existing="continue")
+    assert resumed["resumed"] and resumed["naming"] == {"project_name": "示例产线"}

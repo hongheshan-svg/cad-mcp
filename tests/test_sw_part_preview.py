@@ -50,8 +50,10 @@ def test_preview_hides_generated_refs_after_use_before_saving(tmp_path):
     assert report == dict(hidden=["CS_Origin", "Tap_DrillPlane"], unconfirmed=[])
     assert selected == [coord, plane] and ex.features["Tap_DrillPlane"] is plane
     assert template.Visible == 2
-    assert [call[0] for call in model.method_calls][-4:] == [
-        "ClearSelection2", "ViewZoomtofit2", "GraphicsRedraw2", "SaveAs3"]
+    calls = [call[0] for call in model.method_calls]
+    saved = calls.index("SaveAs3")
+    assert calls[saved - 3:saved] == ["ClearSelection2", "ViewZoomtofit2", "GraphicsRedraw2"]
+    assert calls[saved + 1:] == ["ShowNamedView2", "ViewZoomtofit2", "SaveBMP"]  # 截图在存盘之后，不影响文件
     ex.op_save_as("Copy", ".SLDPRT")
     assert model.BlankRefGeom.call_count == 2
 

@@ -16,7 +16,7 @@ import sw_typelib
 
 # 已核对 SOLIDWORKS API 帮助的参数个数（实参个数，含可选参数）
 ARITY = {
-    "FeatureExtrusion3": 23, "FeatureCut4": 27, "NewDocument": 4, "OpenDoc6": 6, "SaveAs3": 3,
+    "FeatureExtrusion3": 23, "FeatureCut4": 27, "NewDocument": 4, "OpenDoc6": 6, "SaveAs3": 3, "SaveBMP": 3, "ShowNamedView2": 2,
     "GetProperties2": 0, "SetProperties2": 8,
     "SelectByID2": 9, "SelectByRay": 11, "CreateCircleByRadius": 4, "CreateCenterRectangle": 6, "CreateCornerRectangle": 6,
     "CreateSketchSlot": 14, "AddComponent5": 8, "AddOrdinateDimension": 4, "CreateDrawViewFromModelView3": 5,
@@ -142,6 +142,13 @@ class FakeMethod(Fake):
                 root.assembly_components[args[0]] = root.unsaved_components[:]
                 root.unsaved_components.clear()
             return 0
+        if name == "SaveBMP":
+            from PIL import Image
+
+            picture = Image.new("RGB", args[1:], "white")
+            picture.paste((90, 120, 160), (200, 150, 600, 450))
+            picture.save(args[0], "BMP")
+            return True
         if name == "OpenDoc6":
             doc = Fake(root, self._path + "()")
             object.__setattr__(doc, "GetPathName", lambda: args[0])

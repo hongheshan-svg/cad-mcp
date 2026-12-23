@@ -35,6 +35,7 @@ class Settings:
     # 客户端接入方式：http = 连托盘程序的本机服务（共用一个 CAD 会话，Windows 默认）；
     # stdio = 客户端各自拉起进程（不驱动 CAD 的 macOS / Linux 默认，只出预览）
     client_mode: str = "http" if sys.platform == "win32" else "stdio"
+    debug_log: bool = True         # 详细日志：记下 AI 每次调用的参数和结果摘要；调试阶段默认开
 
     @staticmethod
     def path() -> Path:
@@ -309,12 +310,14 @@ class ServiceThread:
                     cfg = uvicorn.Config(app, host="127.0.0.1", port=port, log_config=None,
                                          access_log=False)  # 访问日志会记下 /mcp/<令牌> 地址：关掉，令牌不落盘
                     self._server = Server(cfg)
+                    logging.getLogger("cadmcp").info("服务已启动，端口 %s，工具目录 %s", port, profile)
                     if not self._stopping:
                         self._server.run()
             except BaseException as e:  # noqa: BLE001  端口占用等：记下给界面显示
                 self.error = str(e) or type(e).__name__
                 logging.getLogger("cadmcp").exception("服务异常退出")
             finally:
+                logging.getLogger("cadmcp").info("服务已停止")
                 self.cad = None
                 # 走到这里 serve_on_worker 已退出：专用线程上的 CAD 调用都返回、COM 引用也已在该线程释放；
                 # 停止、启动失败、异常退出都交还占用。

@@ -3,7 +3,7 @@ import os
 
 import pytest
 
-from cadmcp.drawing_info import DrawingInfo
+from cadmcp.drawing_info import DrawingInfo, example
 from cadmcp.errors import CadError
 from cadmcp.gateway.service import CadService
 from cadmcp.ir import AssemblySpec, DrawingSpec, PartSpec
@@ -97,6 +97,63 @@ def test_assembly_without_bom_and_balloons(svc):
     DrawingInfo(show_bom=False, show_balloons=False).save(svc.drawing_info_file)
     _, plan = built(svc, "Asm")
     assert not plan.bom and not plan.balloons
+
+
+def test_project_name_fills_only_when_missing(svc):
+    DrawingInfo(project_name="示例产线").save(svc.drawing_info_file)
+    assert built(svc)[1].title_block["Project"] == "示例产线"
+    spec, _ = DrawingInfo(project_name="示例产线").apply(drawing(title_block={"Project": "另一条线"}))
+    assert spec.title_block["Project"] == "另一条线"
+
+
+@pytest.mark.parametrize("bad", [dict(part_no_format="ABC"), dict(part_no_format="A/##"), dict(file_naming="{名称}")])
+def test_bad_naming_rules_are_not_saved(tmp_path, bad):
+    with pytest.raises(CadError):
+        DrawingInfo(**bad).save(tmp_path / "a.json")
+
+
+def test_example():
+    assert example(DrawingInfo()) == ""
+    assert example(DrawingInfo(part_no_format="J9901-##-###", file_naming="{图号}_{名称}")) == "J9901-01-001_安装板"
+    assert example(DrawingInfo(part_no_format="@#")) == "A1"
+
+
+def test_new_models_must_follow_naming(svc):
+    DrawingInfo(part_no_format="J1-###，J1-A##", file_naming="{图号}_{名称}").save(svc.drawing_info_file)
+    svc.build(PartSpec.model_validate(PLATE))  # 设规则前已有的照旧可改
+    new = {**PLATE, "name": "X"}
+    with pytest.raises(CadError, match="图号格式"):
+        svc.build(PartSpec.model_validate(new))
+    new["part_no"] = "J1-007"
+    with pytest.raises(CadError) as exc:
+        svc.build(PartSpec.model_validate(new))
+    assert exc.value.details["name"] == "J1-007_板" and "X" not in svc._models()
+    assert svc.build(PartSpec.model_validate({**new, "name": "J1-007_板"}))["ok"]
+    svc.build(PartSpec.model_validate({**new, "name": "Bolt", "part_no": "GB70", "category": "standard"}))
+    asm = dict(kind="assembly", name="Asm", part_no="J1-A01", title="总装", components=[dict(id="a", source="part:J1-007_板")])
+    with pytest.raises(CadError, match="文件名"):
+        svc.build(AssemblySpec.model_validate(asm))
+    assert svc.build(AssemblySpec.model_validate({**asm, "name": "J1-A01_总装"}))["ok"]
+
+
+def test_naming_details():
+    info = DrawingInfo(part_no_format="P#", file_naming="{图号}_{名称}")
+    assert info.file_name("P1", "板 A/B") == "P1_板 A-B"
+    part = PartSpec.model_validate({**PLATE, "part_no": "P1"})
+    info.check_naming(part, ascii_only=True)  # Creo 文件名不能用中文
+    with pytest.raises(CadError):
+        info.check_naming(part)
+    with pytest.raises(CadError):
+        info.check_naming(PartSpec.model_validate({**PLATE, "part_no": "P１"}))
+
+
+def test_change_begin_tells_the_rules(svc, monkeypatch):
+    from cadmcp.gateway import server
+
+    monkeypatch.setattr(server, "svc", lambda: svc)
+    assert "naming" not in server.cad_change_begin("a")
+    DrawingInfo(project_name="线", part_no_format="P-##").save(svc.drawing_info_file)
+    assert server.cad_change_begin("b")["naming"]["part_no_format"].startswith("P-##")
 
 
 def test_page_saves_and_rejects(tmp_path):

@@ -1,12 +1,17 @@
 # 接口 v1 变更记录
 
-## 1.690.0
+## 1.691.0
 
 - `cad_change_begin` 增加可选入参 `existing`（实验性）：`ask`（默认）、`continue`、`new` 或某个 `change_id`。
 - 行为变化：同一项目（项目名 + `output_dir`；没传时按 `target`）还有没提交、已有模型的会话时，默认不再新建，返回 `SPEC_INVALID`，`details.unfinished` 列出这些会话。空会话直接用回去。
 - `continue` 切回内存里的会话，或在 CadMCP 重启后从磁盘恢复（核对目标和文件 SHA-256，实测值重新回读）；返回增加 `resumed`、`changed_files`。
 - `cad_change_status` 没有当前会话但有未完成会话时返回 `change_id: null` 和 `unfinished`，不再报错。
 - 接回的会话有被改动文件时，返回里增加 `unresolved_models`、门禁 `resumed_files_resolved`，重建前不能提交。
+
+## 1.690.0
+
+- `cad_change_begin` 返回增加可选的 `naming`（实验性）：用户在“图纸信息”页设置的项目名称、图号格式和文件名规则。设置后，新建的自制零件和装配不符合规则时返回 `SPEC_INVALID`，并给出应有的名字；没设置时行为不变。
+- 建好的零件、装配和发布结果附 `thumbnails`；`cad_build_part`、`cad_build_checked`、`cad_build_assembly`、`cad_change_commit`、`cad_job_status` 在 core 目录里只返回文字和图片，不带结构化结果。
 
 ## 1.689.0
 

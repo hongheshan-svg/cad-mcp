@@ -56,6 +56,14 @@ class ToolFailed(Stopped):
         self.code = error.get("code")
 
 
+def _text_body(response):
+    """带缩略图的工具只返回文字和图片，没有结构化结果。"""
+    try:
+        return json.loads(next(c.text for c in response.content if getattr(c, "type", "") == "text"))
+    except (StopIteration, ValueError):
+        return None
+
+
 def sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -222,7 +230,7 @@ class Run:
         start = time.monotonic()
         try:
             response = await client.call_tool(tool, arguments)
-            body = response.structured_content
+            body = response.structured_content or _text_body(response)
             if response.is_error or not isinstance(body, dict) or not body.get("ok"):
                 error = body.get("error") if isinstance(body, dict) else None
                 raise ToolFailed(tool, error or {"message": str(response.content)[:2000]})

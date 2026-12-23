@@ -300,6 +300,9 @@ class _MathUtilityDispatch:
         return getattr(self._utility, name)
 
 
+_LOG = logging.getLogger("cadmcp.sw")
+
+
 class _ApplicationDispatch:
     _DOCUMENT_METHODS = {"NewDocument", "OpenDoc6", "ActivateDoc3", "GetOpenDocumentByName"}
 
@@ -340,6 +343,12 @@ class _ApplicationDispatch:
             return lambda: _MathUtilityDispatch(self._library, member())
         if name == "GetDocuments":
             return lambda: tuple(self._bind_document(doc) for doc in member() or ())
+        if name in {"CloseDoc", "ExitApp"}:
+            @wraps(member)
+            def closing(*args):
+                _LOG.info("SolidWorks %s", f"关闭文件 {args[0]}" if name == "CloseDoc" else "退出程序（由 CadMCP 发起）")
+                return member(*args)
+            return closing
         if name not in self._DOCUMENT_METHODS:
             return member
 
@@ -347,6 +356,9 @@ class _ApplicationDispatch:
         def document_result(*args, **kwargs):
             if name == "OpenDoc6":
                 self.own_file(args[0])
+                _LOG.info("SolidWorks 打开文件 %s", args[0])
+            elif name == "NewDocument":
+                _LOG.info("SolidWorks 新建文件（模板 %s）", args[0])
             result = member(*args, **kwargs)
             if name == "ActivateDoc3":  # 激活会让随装配载入的零件变成可见窗口
                 active = result[0] if isinstance(result, tuple) else result

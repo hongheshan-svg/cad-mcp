@@ -11,6 +11,7 @@ import logging
 import logging.handlers
 import os
 import sys
+import threading
 
 from .. import licensing
 from ..program import STEP_WORKER
@@ -20,15 +21,24 @@ from .core import APP_NAME, ServiceThread, Settings, clean_host, client_configs,
 CLI_COMMANDS = {"serve", "doctor", "token", "selftest", "design", STEP_WORKER}
 
 
-def _setup_logging(name: str = "cadmcp.log") -> None:
+def set_debug_log(on: bool) -> None:
+    """详细日志只对本程序自己的记录生效；第三方库保持 INFO，它们的调试信息可能带出令牌。"""
+    logging.getLogger("cadmcp").setLevel(logging.DEBUG if on else logging.INFO)
+
+
+def _setup_logging(name: str = "cadmcp.log", debug: bool = True) -> None:
     p = log_path().with_name(name)
     p.parent.mkdir(parents=True, exist_ok=True)
-    h = logging.handlers.RotatingFileHandler(p, maxBytes=2_000_000, backupCount=3, encoding="utf-8")
+    h = logging.handlers.RotatingFileHandler(p, maxBytes=10_000_000, backupCount=5, encoding="utf-8")
     h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
     root = logging.getLogger()
     root.addHandler(h)
     root.setLevel(logging.INFO)
-    sys.excepthook = lambda *exc: logging.getLogger("cadmcp").critical("程序出错", exc_info=exc)
+    set_debug_log(debug)
+    log = logging.getLogger("cadmcp")
+    sys.excepthook = lambda *exc: log.critical("程序出错", exc_info=exc)
+    threading.excepthook = lambda a: log.critical(
+        "后台线程 %s 出错", a.thread.name if a.thread else "?", exc_info=(a.exc_type, a.exc_value, a.exc_traceback))
 
 
 def _icon():
@@ -114,11 +124,15 @@ def run_gui(argv: list[str]) -> int:
         single.close()  # 先让出“只开一个”的登记，新开的才不会以为已有实例
         return 0
     settings = Settings.load()
+    set_debug_log(settings.debug_log)
     if licensing.is_packaged():
         try:
             provision.ensure_config(settings)
         except Exception:  # noqa: BLE001  配置写坏了也要能打开界面
             logging.getLogger("cadmcp").exception("读取或生成节点配置失败")
+    from .diagnostics import environment
+
+    logging.getLogger("cadmcp").info("运行环境 %s", environment(settings))
     service = ServiceThread(settings)
     icon = _icon()
     app.setWindowIcon(icon)
