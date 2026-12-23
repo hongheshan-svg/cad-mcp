@@ -29,7 +29,7 @@ from ...annotation_refs import annotation_reference_report, roughness_um
 from ...detailing import VIEW_AXES, check_through_hole_callouts
 from ...drawing_quality import (ASSEMBLY_FRAME_LEFT, OVERALL_BINDINGS, OVERALL_REFS, SHEET_METAL_DIMENSION_BINDINGS,
                                 is_flat_dimension, verify_saved_face_notes)
-from ... import platform_files
+from ... import platform_files, thumbnails
 from ...ir.drawing import sheet_template_key
 from ...materials import MATERIALS
 from ...pdf_delivery import (HoleNotePrintError, ShaftBoreDepthPrintError, TitleMetadataPrintError,
@@ -5782,9 +5782,26 @@ class SwExecutor:
         if isinstance(getattr(self.sw, "own_files", None), set):
             self.sw.own_file(path)
         self.saved_path = path
+        if ext.upper() in (".SLDPRT", ".SLDASM"):
+            self._save_thumbnail(name)
         if ext.upper() == ".SLDDRW" and self.readback.get("balloon_items"):
             self._generated_balloon_sheet = path
         return {"path": str(path), **({"preview_refs": preview} if preview else {})}
+
+    def _save_thumbnail(self, name: str) -> None:
+        """存盘之后再转视角截图，不改已存的文件。取不到图只记日志。"""
+        bitmap = self.out_dir / f"{name}.thumbnail.bmp"
+        try:
+            self.model.ShowNamedView2("", 7)  # swIsometricView；按编号选，与界面语言无关
+            self.model.ViewZoomtofit2()
+            if not self.model.SaveBMP(str(bitmap), *thumbnails.SIZE):
+                raise OSError("SaveBMP 返回失败")
+            thumbnails.store(bitmap, thumbnails.path_for(self.out_dir, name))
+        except Exception as exc:  # noqa: BLE001
+            _LOG.warning("%s 没有截到缩略图：%s: %s", name, type(exc).__name__, exc)
+            thumbnails.path_for(self.out_dir, name).unlink(missing_ok=True)  # 旧图不能冒充这次的结果
+        finally:
+            bitmap.unlink(missing_ok=True)
 
     def _reopen_saved_drawing(self):
         source = str(self.saved_path)

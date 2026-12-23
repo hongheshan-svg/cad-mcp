@@ -38,6 +38,14 @@ EXPORTS = ("pdf", "dxf", "svg", "json")  # pdf/dxf：CAD 原生导出；svg/json
 NATIVE_RULES = frozenset({"D005", "D011", "D012", "D013", "D014", "D016", "D017", "D019", "D020", "D024", "M001"})
 
 
+def _text_body(response):
+    """带缩略图的工具只返回文字和图片，没有结构化结果。"""
+    try:
+        return json.loads(next(c.text for c in response.content if getattr(c, "type", "") == "text"))
+    except (StopIteration, ValueError):
+        return None
+
+
 def server_env() -> dict[str, str]:
     """只给服务子进程多传 PYTHONPATH（MCP 客户端默认不传），让它与本进程用同一份 cadmcp。"""
     source = Path(importlib.util.find_spec("cadmcp").origin).resolve().parents[1]
@@ -62,7 +70,7 @@ def _failed_oplog(exc: Exception) -> str | None:
 
 async def call(client, tool: str, **args) -> dict:
     response = await client.call_tool(tool, args)
-    body = response.structured_content
+    body = response.structured_content or _text_body(response)
     if response.is_error or not isinstance(body, dict) or not body.get("ok"):
         raise CallError(f"{tool}: {body if body is not None else response.content}", body)
     return body

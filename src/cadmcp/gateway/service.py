@@ -24,7 +24,7 @@ from typing import Any
 
 import yaml
 
-from .. import calc as calc_mod, general_tolerances, platform_files, rules
+from .. import calc as calc_mod, general_tolerances, platform_files, rules, thumbnails
 from ..adapters.base import BuildResult, CadAdapter, DrawingReferenceReadback, PlateDependentSnapshot, PlateDrawingBaseline
 from ..adapters.dxf import inspect_flat_dxf
 from ..adapters.mock import MockAdapter
@@ -940,6 +940,8 @@ class CadService:
               {k: result[k] for k in ("regen", "rules", "tolerance_review", "workspace_bom_properties") if k in result})
         model = self._models().get(spec.model) if isinstance(spec, DrawingSpec) else None
         result["workflow_topics"] = list(advice(spec, self.library, drawing_model=model.spec if model else None).topics)
+        if spec.kind != "drawing" and (shown := thumbnails.rows([self._models()[spec.name]])):
+            result["thumbnails"] = shown
         if spec.kind == "drawing" and result.get("drawing_pdf_inspection"):
             from ..drawing_review import build_previews
 
@@ -5843,7 +5845,9 @@ class CadService:
                             verify_installed=verify_installed if verify_assembly_bom or step_plans or native_edits or tolerance_plans
                             or flat_dxf_models or (adapter.delivers_drawing_pdf and (stamps or refreshed_drawings or imported_drawings)) else None)
             hist_file.write_text(json.dumps(revision_history, ensure_ascii=False, indent=1), encoding="utf-8")
+            shown = thumbnails.products(models)
             return {"ok": True, **notices, "release": str(dest), "gates": gates, "revision_entry": entry,
+                    **({"thumbnails": shown} if shown else {}),
                     "drawing_signoff": {k: v for k, v in drawing_signoff.items() if k != "signatures"},
                     **({"interference": {r["name"]: r["status"] for r in interference_state.values()}}
                        if interference_state else {}),
