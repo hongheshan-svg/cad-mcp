@@ -7,6 +7,7 @@ import re
 import shutil
 from tempfile import TemporaryDirectory
 
+from .. import output_areas
 from ..adapters.base import BuildResult
 from ..changeset import _sha256
 from ..drawing_review import pending_native_drawings
@@ -55,11 +56,12 @@ def _source(session, record, spec, part, name):
              and report["project"] == session.project and report["target"] == session.target_id,
              "expected a different change in the same project and target")
     root = session.policy.workspace_root / previous
-    _require(review.name == "review.json" and review.parent.parent == root / "out"
+    work, out = output_areas.work_and_out(root)
+    _require(review.name == "review.json" and review.parent.parent == out
              and record.drawing == name, "unexpected review path or drawing name")
     sheet, = [row for row in report["drawings"] if row["name"] == name]
-    drawing = _file(root / "work" / (name + ".SLDDRW"))
-    original = _file(root / "work" / part.file.name)
+    drawing = _file(work / (name + ".SLDDRW"))
+    original = _file(work / part.file.name)
     leaf = sheet["pdf"]["file"]
     _require(leaf and not any(c in leaf for c in "/\\:"), "expected sibling PDF filename")
     pdf = review.parent / leaf

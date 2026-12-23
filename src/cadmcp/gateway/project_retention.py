@@ -4,6 +4,7 @@ import json
 import time
 from pathlib import Path
 
+from .. import output_areas
 from ..changeset import _sha256
 from ..errors import CadError, TARGET_BUSY
 from . import cad_owner
@@ -23,13 +24,14 @@ def _verified_batch(result, host, minimum_mb):
              and all(data[key] == result[key] for key in ("change_id", "pid", "project", "target", "checkpoint")))
     review = result["review"]
     evidence = Path(review["evidence"]).resolve(strict=True)
-    _require(evidence.is_relative_to(journal.parent / "out") and _sha256(evidence) == review["evidence_sha256"])
+    work, out = output_areas.work_and_out(journal.parent)
+    _require(evidence.is_relative_to(out) and _sha256(evidence) == review["evidence_sha256"])
     report = json.loads(evidence.read_text("utf-8-sig"))
     _require(report["change_id"] == data["change_id"] and report["gates"].get("drawing_delivery") is True
              and all(value is True for value in report["gates"].values()))
     for record in data["completed"]:
         path = Path(record["file"]).resolve(strict=True)
-        _require(path.parent == journal.parent / "work" and record["pid"] == host["pid"]
+        _require(path.parent == work and record["pid"] == host["pid"]
                  and _sha256(path) == record["sha256"])
     memory = data["memory"]
     cleanup = memory["commit_samples"].get("sw_cleanup")

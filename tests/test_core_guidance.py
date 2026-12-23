@@ -7,6 +7,7 @@ import anyio
 from cadmcp.design_workflow import _ACTIVITIES, _METHOD_OF, scope_plan
 from cadmcp.gateway import server
 from cadmcp.gateway.tool_profile import CORE, core_server
+from cadmcp.gateway.workflow import load_workflow
 from cadmcp.registry.catalog import catalog
 
 SKILL = Path(__file__).resolve().parents[1] / "skills" / "mechanical-drawing"
@@ -22,7 +23,19 @@ def test_core_guidance_names_only_reachable_things():
     # ChatGPT / Codex 优先看前 512 个字：先拆解、不动用户的 SolidWorks 要放在这一段
     head = core_server().instructions[:512]
     assert "先拆解再建模" in head and "不要关闭、重启或结束它的进程" in head
+    assert "分步" in head and "output_dir" in head
     assert "references/main-flow.md" in entry and "全部工具" in entry
+
+
+def test_guidance_asks_for_output_dir_and_step_by_step():
+    for text in (core_server().instructions, server.mcp.instructions):
+        for phrase in ("拆解完成后分步实现", "编号、每步做什么", "完成标准", "cad_checkpoint", "cad_change_status",
+                       'topics=["main-flow#分步实现"]', "必须传 output_dir"):
+            assert phrase in text
+    section = load_workflow(SKILL / "SKILL.md", ["main-flow#分步实现"], False)["references"]["references/main-flow.md#分步实现"]
+    for phrase in ("一次只做一步", "cad_validate", "cad_check_interference", "cad_checkpoint", "cad_change_status",
+                   "不必等确认", "单个零件不用分步"):
+        assert phrase in section
 
 
 def test_core_plan_recommends_only_reachable_tools():

@@ -54,9 +54,18 @@ class Totals:
         return [str(n) for n in (self.releases, *(self.new[k] for k in KINDS), *(self.revised[k] for k in KINDS))]
 
 
-def release_root(node_config: str = "", workspace: str = "") -> Path:
+def _policy(node_config: str, workspace: str) -> Policy:
     cfg = (yaml.safe_load(read_user_text(node_config)) if node_config else {}) or {}
-    return Policy.load(cfg.get("policy"), workspace or cfg.get("workspace_root")).release_root
+    return Policy.load(cfg.get("policy"), workspace or cfg.get("workspace_root"))
+
+
+def release_root(node_config: str = "", workspace: str = "") -> Path:
+    return _policy(node_config, workspace).release_root
+
+
+def release_projects(node_config: str = "", workspace: str = "") -> list[Path]:
+    """各指定输出目录里本平台创建的 发布/<项目> 目录。"""
+    return _policy(node_config, workspace).release_areas()
 
 
 def _content(folder: Path, name: str) -> dict[str, Any] | None:
@@ -98,10 +107,12 @@ def _started(report: dict[str, Any]) -> str:
     return times[-1] if times else ""
 
 
-def scan(root: Path) -> tuple[list[Release], int]:
+def scan(root: Path, projects: Iterable[Path] = ()) -> tuple[list[Release], int]:
     """所有发布（按时间先后）和读不出来的归档个数。"""
     found, bad = [], 0
-    for manifest in root.glob("*/*/change_report.json") if root.is_dir() else ():
+    manifests = list(root.glob("*/*/change_report.json")) if root.is_dir() else []
+    manifests += [manifest for project in projects for manifest in project.glob("*/change_report.json")]
+    for manifest in manifests:
         if manifest.parent.name.startswith("."):  # 正在写入的临时目录
             continue
         try:

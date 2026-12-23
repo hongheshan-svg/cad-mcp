@@ -1041,7 +1041,7 @@ def _product(policy, path, row, digest):
            and isinstance(row.get("configuration"), str) and row["configuration"].strip(),
            "requires resolved flat assembly readback")
     used, names = set(), set()
-    roots = [*policy.read_allow, policy.workspace_root, policy.release_root]
+    roots = [*policy.read_allow, *policy.writable_roots()]
     for item in components:
         _check(isinstance(item, dict) and item.get("suppressed") is False
                and all(isinstance(item.get(k), str) and item[k].strip() for k in ("file", "name", "configuration"))

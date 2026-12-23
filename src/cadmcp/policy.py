@@ -7,6 +7,7 @@ from pathlib import Path
 
 import yaml
 
+from . import output_areas
 from .errors import POLICY_DENIED, CadError
 from .mounting_policy import MountingBaseline, parse_baselines, project_key
 from .drawing_delivery import DeliveryBaseline, parse_delivery_baselines
@@ -118,8 +119,23 @@ class Policy:
         p = p.resolve()
         return any(p == r or r in p.parents for r in roots)
 
+    def session_areas(self) -> list[Path]:
+        """指定输出目录里各会话的模型图纸、导出目录。"""
+        return output_areas.existing(self.workspace_root, "sessions")
+
+    def release_areas(self) -> list[Path]:
+        """指定输出目录里本平台创建的 发布/<项目> 目录。"""
+        return output_areas.existing(self.workspace_root, "releases")
+
+    def release_roots(self) -> list[Path]:
+        """所有发布根：默认的 release_root 加各输出目录的 发布/。"""
+        return list(dict.fromkeys([self.release_root, *(p.parent for p in self.release_areas())]))
+
+    def writable_roots(self) -> list[Path]:
+        return [self.workspace_root, self.release_root, *self.session_areas(), *self.release_areas()]
+
     def check_read(self, p: Path) -> None:
-        if not self._under(p, self.read_allow + [self.workspace_root, self.release_root]):
+        if not self._under(p, self.read_allow) and not self._under(p, self.writable_roots()):
             raise CadError(POLICY_DENIED, f"reading {p} is not allowed",
                            hint="路径需在 policy.read_allow 中（设计库/PDM 检出目录）")
 
@@ -137,7 +153,8 @@ class Policy:
                            hint="管理员在 policy.writeback_allow 中加入该目录后才能回写；否则请人工把发布目录的文件放回原处")
 
     def check_write(self, p: Path) -> None:
-        if not self._under(p, [self.workspace_root, self.release_root]):
-            raise CadError(POLICY_DENIED, f"writing {p} is not allowed", hint="只能写入工作区或发布目录")
-        if self._under(p, self.read_allow) and not self._under(p, [self.workspace_root, self.release_root]):
+        roots = self.writable_roots()
+        if not self._under(p, roots):
+            raise CadError(POLICY_DENIED, f"writing {p} is not allowed", hint="只能写入工作区、发布目录或本会话的输出目录")
+        if self._under(p, self.read_allow) and not self._under(p, roots):
             raise CadError(POLICY_DENIED, f"{p} is in a protected source location")

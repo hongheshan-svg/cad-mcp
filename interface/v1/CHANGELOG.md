@@ -1,5 +1,11 @@
 # 接口 v1 变更记录
 
+## 1.689.0
+
+- `cad_change_begin` 增加可选入参 `output_dir`（实验性）：原生模型和图纸保存到 `<output_dir>/<项目>/模型图纸`，导出到 `导出`，发布到 `<output_dir>/发布/<项目>/<版次>`；已有内容的项目文件夹不使用、改用 `<项目>-2` 等。安装版必须传（续版沿用上一版的目录）。
+- `cad_change_begin`、`cad_change_status` 返回增加 `output_dir`、`model_dir`、`export_dir`。
+- AI 使用说明增加分步实现要求：拆解表附分步计划，一步一检查。
+
 ## 1.687.0
 
 - 删除实验性工具 `cad_derive_gusset`（只服务个别结构，不在 core 目录）。

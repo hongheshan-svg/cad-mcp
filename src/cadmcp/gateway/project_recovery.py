@@ -6,6 +6,7 @@ import re
 import tempfile
 from pathlib import Path
 
+from .. import output_areas
 from ..adapters.base import BuildResult
 from ..changeset import ChangeSession, _sha256
 from ..errors import CHECKS_NOT_PASSED, CadError
@@ -42,6 +43,12 @@ def _tree(root):
     return digest.hexdigest()
 
 
+def _workspace(root):
+    """会话目录的摘要；work、out 在指定输出目录里时一并计入。"""
+    digests = [_tree(root), *(_tree(path) for path in output_areas.work_and_out(root) if not path.is_relative_to(root))]
+    return digests[0] if len(digests) == 1 else hashlib.sha256("".join(digests).encode()).hexdigest()
+
+
 def _identity(target, disconnected_host=None):
     return dict(target=target.describe(), part_frame=target.part_drawing_frame_left_mm,
                 frame=target.drawing_frame_left_mm, host=disconnected_host or target.adapter.project_host_identity())
@@ -70,7 +77,7 @@ def save_recovery(session, target, progress, *, disconnected_host=None):
     _require(identity["host"]["pid"] == progress.data["pid"], "process changed")
     root = session.root
     header = dict(version=1, change_id=session.id, project=session.project, identity=identity,
-                  checkpoints=session.checkpoints, workspace=_tree(root), progress=progress.path.name)
+                  checkpoints=session.checkpoints, workspace=_workspace(root), progress=progress.path.name)
     tmp = None
     try:
         with tempfile.NamedTemporaryFile(dir=root, delete=False) as handle:
@@ -99,7 +106,7 @@ def read_header(policy, ticket):
     _require(path.resolve() == path and path.is_file() and _sha256(path) == digest, "manifest mismatch")
     with path.open("rb") as source:
         header = json.loads(source.readline())
-    _require(header["version"] == 1 and header["change_id"] == cid and header["workspace"] == _tree(root),
+    _require(header["version"] == 1 and header["change_id"] == cid and header["workspace"] == _workspace(root),
              "workspace changed since pause")
     return header
 
@@ -110,7 +117,7 @@ def restore_project(service, ticket, header):
     _require(not service.sessions and _identity(target) == header["identity"], "target or process changed")
     cid = header["change_id"]
     root = service.policy.workspace_root / cid
-    session = ChangeSession(cid, header["project"], target.id, root, service.policy)
+    session = ChangeSession(cid, header["project"], target.id, root, service.policy, **output_areas.session_dirs(root))
     journal = json.loads((root / header["progress"]).read_bytes())
     models = {}
     specs = {"part": PartSpec, "assembly": AssemblySpec, "drawing": DrawingSpec}

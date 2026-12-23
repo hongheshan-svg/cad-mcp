@@ -171,6 +171,7 @@ def check_adapter(factory: Callable[[], Any], workdir: Path, *, deep: bool = Tru
     from ..policy import Policy
 
     svc = CadService(Policy.load(None, workdir / "ws"), targets=[Target("contract", a)])
+    svc.require_output_dir = False  # 契约测试用自己的临时工作区
 
     def begin():
         r = svc.change_begin("SDK_CONTRACT")

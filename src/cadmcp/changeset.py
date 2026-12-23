@@ -1,6 +1,7 @@
 """变更会话：隔离工作区、快照、回滚、提交为新版本（绝不覆盖原文件）。
 
 目录：<workspace_root>/<change_id>/{src,work,snapshots/<n>,out}，操作日志 changeset.jsonl
+指定了 output_dir 时 work、out 换成输出目录里的 模型图纸、导出（见 output_areas）。
 """
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ from stat import S_IWUSR
 from tempfile import TemporaryDirectory
 from typing import Any
 
+from . import output_areas
 from .errors import CHECKS_NOT_PASSED, NATIVE_ERROR, POLICY_DENIED, SPEC_INVALID, CadError
 from .ir.common import temporary_name
 from .policy import Policy
@@ -45,12 +47,21 @@ def _inside(path: Path, root: Path) -> bool:
 
 def refuse_foreign(path: Path, policy: Policy, own: Path | None = None) -> None:
     """本平台其他会话的工作文件、带设计项目标记的发布版本，不能作为别的发布的组成部分。"""
-    if _inside(path, policy.workspace_root) and not (own is not None and _inside(path, own)):
+    if _session_file(path, policy) and not (own is not None and _inside(path, own)):
         raise CadError(POLICY_DENIED, f"引用了工作区里其他会话的文件：{path}",
                        hint="用本会话里的零件，或工作区以外的原件")
-    if _inside(path, policy.release_root) and _design_release(path, policy.release_root):
+    if _marked_release(path, policy):
         raise CadError(POLICY_DENIED, f"引用了带设计项目标记（或不完整）的发布版本文件：{path}",
                        hint="用 cad_change_begin 的 base_revision 续版，保留签署和标记")
+
+
+def _session_file(path: Path, policy: Policy) -> bool:
+    """工作区，或指定输出目录里任一会话的模型图纸、导出目录。"""
+    return any(_inside(path, area) for area in (policy.workspace_root, *policy.session_areas()))
+
+
+def _marked_release(path: Path, policy: Policy) -> bool:
+    return any(_inside(path, root) and _design_release(path, root) for root in policy.release_roots())
 
 
 def _design_release(path: Path, root: Path) -> bool:
@@ -93,6 +104,11 @@ class ChangeSession:
     reference_map: dict[str, str] = field(default_factory=dict)
     # Full before/after digests from the initial explicit import. Never updated by later edits.
     initial_rebindings: dict[str, tuple[str, str]] = field(default_factory=dict)
+    # 指定输出目录时的实际目录；None = root 下的默认目录
+    work_dir: Path | None = None
+    out_dir: Path | None = None
+    output_dir: Path | None = None
+    history_root: Path | None = None  # 续版时上一版所在的发布根，版本记录从那里接续
 
     @property
     def src(self) -> Path:
@@ -100,25 +116,57 @@ class ChangeSession:
 
     @property
     def work(self) -> Path:
-        return self.root / "work"
+        return self.work_dir or self.root / "work"
 
     @property
     def out(self) -> Path:
-        return self.root / "out"
+        return self.out_dir or self.root / "out"
+
+    @property
+    def release_root(self) -> Path:
+        return self.output_dir / output_areas.RELEASE_DIR if self.output_dir else self.policy.release_root
+
+    @property
+    def private_roots(self) -> tuple[Path, ...]:
+        """本会话自己的目录；外部引用不得指向这里。"""
+        return tuple(dict.fromkeys((self.root, self.work, self.out)))
 
     # ---------- lifecycle ----------
     @classmethod
     def begin(cls, policy: Policy, project: str, target_id: str, sources: list[str] | None = None,
-              prepare: Callable[["ChangeSession"], None] | None = None, *, base_revision: str | None = None) -> "ChangeSession":
+              prepare: Callable[["ChangeSession"], None] | None = None, *, base_revision: str | None = None,
+              output_dir: str | None = None, history_root: Path | None = None) -> "ChangeSession":
         if not project or any(c in project for c in '\\/:*?"<>|'):
             raise CadError(SPEC_INVALID, f"bad project name {project!r}")
         cid = f"c-{datetime.now():%Y%m%d-%H%M%S}-{hashlib.sha1(str(time.time_ns()).encode()).hexdigest()[:4]}"
         root = policy.workspace_root / cid
-        s = cls(cid, project, target_id, root, policy, base_revision=base_revision)
+        s = cls(cid, project, target_id, root, policy, base_revision=base_revision, history_root=history_root)
+        output = folder = None
+        if output_dir is not None:
+            output_areas.check_project_name(project)
+            output = output_areas.validate(policy, output_dir)
+            output_areas.check_release_folder(policy, output, project)
+            folder = output_areas.session_folder(policy, output, project)
+            s.output_dir, s.work_dir, s.out_dir = output, folder / output_areas.MODEL_DIR, folder / output_areas.EXPORT_DIR
+        created: list[Path] = []  # 本次新建的目录；失败时只清理这些
         root.mkdir(parents=True)
         try:
-            for d in (s.src, s.work, s.out):
-                d.mkdir()
+            if output is None:
+                for d in (s.src, s.work, s.out):
+                    d.mkdir()
+            else:
+                s.src.mkdir()
+                for d in (output, folder):
+                    if not d.exists():
+                        d.mkdir()
+                        created.append(d)
+                for d in (s.work, s.out):
+                    d.mkdir()
+                    created.append(d)
+                output_areas.register(policy.workspace_root, sessions=(s.work, s.out))
+                (root / output_areas.LAYOUT).write_text(json.dumps(
+                    {"output_dir": str(s.output_dir), "work_dir": str(s.work), "out_dir": str(s.out)},
+                    ensure_ascii=False), encoding="utf-8")
             for src in sources or []:
                 p = Path(src)
                 policy.check_read(p)
@@ -134,6 +182,8 @@ class ChangeSession:
             s.checkpoint("begin")
             s.log("begin", {"project": project, "target": target_id, "sources": sources or [],
                             **({"reference_map": s.reference_map} if s.reference_map else {}),
+                            **({"output_dir": str(s.output_dir), "model_dir": str(s.work), "export_dir": str(s.out)}
+                               if s.output_dir else {}),
                             **({"base_revision": base_revision} if base_revision is not None else {})})
         except Exception:
             for relative in s.source_paths:
@@ -142,15 +192,32 @@ class ChangeSession:
                 except (CadError, OSError):
                     pass
             shutil.rmtree(root, ignore_errors=True)
+            if output is not None:
+                cls._discard_output(policy, s, created)
             raise
         return s
+
+    @staticmethod
+    def _discard_output(policy: Policy, s: "ChangeSession", created: list[Path]) -> None:
+        for d in reversed(created):
+            if d in (s.work, s.out):
+                shutil.rmtree(d, ignore_errors=True)
+            else:
+                try:
+                    d.rmdir()  # 只删空目录，期间别人放进去的文件保留
+                except OSError:
+                    pass
+        try:
+            output_areas.unregister(policy.workspace_root, [p for p in (s.work, s.out) if not p.exists()])
+        except (CadError, OSError):
+            pass  # 目录已删，残留条目不生效
 
     def add_source(self, q: Path, rel: str) -> Path:
         """会话中途纳入新的源文件（如自动找到的引用文件）：同 begin，复制到 src（只读）与 work。"""
         self.policy.check_read(q)
         if temporary_name(q.name):
             raise CadError(SPEC_INVALID, f"不能导入临时或占用文件 {q.name}", hint="关闭占用它的 CAD，导入原文件")
-        if _inside(q, self.policy.workspace_root):
+        if _session_file(q, self.policy):
             raise CadError(POLICY_DENIED, f"不能把工作区（其他会话的产物）里的文件当作已有文件导入：{q}",
                            hint="继续本平台的设计请在原会话里提交；客户原件请放在工作区以外")
         source = str(q.resolve())
@@ -229,7 +296,8 @@ class ChangeSession:
         if not 0 <= to < len(self.checkpoints):
             raise CadError(SPEC_INVALID, f"checkpoint {to} does not exist", hint=f"0..{len(self.checkpoints) - 1}")
         snapshots = self.root / "snapshots"
-        with TemporaryDirectory(prefix=".cadmcp-rollback-", dir=self.root) as folder:
+        # 在 work 的同级目录里暂存：输出目录可能在另一个盘，跨盘不能改名
+        with TemporaryDirectory(prefix=".cadmcp-rollback-", dir=self.work.parent) as folder:
             staged = Path(folder) / "restored"
             # Preserve the previous workspace if restoring its name is interrupted too.
             original = Path(f"{folder}-previous")
@@ -237,7 +305,7 @@ class ChangeSession:
             self.work.replace(original)
             try:
                 staged.replace(self.work)
-            except OSError:
+            except BaseException:
                 original.replace(self.work)
                 raise
             shutil.rmtree(original, ignore_errors=True)
@@ -278,13 +346,16 @@ class ChangeSession:
                            hint="运行 cad_validate / 修复错误后再提交；gates=" + json.dumps(gates))
         if not revision or any(c in revision for c in '\\/:*?"<>|'):
             raise CadError(SPEC_INVALID, f"bad revision {revision!r}")
-        dest = self.policy.release_root / self.project / revision
+        dest = self.release_root / self.project / revision
+        if self.output_dir is not None:
+            folder = output_areas.check_release_folder(self.policy, self.output_dir, self.project)
+            folder.mkdir(parents=True, exist_ok=True)
+            output_areas.register(self.policy.workspace_root, releases=(folder,))
         self.policy.check_write(dest)
         if dest.resolve().is_relative_to(self.work.resolve()):
             raise CadError(POLICY_DENIED, f"release {dest} is inside the working files")
         for source in map(Path, self.source_paths.values()):
-            if (source.exists() and _inside(source, self.policy.release_root)
-                    and _design_release(source, self.policy.release_root)):
+            if source.exists() and _marked_release(source, self.policy):
                 raise CadError(POLICY_DENIED, f"本会话导入了带设计项目标记（或不完整）的发布版本文件，只能查看，不能再发布：{source}",
                                hint="用 cad_change_begin 的 base_revision 续版，保留签署和标记")
         if dest.exists():
