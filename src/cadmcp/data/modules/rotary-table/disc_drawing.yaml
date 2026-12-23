@@ -1,5 +1,5 @@
 model: ${prefix}_Disc
 title_block: {Project: "${prefix}", Quantity: "1", designer: AI}
 notes:
-  - 定心通孔 Φ${pilot_d_mm}H7，极限偏差 +${rt_pilot_upper}/0。
+  - 定心通孔 Φ${pilot_d_mm}H7。
   - 定心通孔与上下端面一次装夹加工；工位螺孔按 ${stations} 等分。

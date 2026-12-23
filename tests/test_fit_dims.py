@@ -35,12 +35,13 @@ def test_fit_found_and_drawn():
     assert abs(fits[0]["p0"][2] - fits[0]["p1"][2]) == 20  # 重叠段 = 板厚
     plan = plan_assembly_drawing(DrawingSpec(model="FA"), a)
     d = next(d for d in plan.dims if d.ref.startswith("fit:"))
-    assert d.view == "front" and d.extra["orient"] == "h" and d.extra["suffix"] == "H7/k6"
+    assert d.view == "front" and d.extra["orient"] == "h" and d.extra["suffix"] == "H7(+0.021/0)/k6(+0.015/+0.002)"
+    assert d.text == "Φ20H7(+0.021/0)/k6(+0.015/+0.002)"
     svg, out = render(plan, a)
-    assert "Φ20H7/k6" in svg and out["crossings"] == [] and out["collisions"] == []
+    assert "+0.021" in svg and "+0.015" in svg and out["crossings"] == [] and out["collisions"] == []
     from cadmcp.adapters.solidworks.compile import compile_drawing
     op = next(o for o in compile_drawing(plan, "FA.SLDASM") if o.args.get("ref", "").startswith("fit:"))
-    assert op.args["prefix"] == "Φ" and op.args["suffix"] == "H7/k6"
+    assert op.args["prefix"] == "Φ" and op.args["suffix"] == "H7(+0.021/0)/k6(+0.015/+0.002)"
 
 
 def test_no_fit_when_offset():
@@ -95,7 +96,7 @@ def test_bearing_fits_one_side():
     assert sorted(f["text"] for f in assembly_fits(a)) == ["Φ25k6", "Φ52H7"]
     assert fit_gaps(a) == []
     plan = plan_assembly_drawing(DrawingSpec(model="BA"), a)
-    assert sorted(d.text for d in plan.dims if d.ref.startswith("fit:")) == ["Φ25k6", "Φ52H7"]
+    assert sorted(d.text for d in plan.dims if d.ref.startswith("fit:")) == ["Φ25k6(+0.015/+0.002)", "Φ52H7(+0.030/0)"]
     assert any("润滑脂" in n for n in plan.notes) and any("配合面" in n for n in plan.notes)
     _, out = render(plan, a)
     assert out["crossings"] == [] and out["collisions"] == []  # 两个配合挤在同一段：上下错开，序号让开

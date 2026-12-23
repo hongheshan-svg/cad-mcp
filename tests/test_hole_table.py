@@ -227,3 +227,17 @@ def test_hole_groups_after_z_cannot_duplicate_a_two_digit_tag():
     tags = [row["tag"] for row in plan.hole_table]
     assert "A11" in tags and "AA1" in tags
     assert len(tags) == len(set(tags)) == 39
+
+
+def test_hole_table_and_notes_write_limit_deviations(svc):
+    """配合尺寸写全极限偏差：孔表、技术要求同引线标注一致；表外公差带原样保留并由 D032 报出。"""
+    d, plan = _grid(svc, notes=["定位销孔 Φ8H7 与销配作；导套孔 Φ20H7/k6。"])
+    sizes = {r["size"] for r in plan.hole_table}
+    assert "Φ8H7(+0.015/0) 通" in sizes, sizes
+    assert any("Φ8H7(+0.015/0) 与销配作" in n and "Φ20H7(+0.021/0)/k6(+0.015/+0.002)" in n for n in plan.notes)
+    assert not [f for f in check_drawing(plan) if f["rule"] == "D032"]
+    ht = next(o for o in compile_drawing(plan, "x.SLDPRT") if o.op == "hole_table")
+    assert any("Φ8H7(+0.015/0)" in str(r[3]) for r in ht.args["rows"])
+    plan.notes.append("9. 孔 Φ20H12 待核。")
+    bare = [f for f in check_drawing(plan) if f["rule"] == "D032"]
+    assert bare and "Φ20H12" in bare[0]["message"] and bare[0]["severity"] == "warning"

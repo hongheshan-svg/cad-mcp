@@ -48,6 +48,30 @@ def rotate_about(center: Iterable[float], axis: Iterable[float], deg: float) -> 
     return matmul(translate(cx, cy, cz), matmul(r, translate(-cx, -cy, -cz)))
 
 
+def motion_chain(motions, name: str) -> list[str]:
+    """串联运动链，根在前、自身在最后：rides_on 表示本运动整个装在另一个运动的运动件上。
+    motions: {运动名: {..., rides_on?}}。引用不存在或循环引用抛 ValueError。"""
+    chain: list[str] = []
+    while name is not None:
+        if name in chain:
+            raise ValueError(f"rides_on 循环引用：{' → '.join([*reversed(chain), name])}")
+        if name not in motions:
+            raise ValueError(f"运动 {chain[-1]} 的 rides_on 指向不存在的运动 {name}" if chain else f"没有运动 {name}")
+        chain.append(name)
+        name = motions[name].get("rides_on")
+    return chain[::-1]
+
+
+def chain_matrix(motions, name: str, fraction) -> Mat:
+    """运动 name 随动件从比例 0 处到当前位置的 4×4（实例坐标）：根运动在外层，逐级相乘。
+    各级的基准都按上级处于比例 0 时给出；fraction(运动名) → 0..1。"""
+    out = None
+    for link in motion_chain(motions, name):
+        m = motion_matrix(motions[link], fraction(link))
+        out = m if out is None else matmul(out, m)
+    return out
+
+
 def motion_matrix(motion, fraction: float) -> Mat:
     """运动件在行程比例 fraction 处相对比例 0 处的刚体变换（实例坐标）。
     直线运动：沿 axis 平移 travel_mm×fraction；回转运动（kind=rotary）：绕过 center 的 axis 转 angle_deg×fraction。"""

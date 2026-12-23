@@ -1,0 +1,16 @@
+name: ${prefix}_XZTransfer
+part_no: ${prefix}-00
+title: X-Z 取放单元
+components:
+  - {id: base, source: "part:${prefix}_XZBase"}
+  - {id: xbody, source: "part:${prefix}_XUnit", place: {to: base.CS_Origin, offset: [0, 0, "${xz_base_t}"]}}
+  - {id: xplate, source: "part:${prefix}_XEndPlate", place: {to: xbody.CS_X0, rotate: [0, 90, 0]}}
+  - {id: bracket, source: "part:${prefix}_ZBracket", place: {to: xplate.CS_Face}}
+  - {id: zbody, source: "part:${prefix}_ZUnit", place: {align: CS_Mount, to: bracket.CS_Z}}
+  - {id: zplate, source: "part:${prefix}_ZEndPlate", place: {to: zbody.CS_Z0, offset: [0, 0, "-${z_plate_t_mm}"]}}
+  - {id: toolplate, source: "part:${prefix}_ToolPlate", place: {align: CS_Top, to: zplate.CS_Origin}}
+bom_extras:
+  - {source: "lib:${xz_x_screw}", qty: 4, note: 安装板下面拧入 X 缸体}
+  - {source: "lib:${xz_xp_screw}", qty: 4, note: Z 轴连接板固定到 X 端板}
+  - {source: "lib:${xz_zm_screw}", qty: 4, note: 连接板背面拧入 Z 缸体}
+  - {source: "lib:${xz_zp_screw}", qty: 4, note: 末端连接板下面拧入 Z 端板}

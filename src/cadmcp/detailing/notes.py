@@ -265,6 +265,8 @@ def _notes_and_title(spec: DrawingSpec, p: ResolvedPart, sheet: str, scale: floa
     for extra in _dedupe_notes([*review_notes, *mouth_notes, *custom], auto=notes):
         notes.append(f"{n}. {extra}")
         n += 1
+    if spec.fit_deviations:
+        notes = [with_deviations(line) for line in notes]
 
     tb = {
         "name": p.title, "part_no": p.part_no, "material": p.material, "scale": scale_label(scale),
@@ -287,10 +289,17 @@ def tol_text(v: float, code: str) -> str:
     return _t(v, code)
 
 
-_FIT_RE = re.compile(r"Φ(\d+(?:\.\d+)?)((?:[A-Z]{1,2}|[a-z]{1,2})\d{1,2})(?![\d(])")
+_CODE = r"(?:[A-Z]{1,2}|[a-z]{1,2})\d{1,2}"
+_FIT_RE = re.compile(rf"Φ(\d+(?:\.\d+)?)({_CODE})(?![\d(])(?:/({_CODE})(?![\d(]))?")
 
 
 def with_deviations(text: str) -> str:
-    """孔标注等文字中的 Φ60H7 → Φ60H7(+0.030/0)（GB/T 1800.2 查表；表外不变）。"""
+    """孔标注、孔表、技术要求等文字中的配合代号补全极限偏差（GB/T 1800.2 查表；表外不变，由 D032 报出）：
+    Φ60H7 → Φ60H7(+0.030/0)；配合 Φ20H7/k6 → Φ20H7(+0.021/0)/k6(+0.015/+0.002)。"""
     from ..standards import fit_text
-    return _FIT_RE.sub(lambda m: fit_text(float(m.group(1)), m.group(2)), text)
+
+    def full(m):
+        d, first, second = float(m.group(1)), m.group(2), m.group(3)
+        out = fit_text(d, first)
+        return out + "/" + fit_text(d, second).removeprefix(f"Φ{d:g}") if second else out
+    return _FIT_RE.sub(full, text)

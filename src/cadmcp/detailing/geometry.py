@@ -62,7 +62,7 @@ def text_width(s: str, size: float) -> float:
         return _plain_w(s, size)
     main, up, lo, tail = sp
     return (_plain_w(main, size) + DEV_GAP * size + max(_plain_w(up, size * DEV_RATIO), _plain_w(lo, size * DEV_RATIO))
-            + _plain_w(tail, size))
+            + text_width(tail, size))  # 配合 H7(..)/k6(..)：第二组偏差同样叠写
 
 
 def _tw(s: str, size: float = LABEL_H) -> float:

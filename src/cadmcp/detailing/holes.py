@@ -9,6 +9,7 @@ from ..errors import CadError, SPEC_INVALID
 from ..ir.drawing import DrawingSpec
 from ..ir.resolve import ResolvedPart
 from .base import Dim, DrawingPlan, HOLE_FACE_VIEWS, hole_view, vc, VIEW_AXES, _view_box, ViewPlan, vrange
+from .notes import with_deviations
 from .geometry import leader_segments, _seg_box, text_width, _uv_sheet
 from .sheet_space import HOLE_TABLE_MIN, HOLE_TABLE_ORD
 
@@ -142,6 +143,8 @@ def _hole_table(dims: list[Dim], p: ResolvedPart, views: list[ViewPlan], spec: D
                 break
         insts = sorted(h.instances, key=lambda i: (round(vc(i.xyz, ha), 3), round(vc(i.xyz, va), 3)))
         size = re.sub(r"^\d+×", "", h.callout).replace(" 均布", "")
+        if spec.fit_deviations:
+            size = with_deviations(size)
         # A table replaces the individual leaders, including their machining side.
         if (h.cbore or h.csink) and view == HOLE_FACE_VIEWS[h.face][-1]:
             size += "（背面）"

@@ -1,5 +1,5 @@
 ; CadMCP Windows 安装程序（Inno Setup 6）。由 packaging/build.py 调用：
-;   ISCC /DAppVersion=0.0.1 /DSourceDir=<nuitka 输出目录> /DOutputDir=dist /DCompany=... /DIconFile=... /DLicenseFile=... cadmcp.iss
+;   ISCC /DAppVersion=0.0.2 /DSourceDir=<nuitka 输出目录> /DOutputDir=dist /DCompany=... /DIconFile=... /DLicenseFile=... cadmcp.iss
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
