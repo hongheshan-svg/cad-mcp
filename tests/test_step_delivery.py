@@ -50,7 +50,7 @@ def test_serve_step_validator_option_overrides_policy_for_this_process(tmp_path,
 
     def init(service):
         assert service.policy.step_validator_config == validator
-        return SimpleNamespace(run=transports.append)
+        return SimpleNamespace(run=transports.append, _tool_manager=SimpleNamespace(call_tool=None))
 
     monkeypatch.setattr(server, "init", init)
     assert main(["serve", "--stdio", "--policy", str(policy), "--workspace", str(tmp_path / "workspace"),
