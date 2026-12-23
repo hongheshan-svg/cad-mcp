@@ -1,5 +1,18 @@
 # 接口 v1 变更记录
 
+## 1.686.0
+
+- 设计项目 `concept` 的 `custom` 增加可选字段（实验性）：`motions`、`action_points`（格式同模板 `module.yaml`，数值须直接给出），
+  `calcs`（`name`、`kind`、`inputs`、`criteria`、`material`）。计算由程序执行；几何量用 `{part, path}` 或 `{motion}`
+  绑定本机构规格，手填的列为须人确认。
+- `serves[].covers` 可对 custom 引用 `derived.<计算名或运动名>.<结果>`、`check.<计算名>.<结果>`。
+- 项目检查新增：error `calc_failed`，pending `custom_unchecked`、`calc_geometry_unlinked`，warning `custom_calculation`。
+- 逐个工艺量核对：力、扭矩、质量须有不小于它的计算载荷，否则 pending `custom_unchecked` 或 error `calc_load_too_small`；
+  `calcs[].share`（分担数，带来源）按 载荷×分担数 比较并须确认（pending `calc_load_shared`）。行程类量大于运动行程报
+  error `motion_stroke_too_small`，不能判定是行程的长度量保持 pending。强度类计算缺应力或安全系数判据报 pending
+  `calc_strength_missing`。Q235 库内屈服强度按 GB/T 700 厚度分档。
+- 不带新字段的旧 custom 行为不变。
+
 ## 1.685.0
 
 - 发布清单增加 `foreign_files`（去掉 CAD 版次的小写相对路径）：外来件续版后仍按外来件处理，真实目标上须签署。
