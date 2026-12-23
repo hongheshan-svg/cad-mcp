@@ -48,8 +48,6 @@ Name: "autostart"; Description: "开机自动运行（最小化到托盘）"; Gr
 ; 0.1.2 及以前带的 MFC 文件，程序不用
 Type: files; Name: "{app}\mfc140u.dll"
 Type: files; Name: "{app}\win32ui.pyd"
-; 上次升级时让位的旧文件（见 [Code]），没人占用了就删掉
-Type: files; Name: "{app}\*.cadmcp-old*"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; BeforeInstall: MoveLockedFile
@@ -62,11 +60,12 @@ Name: "{group}\卸载 CadMCP"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\CadMCP"; Filename: "{app}\CadMCP.exe"; Tasks: desktopicon
 
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "CadMCP";   ValueData: """{app}\CadMCP.exe"" --minimized"; Flags: uninsdeletevalue; Tasks: autostart
-; 程序自己也会按设置写这个值：没勾安装任务时卸载也要删掉
+; 开机自启由 [Run] 写、程序自己也会按设置写：卸载时删掉
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "CadMCP"; Flags: uninsdeletevalue
 
 [Run]
+; 标准用户输管理员密码安装时，[Registry] 的 HKCU 是管理员的账户：以原来的用户身份写，才对本人生效
+Filename: "{sys}\reg.exe"; Parameters: "add HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v CadMCP /t REG_SZ /d ""\""{app}\CadMCP.exe\"" --minimized"" /f"; Flags: runhidden runasoriginaluser; Tasks: autostart
 Filename: "{app}\CadMCP.exe"; Description: "{cm:LaunchProgram,CadMCP}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
@@ -74,7 +73,21 @@ Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM CadMCP.exe"; Flags: runhidde
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM cadmcp-cli.exe"; Flags: runhidden; RunOnceId: "KillCadMCPCli"
 
 [Code]
-// 旧文件被别的程序加载着时删不掉，但 Windows 允许改名：改名让位，新文件照常写入，旧文件重启后删除。
+// 旧文件被别的程序加载着时替换不了，但 Windows 允许改名：改名让位，新文件照常写入，
+// 旧文件在下次安装或卸载时删除。不要登记“重启后删除”：没重启前再装一次会被 Inno 拦下，要求先重启。
+function IsLocked(const FileName: String): Boolean;
+var
+  Stream: TFileStream;
+begin
+  Result := False;
+  try
+    Stream := TFileStream.Create(FileName, fmOpenReadWrite or fmShareExclusive);
+    Stream.Free;
+  except
+    Result := True;
+  end;
+end;
+
 procedure MoveLockedFile();
 var
   Target, Old: String;
@@ -83,7 +96,7 @@ begin
   Target := ExpandConstant(CurrentFileName);
   if not FileExists(Target) then
     exit;
-  if DeleteFile(Target) then
+  if not IsLocked(Target) then
     exit;
   for I := 1 to 50 do
   begin
@@ -91,14 +104,43 @@ begin
     if not FileExists(Old) then
     begin
       if RenameFile(Target, Old) then
-      begin
-        Log('MoveLockedFile: ' + Target + ' -> ' + Old);
-        if IsAdmin then
-          RestartReplace(Old, '');
-      end
+        Log('MoveLockedFile: ' + Target + ' -> ' + Old)
       else
         Log('MoveLockedFile failed: ' + Target);
       exit;
     end;
   end;
+end;
+
+procedure RemoveOldFiles(const Folder: String);
+var
+  Found: TFindRec;
+begin
+  if not FindFirst(Folder + '\*', Found) then
+    exit;
+  try
+    repeat
+      if (Found.Name <> '.') and (Found.Name <> '..') then
+      begin
+        if (Found.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then
+          RemoveOldFiles(Folder + '\' + Found.Name)
+        else if Pos('.cadmcp-old', Found.Name) > 0 then
+          DeleteFile(Folder + '\' + Found.Name);
+      end;
+    until not FindNext(Found);
+  finally
+    FindClose(Found);
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssInstall then
+    RemoveOldFiles(ExpandConstant('{app}'));
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then
+    RemoveOldFiles(ExpandConstant('{app}'));
 end;

@@ -2,7 +2,7 @@
 
 按 core 目录（安装版默认）写。各工具的参数见工具说明，这里只讲顺序、要交什么、错了怎么改、在哪里停。本文以外的专题里出现而工具列表没有的工具，先用 `cad_find` 找能力库方法（`cad_describe` → `cad_run`）；找不到就是需要“全部工具”模式（桌面程序“设置”页，或 `--tool-profile full`），做不了的检查报告工程师，不能记为通过。
 
-三个签署点只能由工程师完成：需求门、方案门、图纸门。到点就停下，说清要签什么、在哪签：桌面程序“设计审核”页，或命令行 `cadmcp design approve <项目> requirements|concept|drawings --by <姓名>`。不要代签，不要自己运行这条命令。
+三个签署点只能由工程师完成：需求门、方案门、图纸门。到点就停下，说清要签什么、在哪签：桌面程序“设计审核”页，或命令行 `cadmcp design approve <项目> requirements|concept|drawings --by <姓名>`（Windows 安装版写 `cadmcp-cli.exe design approve …`）。不要代签，不要自己运行这条命令。
 
 ## 0 准备
 
@@ -66,7 +66,7 @@
 
 ## 8 建模和出图
 
-`cad_change_begin` 得到 `change_id`。按顺序处理每个 `requests[i]`：`cad_build_checked`，`request` 里放 `change_id` 和该批 `steps`，默认只预检；通过后同样内容加 `dry_run=false` 实际生成，成功后再做下一批。
+`cad_change_begin` 得到 `change_id`。按顺序处理每个 `requests[i]`：`cad_build_checked`，`request` 里放 `change_id` 和该批 `steps`，默认只预检；通过后同样内容加 `dry_run=false` 实际生成，成功后再做下一批。真实 CAD 上每次只交一两步：一次调用太久客户端会报超时，而服务端仍在继续建。报超时后先用 `cad_change_status` 看做到哪一步，不要直接重发。
 
 - 失败时看 `error.hint` 和 `details.rolled_back`，确认已回退再重试。
 - “与设计项目发出的不一致”或“签署已失效”：重新 `cad_project_expand`，必要时重签。

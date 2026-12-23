@@ -178,7 +178,7 @@ def run_gui(argv: list[str]) -> int:
     f_profile = QComboBox()
     f_profile.addItem("常用工具（推荐：约 40 个，其余能力由 AI 按需检索）", "core")
     f_profile.addItem("全部工具（数量很多，占用 AI 客户端大量上下文）", "full")
-    b_token = QPushButton("重新生成访问令牌（旧的 ChatGPT 连接器地址作废）")
+    b_token = QPushButton("重新生成访问令牌（所有客户端要重新接入）")
     b_save = QPushButton("保存设置")
     form.addRow("本机端口", f_port)
     form.addRow("对外域名", f_host)
@@ -352,7 +352,7 @@ def run_gui(argv: list[str]) -> int:
 
     def regen_token():
         from ..gateway.http_auth import new_token
-        if QMessageBox.question(win, "CadMCP", "重新生成后，旧的 ChatGPT 连接器地址立即作废。继续？") != \
+        if QMessageBox.question(win, "CadMCP", "重新生成后，旧地址立即作废：Claude Code、Codex、Antigravity（连接本程序的服务时）和 ChatGPT 都要按“客户端接入”页重新接入。继续？") != \
                 QMessageBox.StandardButton.Yes:
             return
         settings.token = new_token()
@@ -440,6 +440,10 @@ def run_gui(argv: list[str]) -> int:
         win.showMinimized()
     if settings.start_service:  # 窗口先出来，再导入服务代码（要一两秒）
         QTimer.singleShot(50, lambda: (start_service(), refresh()))
+    if (licensing.is_packaged() and "--minimized" not in argv and not provision.detect_solidworks()
+            and provision.unsupported_solidworks()):
+        QMessageBox.warning(win, "CadMCP", "本机的 SolidWorks 版本不在支持范围内（支持 2020–2026），"
+                            "目前只能出预览图，不会生成 SolidWorks 文件。")
     snap = os.environ.get("CADMCP_DESKTOP_SNAPSHOT")  # 界面截图（测试/文档用）：各页存 PNG 后退出
     if snap:
         def shoot():
@@ -458,7 +462,7 @@ def run_gui(argv: list[str]) -> int:
 def _prepare_packaged(argv: list[str]) -> None:
     """安装版命令行入口：类型库缓存放到可写目录；serve / doctor / design 默认用本机的节点配置和工作区。"""
     provision.prepare_com_cache()
-    if len(argv) < 2 or argv[1] not in ("serve", "doctor", "design"):
+    if len(argv) < 2 or argv[1] not in ("serve", "doctor", "design", "learn"):
         return
     if argv[1] == "serve":  # stdio 客户端看不到标准错误，单独记一份
         _setup_logging("cadmcp-serve.log")
@@ -473,13 +477,15 @@ def _prepare_packaged(argv: list[str]) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv if argv is None else argv)
-    if licensing.is_packaged():
-        _prepare_packaged(argv)
     console = licensing.is_packaged() and program_path().stem.lower() == "cadmcp-cli"  # 控制台入口只做命令行
     if console or (len(argv) > 1 and argv[1] in CLI_COMMANDS):  # 客户端以 stdio 启动服务等：走命令行
+        if licensing.is_packaged():
+            _prepare_packaged(argv)
         from ..cli import main as cli_main
         return cli_main(argv[1:])
     try:
+        if licensing.is_packaged():
+            _prepare_packaged(argv)
         return run_gui(argv)
     except Exception as e:  # noqa: BLE001  图形程序没有控制台：不弹窗用户只会看到双击没反应
         logging.getLogger("cadmcp").critical("界面启动失败", exc_info=True)

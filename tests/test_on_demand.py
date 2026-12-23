@@ -69,16 +69,28 @@ def test_failed_start_is_reported_and_retried(station):
     assert "sw2024" not in svc.list_targets()["unavailable"]
 
 
-def test_handshake_failure_goes_to_reconnect_instead_of_another_start(station):
+def test_handshake_failure_goes_to_reconnect_instead_of_another_start(station, monkeypatch):
     create, calls, failures, _ = station
     svc = create()
     failures.append(CadError(TARGET_BUSY, "waiting", details={"stage": "rot_lookup", "pid": 42, "started": "t0"}))
     with pytest.raises(CadError):
         svc.change_begin("P")
     assert "sw2024" in svc.list_targets()["sw_reconnect"]
-    with pytest.raises(CadError, match="not available"):
+    # 原窗口还在：再次使用时去接它，不另启一个
+    monkeypatch.setattr("cadmcp.adapters.solidworks.memory.cad_processes", lambda: {42: "sldworks.exe"})
+    tried = []
+
+    def still_busy(target):
+        tried.append(target)
+        raise CadError(TARGET_BUSY, "SolidWorks is still unavailable")
+
+    monkeypatch.setattr(svc, "reconnect_sw", still_busy)
+    with pytest.raises(CadError, match="still unavailable"):
         svc.change_begin("P")
-    assert len(calls) == 1
+    assert tried == ["sw2024"] and len(calls) == 1
+    # 用户已把它关掉：按首次使用重新启动
+    monkeypatch.setattr("cadmcp.adapters.solidworks.memory.cad_processes", dict)
+    assert svc.change_begin("P")["ok"] and len(calls) == 2 and "sw_reconnect" not in svc.list_targets()
 
 
 def test_default_still_connects_at_startup(station):

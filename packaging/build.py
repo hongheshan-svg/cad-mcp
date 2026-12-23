@@ -48,6 +48,7 @@ def data_args() -> list[str]:
     skill_files = [skill / "SKILL.md", *sorted((skill / "references").glob("*.md")),
                    *sorted((skill / "scripts").glob("*.py"))]
     return ["--include-package-data=cadmcp", "--include-package-data=cadmcp:data/modules/*/sizing.py",
+            "--include-package-data=cadmcp:adapters/freecad/*.py",  # 由 FreeCAD 自带的 Python 按文件运行（STEP 交付复核）
             *(f"--include-data-files={path}={skill_dest}/{path.relative_to(skill).as_posix()}" for path in skill_files)]
 
 

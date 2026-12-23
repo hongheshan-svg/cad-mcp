@@ -231,7 +231,8 @@ def main(argv: list[str] | None = None) -> int:
             ap.error(str(exc))
 
     def make_service():
-        service = CadService.from_config(node_config, policy, workspace, owner=owner)
+        service = CadService.from_config(node_config, policy, workspace, owner=owner,
+                                         on_demand=True)  # 等 SolidWorks 启动要一两分钟，客户端握手会超时
         service.drawing_info_file = info_path()  # 与托盘服务一致：套用桌面程序里设置的图纸信息
         if a.step_validator_config is not None:
             service.policy.step_validator_config = a.step_validator_config.resolve()

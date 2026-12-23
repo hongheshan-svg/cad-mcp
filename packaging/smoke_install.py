@@ -6,9 +6,10 @@ from __future__ import annotations
 import subprocess
 import sys
 import tempfile
+import winreg
 from pathlib import Path
 
-LOCKED = ("msvcp140.dll", "vcruntime140.dll")
+LOCKED = ("msvcp140.dll", "vcruntime140.dll", "shiboken6/msvcp140.dll")  # 含子目录
 HOLD = """
 import ctypes, sys
 from ctypes import wintypes
@@ -25,8 +26,8 @@ sys.stdin.read()
 """
 
 
-def install(setup: Path, app: Path, log: Path) -> None:
-    code = subprocess.run([str(setup), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/TASKS=",
+def install(setup: Path, app: Path, log: Path, tasks: str = "") -> None:
+    code = subprocess.run([str(setup), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", f"/TASKS={tasks}",
                            f"/DIR={app}", f"/LOG={log}"], timeout=600).returncode
     if code:
         print(log.read_text(encoding="utf-8-sig", errors="replace")[-6000:])
@@ -41,7 +42,7 @@ def main() -> None:
         root = Path(folder).resolve()
         app = root / "app"
         install(setup, app, root / "first.log")
-        targets = [app / name for name in LOCKED]
+        targets = [p for name in LOCKED if (p := app / name).is_file()]
         holder = subprocess.Popen([sys.executable, "-c", HOLD, *map(str, targets)], stdin=subprocess.PIPE,
                                   stdout=subprocess.PIPE, text=True, encoding="utf-8")
         try:
@@ -57,13 +58,18 @@ def main() -> None:
             install(setup, app, root / "second.log")
             if holder.poll() is not None:
                 raise SystemExit("覆盖安装关掉了占用文件的其他程序")
-            if not all(t.is_file() for t in targets) or not list(app.glob("msvcp140.dll.cadmcp-old*")):
-                raise SystemExit("被占用的运行库没有换成新文件")
+            for target in (t for t in targets if str(t).lower() in held):
+                if not target.is_file() or not list(target.parent.glob(f"{target.name}.cadmcp-old*")):
+                    raise SystemExit(f"被占用的 {target.name} 没有换成新文件")
         finally:
             holder.stdin.close()
             holder.wait(30)
-        install(setup, app, root / "third.log")
-        if left := [p.name for p in app.glob("*.cadmcp-old*")]:
+        install(setup, app, root / "third.log", "autostart")
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run") as key:
+            command = winreg.QueryValueEx(key, "CadMCP")[0]
+        if command.lower() != f'"{app}\\CadMCP.exe" --minimized'.lower():
+            raise SystemExit(f"开机自启命令不对：{command}")
+        if left := [p.name for p in app.rglob("*.cadmcp-old*")]:
             raise SystemExit(f"没人占用后旧文件没有清掉：{left}")
         subprocess.run([str(app / "cadmcp-cli.exe"), "selftest"], check=True, stdout=subprocess.DEVNULL, timeout=600)
         subprocess.run([str(app / "unins000.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], check=True, timeout=300)

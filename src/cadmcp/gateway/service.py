@@ -285,6 +285,7 @@ class CadService:
         self.targets: dict[str, Target] = {t.id: t for t in (targets or [])}
         self.target_errors: dict[str, str] = {}
         self._pending_sw = {}
+        self._pending_connect = {}  # 等待接回的目标原来的连接方法
         self._on_demand = {}
         self._sw_retry_lock = threading.Lock()
         self.active_target: str | None = next(iter(self.targets), None)
@@ -388,10 +389,23 @@ class CadService:
         tid = tid or (self.sessions[self.current].target_id if self.current else self.active_target)
         if tid in self._on_demand:
             self._connect_on_demand(tid)
+        elif tid in self._pending_sw and tid not in self.targets:
+            self._retry_pending_sw(tid)
         if tid not in self.targets:
             raise CadError(TARGET_UNAVAILABLE, f"target {tid!r} not available",
                            hint=f"available: {[*self.targets, *self._on_demand]}")
         return self.targets[tid]
+
+    def _retry_pending_sw(self, tid: str) -> None:
+        """上次等 SolidWorks 就绪超时：窗口还在就接回原来那个，已经关掉就按首次使用重新启动。"""
+        from ..adapters.solidworks.memory import cad_processes
+
+        if tid in self._pending_connect and "sldworks.exe" not in cad_processes().values():
+            del self._pending_sw[tid]
+            self._on_demand[tid] = self._pending_connect.pop(tid)
+            self._connect_on_demand(tid)
+        else:
+            self.reconnect_sw(tid)
 
     def _connect_on_demand(self, tid: str) -> None:
         """连接登记过的真实 CAD。在调用工具的线程上执行（serve_on_worker 保证与之后的 COM 调用同一线程）。
@@ -407,7 +421,7 @@ class CadService:
                     "part_drawing_frame_left_mm", worker.get("drawing_frame_left_mm", 5.0)),
                     worker.get("drawing_frame_left_mm", 5.0))
                 if tid in self._pending_sw:
-                    del self._on_demand[tid]
+                    self._pending_connect[tid] = self._on_demand.pop(tid)
             self.target_errors[tid] = f"{e.message} {e.hint}" if e.hint else e.message
             logging.getLogger("cadmcp").warning("连接 %s 失败：%s %s", tid, self.target_errors[tid], e.details or "")
             raise

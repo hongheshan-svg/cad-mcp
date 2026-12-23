@@ -30,7 +30,7 @@ def test_settings_roundtrip(cfgdir):
 def test_client_configs_parse(cfgdir):
     s = core.Settings(node_config="D:/cadmcp/node.yaml", client_mode="stdio")
     c = core.client_configs(s)
-    assert c["Claude Code"].startswith("claude mcp add cad") and "CADMCP_NODE_CONFIG=" in c["Claude Code"]
+    assert "claude mcp remove cad" in c["Claude Code"] and c["Claude Code"].splitlines()[-1].startswith("claude mcp add cad") and "CADMCP_NODE_CONFIG=" in c["Claude Code"]
     codex = tomllib.loads(c["Codex"])["mcp_servers"]["cad"]
     assert codex["args"][-4:] == ["serve", "--stdio", "--tool-profile", "core"] and codex["env"]["CADMCP_NODE_CONFIG"] == "D:/cadmcp/node.yaml"
     anti = json.loads(c["Antigravity"].split("\n", 1)[1])["mcpServers"]["cad"]

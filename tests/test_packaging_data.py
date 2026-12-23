@@ -81,6 +81,29 @@ def test_other_programs_do_not_inherit_our_folder_on_path(monkeypatch, tmp_path)
     assert os.environ["PATH"] == path
 
 
+def test_short_names_and_plugin_folders_are_removed_too(monkeypatch, tmp_path):
+    """Nuitka 写进 PATH 的是 8.3 短名；这里用符号链接代替，都要解析到同一目录。"""
+    from cadmcp import program
+
+    own, alias = tmp_path / "CadMCP", tmp_path / "CADMCP~1"
+    own.mkdir()
+    try:
+        alias.symlink_to(own, target_is_directory=True)
+    except OSError:
+        pytest.skip("没有建符号链接的权限")
+    monkeypatch.setenv("PATH", os.pathsep.join((str(alias), str(tmp_path))))
+    monkeypatch.setenv("QT_PLUGIN_PATH", str(alias / "PySide6"))
+    monkeypatch.setenv("CADMCP_TEST_TEXT", "CadMCP")
+    monkeypatch.setattr(program, "program_path", lambda: own / "CadMCP.exe")
+    monkeypatch.setattr(program, "is_packaged", lambda: True)
+    env = program.external_env()
+    assert env["PATH"] == str(tmp_path) and "QT_PLUGIN_PATH" not in env and env["CADMCP_TEST_TEXT"] == "CadMCP"
+
+
+def test_freecad_worker_files_are_packaged():
+    assert "--include-package-data=cadmcp:adapters/freecad/*.py" in build_module()["data_args"]()
+
+
 def test_license_texts_and_notices_ship_with_ocp():
     args = build_module()["license_args"]()
     for name in ("LGPL-2.1.txt", "OCCT_LGPL_EXCEPTION.txt", "FreeImage-FIPL-1.0.txt", "LGPL-3.0.txt", "GPL-3.0.txt", "xlrd.txt"):

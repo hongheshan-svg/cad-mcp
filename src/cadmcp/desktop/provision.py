@@ -5,6 +5,8 @@
 from __future__ import annotations
 
 import logging
+import re
+import shutil
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -34,6 +36,25 @@ def detect_solidworks(registered: Callable[[str], bool] | None = None) -> list[s
             return []
         registered = _registered
     return sorted((year for year, progid in SW_PROGID.items() if registered(progid)), reverse=True)
+
+
+def unsupported_solidworks(registered: Callable[[str], bool] | None = None) -> bool:
+    """本机装了 SolidWorks，但版本不在支持范围内（更新或更旧）。"""
+    if registered is None:
+        if sys.platform != "win32":
+            return False
+        registered = _registered
+    known = set(SW_PROGID.values())
+    return any(registered(p) for n in range(20, 45) if (p := f"SldWorks.Application.{n}") not in known)
+
+
+def _stale_version(text: str, versions: list[str], root: Path, policy: Path) -> bool:
+    """自动生成后没改过、但写的那个版本已经卸载（例如升级了 SolidWorks）。"""
+    found = re.search(r"^    version: '(\d{4})'$", text, re.M)
+    if not found or found[1] in versions:
+        return False
+    plain = "".join(line for line in text.splitlines(True) if not line.startswith("# 本机还注册了"))
+    return plain == node_config_text([found[1]], root, policy)
 
 
 def data_dir() -> Path:
@@ -82,7 +103,8 @@ def ensure_config(settings: Any, *, directory: Path | None = None, root: Path | 
     text = node_config_text(versions, root, policy)
     if not node.exists():
         node.write_text(text, encoding="utf-8")
-    elif versions and read_user_text(node) == node_config_text([], root, policy):
+    elif versions and ((old := read_user_text(node)) == node_config_text([], root, policy)
+                       or _stale_version(old, versions, root, policy)):
         node.write_text(text, encoding="utf-8")
     if settings.node_config != str(node):
         settings.node_config = str(node)
@@ -103,6 +125,14 @@ def prepare_com_cache() -> None:
     cache.mkdir(parents=True, exist_ok=True)
     win32com.__gen_path__ = str(cache)
     win32com.gen_py.__path__ = [str(cache)]
-    from win32com.client import gencache  # noqa: PLC0415
+    try:
+        from win32com.client import gencache  # noqa: PLC0415
+    except Exception:  # noqa: BLE001  索引文件写到一半被中断会损坏，pywin32 自己不处理：清掉重新生成
+        log.warning("类型库缓存损坏，已清空重建", exc_info=True)
+        shutil.rmtree(cache, ignore_errors=True)
+        cache.mkdir(parents=True, exist_ok=True)
+        for name in [n for n in sys.modules if n == "win32com.client" or n.startswith("win32com.client.")]:
+            del sys.modules[name]
+        from win32com.client import gencache  # noqa: PLC0415
 
     gencache.is_readonly = False

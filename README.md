@@ -64,7 +64,7 @@ uv run cadmcp doctor      # 查看可用目标（默认两个模拟目标：mock
 [mcp_servers.cad]
 command = "uv"
 args = ["run", "--project", "/path/to/cad-mcp", "cadmcp", "serve", "--stdio"]
-tool_timeout_sec = 300
+tool_timeout_sec = 900
 ```
 
 日常出图可在 `serve --stdio` 后加 `--tool-profile drawing`，只加载建模、装配、工程图和审图等常用工具的目录。
@@ -81,7 +81,7 @@ Windows 实机（SolidWorks）上让 Codex 自己完成部署、批量出图验�
 
 ### 接入 Google Antigravity
 
-把 [`config/antigravity.mcp_config.example.json`](config/antigravity.mcp_config.example.json) 合并到 `~/.gemini/config/mcp_config.json`（全部项目）或仓库内 `.agents/mcp_config.json`（仅本项目），`/path/to/cad-mcp` 换成仓库路径（Windows 写 `D:/cad-mcp`），`CADMCP_NODE_CONFIG` 指向节点配置（只用模拟目标时可删掉）。`timeoutSeconds` 设为 300：Antigravity 默认单次工具调用只等 3 分钟，SolidWorks 出图可能超时。Antigravity 会自动发现仓库的 `.agents/skills/mechanical-drawing`，它指向同一份出图工作流；不读技能文件的客户端可调用只读工具 `cad_get_workflow` 获取。
+把 [`config/antigravity.mcp_config.example.json`](config/antigravity.mcp_config.example.json) 合并到 `~/.gemini/config/mcp_config.json`（全部项目）或仓库内 `.agents/mcp_config.json`（仅本项目），`/path/to/cad-mcp` 换成仓库路径（Windows 写 `D:/cad-mcp`），`CADMCP_NODE_CONFIG` 指向节点配置（只用模拟目标时可删掉）。`timeoutSeconds` 设为 900：Antigravity 默认单次工具调用只等 3 分钟，SolidWorks 出图可能超时。Antigravity 会自动发现仓库的 `.agents/skills/mechanical-drawing`，它指向同一份出图工作流；不读技能文件的客户端可调用只读工具 `cad_get_workflow` 获取。
 
 ### 安装包（托盘常驻）
 

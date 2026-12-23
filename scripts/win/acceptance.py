@@ -496,7 +496,8 @@ class Run:
         print(f"\n结论：{ev.data['verdict']}" + ("" if ev.data.get("real_cad") else "（模拟运行，不算真机验收）"))
         if ev.data.get("stopped"):
             print(f"停在：{ev.data['stopped']}\n现场保留：设计项目 {self.project}、工作区和 CAD 窗口都没有清理。")
-            if not ev.data.get("release"):
+            if any(s["tool"] == "cad_project_begin" and s["status"] == "ok" for s in ev.data["steps"]) and not ev.data.get("release") \
+                    or self.args.resume and not ev.data.get("release"):
                 print(f"处理完后可续做：命令和参数照旧，末尾加 --resume {self.project}")
         print(f"证据文件夹：{ev.folder}")
         return ev.data["verdict"]
@@ -514,6 +515,13 @@ def _leaf(exc: BaseException) -> BaseException:
     while isinstance(exc, BaseExceptionGroup):
         exc = exc.exceptions[0]
     return exc
+
+
+def bypass_proxy() -> None:
+    """服务就在本机。系统或环境里设了代理时，127.0.0.1 也会被送去代理而连不上。"""
+    for key in ("NO_PROXY", "no_proxy"):
+        hosts = [h for h in os.environ.get(key, "").split(",") if h.strip()]
+        os.environ[key] = ",".join(dict.fromkeys([*hosts, "127.0.0.1", "localhost"]))
 
 
 def parse(argv: list[str] | None = None) -> argparse.Namespace:
@@ -538,6 +546,7 @@ def main(argv: list[str] | None = None, pause: Callable[[str], str] = input) -> 
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
+    bypass_proxy()
     run = Run(parse(argv), pause)
     return {PASS: 0, FAIL: 1, OPEN: 2}[anyio.run(run.run)]
 

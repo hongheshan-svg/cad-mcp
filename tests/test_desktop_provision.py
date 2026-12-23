@@ -111,3 +111,23 @@ def test_console_entry_never_opens_the_window(monkeypatch, tmp_path):
     monkeypatch.setattr(app, "program_path", lambda: tmp_path / "CadMCP.exe")
     app.main(["CadMCP", "--minimized"])
     assert calls == [["--help"], "gui"]
+
+
+def test_upgraded_solidworks_updates_an_untouched_config(tmp_path):
+    from types import SimpleNamespace
+
+    settings = SimpleNamespace(node_config="", save=lambda: None)
+    run = lambda versions: provision.ensure_config(settings, directory=tmp_path, root=tmp_path / "data", versions=versions)  # noqa: E731
+    node = run(["2024", "2023"])
+    run(["2025", "2024"])
+    assert "version: '2024'" in node.read_text(encoding="utf-8")  # 旧版还在：可能是用户的选择
+    run(["2025"])
+    assert "version: '2025'" in node.read_text(encoding="utf-8")
+    node.write_text(node.read_text(encoding="utf-8") + "# 我的备注\n", encoding="utf-8")
+    run(["2026"])
+    assert "version: '2025'" in node.read_text(encoding="utf-8")
+
+
+def test_unsupported_solidworks_is_recognised():
+    assert provision.unsupported_solidworks(lambda p: p == "SldWorks.Application.35")
+    assert not provision.unsupported_solidworks(lambda p: p == "SldWorks.Application.32")

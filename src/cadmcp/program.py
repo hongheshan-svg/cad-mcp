@@ -25,6 +25,11 @@ def program_path() -> Path:
     return Path(os.readlink("/proc/self/exe"))
 
 
+def cli_name() -> str:
+    """给人看的命令名。Windows 安装目录里 cadmcp 会被解析成图形程序 CadMCP.exe，签署问答要用控制台版本。"""
+    return "cadmcp-cli.exe" if sys.platform == "win32" and is_packaged() else "cadmcp"
+
+
 def step_worker_command() -> list[str]:
     """几何检查子进程的命令：从标准输入收请求，结果写标准输出。"""
     if not is_packaged():
@@ -40,12 +45,15 @@ def external_env() -> dict[str, str]:
     env = dict(os.environ)
     if not is_packaged():
         return env
-    own = os.path.normcase(os.path.abspath(program_path().parent))
+    # realpath 会展开 8.3 短名：Nuitka 放进 PATH 的是 C:\\PROGRA~1\\CadMCP 这种写法
+    real = lambda p: os.path.normcase(os.path.realpath(p))  # noqa: E731
+    own = real(program_path().parent)
 
     def ours(entry: str) -> bool:
-        path = os.path.normcase(os.path.abspath(entry.strip('"'))) if entry else ""
+        entry = entry.strip('"')
+        path = real(entry) if os.path.isabs(entry) else ""
         return path == own or path.startswith(own + os.sep)
 
     for key in [k for k in env if k.upper() == "PATH"]:
         env[key] = os.pathsep.join(entry for entry in env[key].split(os.pathsep) if not ours(entry))
-    return env
+    return {k: v for k, v in env.items() if not ours(v)}  # Qt 插件目录等单个路径的变量

@@ -1151,3 +1151,55 @@ def test_authorized_idle_exit_only_after_failed_cleanup(monkeypatch, case):
     assert (ad.sw is None) == (case in {"idle", "disconnect"})
     if events:
         assert events[-1] == "closed"
+
+
+def test_factory_drawing_template_matches_the_planned_sheet(tmp_path, monkeypatch):
+    """默认模板是别的图幅的国标模板时换成同一套里对应的；纵向 A4 另套本机自带的纵向图框。"""
+    from types import SimpleNamespace
+    from cadmcp.adapters.solidworks.executor import drawing_template, stock_sheet_format
+
+    monkeypatch.setenv("ProgramData", str(tmp_path))
+    release = tmp_path / "SolidWorks" / "SOLIDWORKS 2024"
+    folder = release / "templates"
+    folder.mkdir(parents=True)
+    for name in ("gb_a3.drwdot", "gb_a4.drwdot"):
+        (folder / name).touch()
+    a3, a4 = str(folder / "gb_a3.drwdot"), str(folder / "gb_a4.drwdot")
+    api = SimpleNamespace(swDefaultTemplateDrawing=1, swFileLocationsSheetFormat=2)
+
+    def sw(default, formats=""):
+        return SimpleNamespace(GetUserPreferenceStringValue=lambda key: default if key == 1 else formats,
+                               RevisionNumber=lambda: "32.5.0")
+
+    assert drawing_template(sw(a4), api, {}, "A3", "A3") == a3
+    assert drawing_template(sw(a3), api, {}, "A4", "A4") == a4
+    assert drawing_template(sw(""), api, {}, "A4", "A4") == a4
+    assert drawing_template(sw("D:/公司/图框.drwdot"), api, {}, "A3", "A3") == "D:/公司/图框.drwdot"
+    assert stock_sheet_format(sw(a4), api, {}, "A4", a4) is None
+    for language in ("english", "chinese-simplified"):
+        (release / "lang" / language / "sheetformat").mkdir(parents=True)
+        (release / "lang" / language / "sheetformat" / "a4 - gb.slddrt").touch()
+    found = stock_sheet_format(sw(a4), api, {}, "A4", a4)
+    assert found == str(release / "lang" / "chinese-simplified" / "sheetformat" / "a4 - gb.slddrt")
+    assert stock_sheet_format(sw(a4), api, {}, "A4_landscape", a4) is None
+    assert stock_sheet_format(sw(a4), api, {"drawing_A4": a4}, "A4", a4) is None
+    assert stock_sheet_format(sw(a4), api, {"sheet_format_A4": "mine"}, "A4", a4) == "mine"
+
+
+def test_own_desktop_is_used_after_startup_completes(monkeypatch):
+    import time
+    from cadmcp.adapters.solidworks import adapter
+
+    states = [False, RuntimeError("busy"), False, True]
+
+    class App:
+        @property
+        def StartupProcessCompleted(self):
+            value = states.pop(0)
+            if isinstance(value, Exception):
+                raise value
+            return value
+
+    monkeypatch.setattr(time, "sleep", lambda _: None)
+    adapter._wait_started(App())
+    assert not states

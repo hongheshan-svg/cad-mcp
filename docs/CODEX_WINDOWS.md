@@ -104,7 +104,7 @@ git switch main
    args = ["run", "--project", "D:/cad-mcp", "cadmcp", "serve", "--stdio"]
    env = { CADMCP_NODE_CONFIG = "D:/cadmcp/node.yaml" }
    startup_timeout_sec = 60
-   tool_timeout_sec = 600        # SolidWorks 建模/出图单步可能较慢
+   tool_timeout_sec = 900        # SolidWorks 建模/出图单步可能较慢
    ```
 2. 提示人：**重启 Codex**（MCP 配置在启动时加载），重启后 `codex mcp list` 应能看到 `cad`。
 3. 重启后的新会话里用这段提示词：

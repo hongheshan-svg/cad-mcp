@@ -114,14 +114,18 @@ def local_url(settings: Settings) -> str:
     return f"http://127.0.0.1:{int(settings.port)}/mcp/{settings.token}"
 
 
+# 同名的不能重复添加：换接入方式或令牌后要先删旧的
+_REPLACE = "# 以前接入过的先运行：claude mcp remove cad --scope user\n"
+
+
 def _http_configs(settings: Settings) -> dict[str, str]:
     url = local_url(settings)
     note = "（连托盘程序里的服务：CadMCP 须在运行、服务已启动；地址含令牌，不要外传）"
-    claude = f"# {note}\nclaude mcp add --transport http --scope user cad {url}"
-    codex = (f"# 追加到 ~/.codex/config.toml {note}\n[mcp_servers.cad]\n"
-             f"url = {json.dumps(url)}\nstartup_timeout_sec = 60\ntool_timeout_sec = 300\n")
+    claude = f"# {note}\n{_REPLACE}claude mcp add --transport http --scope user cad {url}"
+    codex = (f"# 写进 ~/.codex/config.toml，已有 [mcp_servers.cad] 段就整段替换 {note}\n[mcp_servers.cad]\n"
+             f"url = {json.dumps(url)}\nstartup_timeout_sec = 60\ntool_timeout_sec = 900\n")
     antigravity = (f"// 合并到 ~/.gemini/config/mcp_config.json {note}\n"
-                   + json.dumps({"mcpServers": {"cad": {"serverUrl": url, "timeoutSeconds": 300}}}, ensure_ascii=False, indent=2))
+                   + json.dumps({"mcpServers": {"cad": {"serverUrl": url, "timeoutSeconds": 900}}}, ensure_ascii=False, indent=2))
     return {"Claude Code": claude, "Codex": codex, "Antigravity": antigravity}
 
 
@@ -132,14 +136,14 @@ def client_configs(settings: Settings) -> dict[str, str]:
     cmd = stdio_command(settings)
     env = _env(settings)
     q = lambda a: f'"{a}"' if " " in a else a  # noqa: E731
-    claude = "claude mcp add cad --scope user " + "".join(f"-e {k}={q(v)} " for k, v in env.items()) + \
+    claude = _REPLACE + "claude mcp add cad --scope user " + "".join(f"-e {k}={q(v)} " for k, v in env.items()) + \
         "-- " + " ".join(q(a) for a in cmd)
     toml_args = ", ".join(json.dumps(a, ensure_ascii=False) for a in cmd[1:])
-    codex = ("# 追加到 ~/.codex/config.toml\n[mcp_servers.cad]\n"
+    codex = ("# 写进 ~/.codex/config.toml，已有 [mcp_servers.cad] 段就整段替换\n[mcp_servers.cad]\n"
              f"command = {json.dumps(cmd[0], ensure_ascii=False)}\nargs = [{toml_args}]\n"
              + (f"env = {{ {', '.join(f'{k} = {json.dumps(v, ensure_ascii=False)}' for k, v in env.items())} }}\n" if env else "")
-             + "startup_timeout_sec = 60\ntool_timeout_sec = 300\n")
-    anti = {"command": cmd[0], "args": cmd[1:], **({"env": env} if env else {}), "timeoutSeconds": 300}
+             + "startup_timeout_sec = 60\ntool_timeout_sec = 900\n")
+    anti = {"command": cmd[0], "args": cmd[1:], **({"env": env} if env else {}), "timeoutSeconds": 900}
     antigravity = "// 合并到 ~/.gemini/config/mcp_config.json\n" + \
         json.dumps({"mcpServers": {"cad": anti}}, ensure_ascii=False, indent=2)
     return {"Claude Code": claude, "Codex": codex, "Antigravity": antigravity, "ChatGPT": _chatgpt_config(settings)}

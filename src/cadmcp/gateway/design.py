@@ -20,6 +20,7 @@ from ..design.store import Project, design_root, project_dir
 from ..design.suggest import suggest
 from ..errors import CHECKS_NOT_PASSED, DOC_NOT_FOUND, POLICY_DENIED, SPEC_INVALID, CadError
 from ..ir.common import Strict
+from ..program import cli_name
 from ..ir import AssemblySpec, DrawingSpec, PartSpec
 from ..registry.model import digest
 
@@ -169,7 +170,7 @@ def cad_project_get(project: str,
     for gate in ("requirements", "concept"):
         if gates[gate]["status"] != "valid" and records[gate] and not approval.blockers(findings, gate) \
                 and (gate == "requirements" or gates["requirements"]["status"] == "valid"):
-            todo.append(f"请工程师在命令行运行 cadmcp design approve {project} {gate} --by <姓名>")
+            todo.append(f"请工程师在桌面程序“设计审核”页签署（或命令行：{cli_name()} design approve {project} {gate} --by <姓名>）")
     to_confirm = _to_confirm(current, findings, "concept" if records["concept"] else "requirements")
     if to_confirm["count"] > confirm.MAX_CONFIRM:
         todo.insert(0, f"须逐条确认的未决项 {to_confirm['count']} 条，超过 {confirm.MAX_CONFIRM} 条会拒签，先改方案")
@@ -283,7 +284,7 @@ def cad_project_expand(project: str, instance: str | None = None, trial: bool = 
     if not trial:
         if gate["status"] != "valid":
             raise CadError(POLICY_DENIED, "concept 门未签署或已失效，不能展开正式规格",
-                           hint="请工程师运行 cadmcp design approve；仅试算传 trial=true", details={"gate": gate})
+                           hint="请工程师在桌面程序“设计审核”页签署；仅试算传 trial=true", details={"gate": gate})
         if found := approval.blockers(findings, "concept"):
             raise CadError(CHECKS_NOT_PASSED, "项目检查未通过", details={"findings": found})
     record = current.get("concept")

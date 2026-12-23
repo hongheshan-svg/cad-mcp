@@ -20,6 +20,7 @@ from ..design.expand import expand_instance, mark_of
 from ..design.store import Project, project_dir
 from .. import platform_files
 from ..errors import CHECKS_NOT_PASSED, SPEC_INVALID, CadError
+from ..program import cli_name
 from ..registry.model import digest
 
 GATE = "interference_clear"
@@ -496,7 +497,7 @@ def prepare(svc, s, adapter, views: dict[Path, list[Path]], change_note: str | N
         out.append(dict(
             project=name, directory=str(project.path), required=value["required"], problems=value["problems"],
             files=[str(project.path / v["file"]) for d in value["drawings"] for v in d["views"]],
-            sign=f"请工程师本人在桌面程序“设计审核”页，或命令行运行 cadmcp design approve {name} drawings --by 姓名"))
+            sign=f"请工程师本人在桌面程序“设计审核”页，或命令行运行 {cli_name()} design approve {name} drawings --by 姓名"))
     return out
 
 

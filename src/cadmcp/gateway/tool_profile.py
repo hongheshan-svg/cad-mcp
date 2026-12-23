@@ -46,7 +46,7 @@ _CORE_INSTRUCTIONS = """CAD-MCP 根据设计规格 (spec) 驱动目标 CAD 生�
 从产品和工艺文件做设计是主流程，开始前先读 cad_get_workflow(topics=["main-flow"])：cad_project_begin → cad_project_get →
 cad_project_put 需求、工位、方案、布置（layout）→ cad_project_check → cad_project_expand → cad_change_begin →
 cad_build_checked → 校验和 cad_check_interference → cad_prepare_review → 工程师签图纸门 → cad_change_commit。
-需求门、方案门、图纸门只能由工程师签（“设计审核”页或命令行 cadmcp design approve），不要代签。
+需求门、方案门、图纸门只能由工程师签（桌面程序“设计审核”页），不要代签。
 单独建模出图：cad_get_conventions、cad_list_targets、cad_get_capabilities → cad_change_begin →
 cad_build_part / cad_build_assembly / cad_build_drawing（spec 字段先用 cad_describe('data/part-spec') 等读取）→
 cad_validate、cad_check_interference、cad_verify_drawing → cad_change_commit。

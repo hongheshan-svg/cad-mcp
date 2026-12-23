@@ -115,9 +115,34 @@ def drawing_template(sw, constants, templates, sheet, key):
     if configured:
         return configured
     default = preference(constants.swDefaultTemplateDrawing) if preference is not None else ""
-    if sheet in ("A0", "A1", "A2", "A3") and key in (sheet, sheet+"_landscape"):
-        return _installed_template(default, f"gb_{sheet.lower()}.drwdot")
+    # 出厂 gb_a4 是横向；纵向 A4 只借它新建，再由 stock_sheet_format 换成纵向图框。
+    if key == sheet or key == sheet+"_landscape":
+        gb = f"gb_{sheet.lower()}.drwdot"
+        if isinstance(default, str) and default and (stem := re.fullmatch(r"gb_a[0-4]", Path(default).stem, re.I)):
+            sibling = Path(default).with_name(gb)  # 默认模板是别的图幅的国标模板
+            if stem[0].lower() != Path(gb).stem and sibling.is_file():
+                return str(sibling)
+        revision = getattr(sw, "RevisionNumber", None)
+        return _installed_template(default, gb, revision=revision() if not default and callable(revision) else None)
     return default
+
+
+def stock_sheet_format(sw, constants, templates, key, template) -> str | None:
+    """图框文件：优先用配置的；纵向 A4 没配置又用着出厂国标模板（横向）时，找本机自带的 a4 - gb.slddrt。"""
+    if configured := templates.get(f"sheet_format_{key}"):
+        return configured
+    if key != "A4" or not isinstance(template, str) or Path(template).stem.casefold() != "gb_a4":
+        return None
+    if any(templates.get(f"drawing_{k}") for k in ("A4", key)):  # 用户指定的模板照用，不合适时由尺寸检查报出来
+        return None
+    preference = getattr(sw, "GetUserPreferenceStringValue", None)
+    location = getattr(constants, "swFileLocationsSheetFormat", None)
+    folders = []
+    if preference is not None and location is not None:
+        folders = [Path(p) for p in str(preference(location) or "").split(";") if p.strip()]
+    root = Path(template).parent.parent
+    folders += sorted((root / "lang").glob("*/sheetformat"), key=lambda p: p.parent.name.casefold() != "chinese-simplified")
+    return next((str(p) for folder in folders if (p := folder / "a4 - gb.slddrt").is_file()), None)
 
 
 def drawing_sheets_in_order(drawing, *, view_groups=None):
@@ -2680,7 +2705,7 @@ class SwExecutor:
             sh.SetProperties2(int(paper), int(format_), scale1, scale2, projection == "first_angle", paper_w, paper_h,
                               bool(same_properties))
         num, den = (scale, 1) if scale >= 1 else (1, 1 / scale)
-        if sheet_format := self.templates.get(f"sheet_format_{key}"):
+        if sheet_format := stock_sheet_format(self.sw, self.c, self.templates, key, tpl):
             from .sheet_format import apply
 
             self.gb_sheet_format = apply(self, sheet_format, sh, width, height, projection, num, den)

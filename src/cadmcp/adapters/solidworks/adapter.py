@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import math
 import os
 import shutil
@@ -64,6 +65,21 @@ def _api_library(version: str):
     from win32com.client import gencache  # type: ignore[import-not-found]
 
     return gencache.EnsureModule(SW_API_TYPELIB, 0, SW_REVISION[version], 0, bForDemand=False)
+
+
+def _wait_started(app, timeout=120.):
+    """本程序启动的 SolidWorks：登记完接口时插件和界面可能还没加载完，这时新建文件会失败。读不到就不等。"""
+    import time
+
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            if getattr(app, "StartupProcessCompleted", True) is not False:
+                return
+        except Exception:  # noqa: BLE001  加载期间会拒绝调用
+            pass
+        time.sleep(.5)
+    logging.getLogger("cadmcp").warning("SolidWorks 启动 %.0f 秒后仍未报告加载完成，继续执行", timeout)
 
 
 def _desktop_started(pid):
@@ -684,6 +700,7 @@ class SolidWorksAdapter(CadAdapter):
                 raise CadError(TARGET_BUSY, "SolidWorks desktop changed during connection")
             if not existing:
                 app.Visible = self.visible
+                _wait_started(app)
         self._desktop_binding = dict(pid=pid, route=route, recovery=False) if existing or self.visible else None
         self.revision = rev
         self.sw = dispatch
@@ -1217,14 +1234,14 @@ class SolidWorksAdapter(CadAdapter):
 
     def measure_drawing_frame_left(self, sheet, size_mm, projection):
         from ...ir.drawing import sheet_template_key
-        from .executor import drawing_template
+        from .executor import drawing_template, stock_sheet_format
         from .table_layout import _sheet_format_lines, sheet_frame_left_mm
 
         if self.sw is None and self.memory_hard_limit_mb:
             self._recycle_if_needed()
         key = sheet_template_key(sheet, size_mm)
         template = drawing_template(self.sw, self.constants, self.templates, sheet, key)
-        sheet_format = self.templates.get(f"sheet_format_{key}")
+        sheet_format = stock_sheet_format(self.sw, self.constants, self.templates, key, template)
         fingerprints = []
         for name in (template, sheet_format):
             if isinstance(name, str) and name and Path(name).is_file():
