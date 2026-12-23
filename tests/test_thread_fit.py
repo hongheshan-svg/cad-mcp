@@ -4,6 +4,7 @@ from pydantic import ValidationError
 
 from cadmcp.gateway.server import init
 from cadmcp.thread_fit import ThreadFit, ThreadWall, screen_thread_fit, screen_thread_wall
+import retired_entries as retired
 
 
 def data(**changes):
@@ -138,7 +139,7 @@ def test_wall_requires_matched_evidence(evidence):
 
 
 def test_mcp(svc):
-    server = init(svc)
+    server = retired.init(svc)
 
     async def run():
         tool = next(t for t in await server.list_tools() if t.name == "cad_screen_thread_fit")

@@ -6,12 +6,10 @@ from pathlib import Path
 from xml.etree.ElementTree import ParseError
 from zipfile import BadZipFile
 
-from pydantic import TypeAdapter
 
 from ..changeset import _sha256
 from ..errors import CadError, CHECKS_NOT_PASSED, DOC_NOT_FOUND, SPEC_INVALID
 from ..station_input import compile_station_input, read_slides
-from ..station_support import ExportedOccurrence, plan_supports
 from .thread_review import _source_path
 
 
@@ -308,12 +306,6 @@ def channel_installation(policy, design, ref):
     scene = _installed_joint(policy, ref, review)
     scene["registration"]["native_files_checked"] = scene.pop("native_files_checked")
     return scene
-
-
-def blind_fastening(policy, request):
-    from ..blind_fastening import plan_blind_fastening
-
-    return _installed_joint(policy, request, plan_blind_fastening)
 
 
 def _installed_joint(policy, request, review):
@@ -657,30 +649,6 @@ def feed_seat(policy, request):
         raise CadError(CHECKS_NOT_PASSED, str(exc)) from exc
 
 
-def jaw_family(policy, request):
-    from ..jaw_family import compare_jaws
-    from ..learn.step_leaf import _measure
-    from ..learn.step_pair import _read
-
-    try:
-        base = request.common
-        solids, shapes, products = [], {}, {}
-        _measure(3, _part_export(policy, base.drive), _capture=solids)
-        for key, item in base.pickup.products.items():
-            source = item.source
-            data = _part_export(policy, source)
-            if source.sha256 not in shapes:
-                shapes[source.sha256] = _read(data)
-            products[key] = shapes[source.sha256]
-        return compare_jaws(request, solids, products, load_scene=lambda route: _jaw_scene(policy, route),
-                            load_proxy=lambda ref: _feed_proxy(policy, ref))
-    except ImportError as exc:
-        from ..errors import CAPABILITY_UNSUPPORTED
-        raise CadError(CAPABILITY_UNSUPPORTED, "STEP inspection requires Open CASCADE") from exc
-    except (ValueError, RuntimeError, KeyError, TypeError, IndexError, ArithmeticError) as exc:
-        raise CadError(CHECKS_NOT_PASSED, str(exc)) from exc
-
-
 def parallel_jaws(policy, request):
     from ..jaw_fit import design_jaws, verify_jaws
     from ..learn.step_leaf import _measure
@@ -841,30 +809,6 @@ def adjustable_plate(policy, request, export_step, *, installation=None, access=
         raise CadError(SPEC_INVALID, str(exc)) from exc
 
 
-def slot_fixture(policy, request, fixture, export_step):
-    from ..learn.fastener_step import measure_fastener
-    from ..learn.step_shoulders import _LIMIT
-    from ..slot_fixture import plan_fixture
-
-    try:
-        ref = fixture.sample
-        data = _bytes(_source_path(policy, ref.file, (".step", ".stp")), _LIMIT, ref.sha256)
-        result = plan_fixture(request, fixture, measure_fastener(data))
-        if export_step and result["trial_steps"]:
-            from ..learn.slot_fixture import export_fixture
-
-            result["trial_step"] = export_fixture(request, fixture, result, data)
-        return result
-    except OSError as exc:
-        raise CadError(DOC_NOT_FOUND, "cannot read hex sample") from exc
-    except ImportError as exc:
-        from ..errors import CAPABILITY_UNSUPPORTED
-
-        raise CadError(CAPABILITY_UNSUPPORTED, "requires offline STEP geometry support") from exc
-    except (ValueError, RuntimeError, ArithmeticError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
 def ring_plate(policy, request, *, reopened=None):
     from ..catalogs.fastener import CatalogRequest, plan_catalog, read_catalog
     from ..mate_plate import MateRequest, plan_mate
@@ -915,26 +859,6 @@ def ring_plate(policy, request, *, reopened=None):
         from ..errors import CAPABILITY_UNSUPPORTED
         raise CadError(CAPABILITY_UNSUPPORTED, "plate STEP verification requires offline geometry support") from exc
     except (ValueError, KeyError, IndexError, TypeError, RuntimeError, ArithmeticError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-def check_drive_contact(policy, request, contact, result):
-    from ..learn.step_scene import _StepSources
-    from ..learn.slide_contact import assess_contact
-
-    export = contact.export
-    native = _source_path(policy, export.native, (".sldprt",))
-    step = _source_path(policy, export.step, (".step", ".stp"))
-    try:
-        _check(_sha256(native) == export.native_sha256, "native drive contact part changed")
-        solid = _StepSources()[step, export.sha256]
-        result["contact"] = assess_contact(request, contact, result, solid)
-    except ImportError as exc:
-        from ..errors import CAPABILITY_UNSUPPORTED
-        raise CadError(CAPABILITY_UNSUPPORTED, "requires offline STEP geometry support") from exc
-    except OSError as exc:
-        raise CadError(DOC_NOT_FOUND, "cannot read drive contact geometry") from exc
-    except (ValueError, RuntimeError, OverflowError) as exc:
         raise CadError(SPEC_INVALID, str(exc)) from exc
 
 
@@ -1517,55 +1441,4 @@ def intake(policy, product, process, snapshot, request):
     except OSError as exc:
         raise CadError(DOC_NOT_FOUND, "cannot read station source") from exc
     except (ValueError, TypeError, RuntimeError, ParseError, BadZipFile, OverflowError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-def station_supports(policy, product, process, snapshot, request, exports, batch, slide=None):
-    report = intake(policy, product, process, snapshot, request)
-    manifest = _source_path(policy, exports, (".json",))
-    try:
-        rows = TypeAdapter(list[ExportedOccurrence]).validate_json(
-            _bytes(manifest, 4 << 20, batch.export_sha256))
-        if len(rows) > 2048:
-            raise ValueError("oversized export list")
-        selected = {name for t in batch.tasks for name in t.alternatives}
-        paths = {}
-        for row in rows:
-            if row.name not in selected:
-                continue
-            if any(ch in row.step for ch in ("/", "\\", ":")):
-                raise ValueError("expected sibling STEP file name")
-            path = _source_path(policy, str(manifest.parent / row.step), (".step", ".stp"))
-            if path.parent != manifest.parent:
-                raise ValueError("expected STEP in export folder")
-            paths[row.name] = path
-        result = plan_supports(request.project, report, rows, paths, batch)
-        if slide:
-            from ..learn.rest_slide import plan_slide
-            from ..learn.step_scene import _StepSources
-
-            sources, solids = _StepSources(), []
-            for item in (slide.block, slide.rail):
-                native = _source_path(policy, item.native, (".sldprt",))
-                step = _source_path(policy, item.step, (".step", ".stp"))
-                _check(_sha256(native) == item.native_sha256, "slide source digest changed")
-                solids.append(sources[step, item.sha256])
-            result["slide"] = plan_slide(request.project, result, slide, *solids)
-            if slide.fixings and result["slide"]["assemblies"]:
-                from ..learn.slide_service import assess_removal
-
-                error = slide.refit.relative_x_error_mm if slide.refit else 0.
-                result["slide"]["removal"] = assess_removal(result, paths, x_error=error)
-                if slide.refit:
-                    from ..learn.slide_refit import refit_seat
-
-                    result["slide"]["refit"] = refit_seat(request.project, report, rows, paths, batch,
-                                                         slide, solids, result)
-        return dict(ok=True, **result)
-    except ImportError as exc:
-        from ..errors import CAPABILITY_UNSUPPORTED
-        raise CadError(CAPABILITY_UNSUPPORTED, "requires offline STEP geometry support") from exc
-    except OSError as exc:
-        raise CadError(DOC_NOT_FOUND, "cannot read support geometry source") from exc
-    except (ValueError, TypeError, RuntimeError, OverflowError) as exc:
         raise CadError(SPEC_INVALID, str(exc)) from exc

@@ -7,6 +7,7 @@ from cadmcp.adapters.solidworks.executor import OpFailed
 from cadmcp.gateway import server
 from cadmcp.ir import DrawingSpec
 from inspection_stand import project
+import retired_entries as retired
 
 
 def test_title_replay_skips_unlinked_geometry_but_preserves_duplicate_candidates(monkeypatch):
@@ -56,7 +57,7 @@ def test_brief_and_batch_stamp_assembly_and_parts_before_scheduling(svc, monkeyp
     template.drawing.title_block["designer"] = "historical"
     jobs[0].drawing.title_block["designer"] = "CADMCP"
     del jobs[1].drawing.title_block["designer"]
-    result = server.cad_compile_project_brief(request, jobs, template)
+    result = retired.cad_compile_project_brief(request, jobs, template)
     assert result["ok"] and result["assembly_drawing"]["title_block"]["designer"] == "AI"
     assert all(row["drawing"]["title_block"]["designer"] == "AI" for row in result["jobs"])
     assert result["assembly_review"]["size_mm"] == [136, 40, 50]

@@ -10,15 +10,6 @@ from cadmcp.learn.step_pair import _bounds, _mounted
 from test_guide_travel import box
 
 
-def test_context_route():
-    from cadmcp.design_workflow import plan_workflow
-    from cadmcp.library import Library
-
-    route = plan_workflow([], Library.default(), activities=["pivot-context"])
-    assert "motion#局部改型与外围固定件" in route["topics"]
-    assert route["activities"]["suggested_tools"] == ["cad_check_pivot_sweep", "cad_check_pivot_context"]
-
-
 @pytest.fixture
 def context(svc, monkeypatch):
     pytest.importorskip("OCP")

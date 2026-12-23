@@ -4,7 +4,7 @@ from pathlib import Path
 
 import anyio
 
-from cadmcp.design_workflow import _ACTIVITIES, _METHOD_OF, scope_plan
+from cadmcp.design_workflow import _ACTIVITIES, scope_plan
 from cadmcp.gateway import server
 from cadmcp.gateway.tool_profile import CORE, core_server
 from cadmcp.registry.catalog import catalog
@@ -24,12 +24,13 @@ def test_core_guidance_names_only_reachable_things():
 
 def test_core_plan_recommends_only_reachable_tools():
     full = {t.name for t in anyio.run(server.mcp.list_tools)}
-    assert set(_METHOD_OF) <= full - CORE and set(_METHOD_OF.values()) <= set(catalog().methods)
-    every = [t for _, tools in _ACTIVITIES.values() for t in tools]
-    plan = scope_plan({"activities": {"suggested_tools": every}, "objects": []}, CORE)["activities"]
-    assert set(plan["suggested_tools"]) == set(every) & CORE
-    assert {row["id"] for row in plan["via_library"]} == {_METHOD_OF[t] for t in every if t in _METHOD_OF}
-    assert plan["full_only"] == sum(t not in CORE and t not in _METHOD_OF for t in every)
+    every = {t for _, tools in _ACTIVITIES.values() for t in tools}
+    methods = {t for t in every if t.startswith("method/")}
+    assert methods <= set(catalog().methods) and every - methods <= full
+    tools = sorted(every - methods)
+    plan = scope_plan({"activities": {"suggested_tools": tools}, "objects": []}, CORE)["activities"]
+    assert set(plan["suggested_tools"]) == set(tools) & CORE
+    assert plan["full_only"] == sum(t not in CORE for t in tools)
 
 
 def test_new_design_points_to_main_flow(svc):
@@ -47,7 +48,7 @@ def test_new_design_points_to_main_flow(svc):
         text = await call("cad_get_workflow", topics=plan["topics"])
         assert "references/main-flow.md" in text["references"]
         other = await call("cad_plan_workflow", specs=[], activities=["metering"])
-        assert "cad_screen_pneumatic_duties" not in other["activities"]["suggested_tools"]
+        assert "cad_run" in other["activities"]["suggested_tools"]
         assert other["activities"]["via_library"][0]["id"] == "method/pneumatic-duties"
         assert other["activities"]["full_only"] and other["note"]
 
@@ -55,6 +56,8 @@ def test_new_design_points_to_main_flow(svc):
     # 完整目录不过滤
     async def unfiltered():
         out = await server.mcp.call_tool("cad_plan_workflow", {"specs": [], "activities": ["metering"]})
-        assert "cad_screen_pneumatic_duties" in out.structured_content["activities"]["suggested_tools"]
+        activities = out.structured_content["activities"]
+        assert "cad_plan_metering" in activities["suggested_tools"] and "full_only" not in activities
+        assert activities["via_library"][0]["id"] == "method/pneumatic-duties"
 
     anyio.run(unfiltered)

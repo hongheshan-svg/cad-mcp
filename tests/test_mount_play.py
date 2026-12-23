@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from cadmcp.gateway.server import cad_screen_mount_play
+from retired_entries import cad_screen_mount_play
 from cadmcp.mount_play import MountPlay, screen_play
 from cadmcp.tray_mount import TrayMount, plan_mount
 from cadmcp.bridge_stock import compare_stock

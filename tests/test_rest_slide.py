@@ -209,72 +209,6 @@ def test_no_arbitrary_or_unsupported_fastening(solids):
             study(fixings=fixings(**changes))
 
 
-def test_straight_removal_distinguishes_driver_from_screw_and_checks_both_lifts(solids):
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-    from OCP.gp import gp_Pnt
-    from cadmcp.learn.slide_service import _lift_windows, _straight
-
-    r = plan_slide("test", design(), study(fixings=fixings()), *solids)
-    arm = resolve_part(PartSpec(**r["trial_jobs"][0]["part"]))
-    assembly, = r["assemblies"]
-    screw = r["fixings"]["part"]["parameters"]
-    seat = resolve_part(PartSpec(name="Seat", title="Seat", part_no="S", material="AL6061",
-                                 base=dict(type="extrude", profile=dict(shape="rect", width=84, height=44),
-                                           thickness=7.5),
-                                 features=[dict(feature="boss", name="Pad", face="top", height=4,
-                                                profile=dict(shape="circle", diameter=6, center=[10, 3]))]))
-    product = BRepPrimAPI_MakeBox(gp_Pnt(-20, -10, 11.5), 40, 20, 6).Shape()
-    low, high = _straight(assembly, seat, arm, screw, [("test", product)], 19., 54.)
-    assert low["arm_extraction_margin_mm"] == 10.5 and high["arm_extraction_margin_mm"] == -8.5
-    for state in (low, high):
-        assert [item["id"] for item in state["plate"] if item["arm_tip_hits"]] == ["PlateBolt1", "PlateBolt3"]
-    assert low["plate"][0]["pad_hits"] and not high["plate"][0]["pad_hits"]
-    assert low["plate"][0]["product_hits"] and high["plate"][1]["product_hits"]
-    assert not high["plate"][0]["product_hits"]
-    # A slimmer probe at the screw axis can pass the arm while the head cannot.
-    probes = _straight(assembly, seat, arm, dict(screw, HeadD=3.), [], 19., 54.)
-    assert not any(b["arm_tip_hits"] for s in probes for b in s["plate"])
-    travel = dict(fixed_gap_mm=1.2, lift_error_mm=.35)
-    windows = _lift_windows(assembly, 11.5, screw, .18, 19., 54., travel)
-    assert windows["arm_screw_lift_mm"] == pytest.approx([0, 8.77])
-    assert windows["plate_screw_lift_without_arm_mm"] == pytest.approx([18.8, 19])
-    assert windows["shared_lift_mm"] is None and not windows["motion_verified"]
-    assert _lift_windows(assembly, 11.5, screw, .18, 19., 65., travel)["shared_lift_mm"] == [18.8, 19.]
-    assert _lift_windows(assembly, 11.5, screw, .18, 19., 41., travel)["arm_screw_lift_mm"] is None
-    drive = dict(lower_mm=14.5, upper_mm=17, projection_mm=6.75,
-                 trials=[dict(stroke_mm=16, rejected_by=[]), dict(stroke_mm=18.85, rejected_by=["drive_overhead"])])
-    conflict = _lift_windows(assembly, 11.5, screw, .18, 19., 54., travel, drive)["drive_and_service"]
-    assert conflict["stroke_interval_mm"] is None and conflict["listed_strokes_mm"] == []
-    assert conflict["plate_service_sufficient_lift_mm"] == pytest.approx(18.8) and not conflict["direct_path_verified"]
-    assert conflict["height_shortfall_mm"] == pytest.approx(1.8) and conflict["max_projection_mm"] == pytest.approx(4.95)
-    drive.update(upper_mm=18.9, projection_mm=4.5)
-    drive["trials"][1]["rejected_by"] = []
-    tight = _lift_windows(assembly, 11.5, screw, .18, 19., 54., travel, drive)["drive_and_service"]
-    assert tight["stroke_interval_mm"] == pytest.approx([18.8, 18.9]) and tight["listed_strokes_mm"] == [18.85]
-
-
-def test_seat_projection_uses_all_four_heads_and_relative_error():
-    from cadmcp.learn.slide_service import seat_window
-
-    def project(center, error, lift=18.75):
-        assembly = dict(components=[dict(id=f"PlateBolt{i}", place=dict(offset=[x, 30., z+lift]))
-                                    for i, (x, z) in enumerate([(12, 9.5), (12, -5.5),
-                                                                (-12, 9.5), (-12, -5.5)], 1)])
-        return seat_window(assembly, lift, dict(fixed_gap_mm=.75, lift_error_mm=.25), dict(HeadD=5.5),
-                           7., [("Pad", center, 4.6, 10.)], error)
-
-    assert project(0, 0)["minimum_lift_mm"] == pytest.approx(16.25)
-    assert project(10.5, .1)["minimum_lift_mm"] == pytest.approx(19.25)
-    assert project(10.5, .1, 19.25)["selected_lift_sufficient"]
-    shifted = project(-7.5, .1)
-    # 10 + sqrt(3.5**2 - 2.1**2) + 5.75
-    assert shifted["minimum_lift_mm"] == pytest.approx(18.55)
-    assert shifted["selected_lift_sufficient"] and not shifted["direct_path_verified"]
-    assert [r["limiting_feature"] for r in shifted["holes"]] == ["base", "base", "Pad", "Pad"]
-    assert not project(7.5, .6)["selected_lift_sufficient"]
-    assert not project(7.5, .1, 18.)["selected_lift_sufficient"]
-
-
 def test_refit_requires_bounded_error_and_hardware():
     refit = dict(model="Seat", basis="test", pitch_mm=.7, x_pitch_mm=1.3, pad_diameter_mm=5.8,
                  relative_x_error_mm=.07)
@@ -285,62 +219,6 @@ def test_refit_requires_bounded_error_and_hardware():
     for error in (-.01, float("nan"), True):
         with pytest.raises(ValidationError):
             study(refit=dict(refit, relative_x_error_mm=error), fixings=fixings(), drive_projection_mm=3.5)
-
-
-def test_refit_preserves_baseline_and_fails_closed_on_changed_hardware(monkeypatch):
-    from copy import deepcopy
-    from cadmcp import station_support
-    from cadmcp.learn import slide_refit
-    from cadmcp.learn.rest_clamp import ClampTrial
-    from cadmcp.station_support import SupportBatch
-
-    clamp = ClampTrial(basis="trial", model="Head", part_no="H", title="Head", material="AL6061",
-                       tip_diameter_mm=6.4, web_thickness_mm=7, stock_edge_mm=3.5, top_gap_mm=1.3,
-                       minimum_depth_mm=.8, max_recess_mm=1.4, position_error_mm=.08, shift_mm=.18, yaw_deg=.8,
-                       half_spans_mm=[10, 11], offsets_y_mm=[0, -2.5], max_tip_share=.56, minimum_reaction_n=.4,
-                       pad_mean_limit_mpa=.34, tip_mean_limit_mpa=.37, force_bands_n=[(4, 6)],
-                       cases=[dict(name="test", downward_n=0, mx_nmm=0, my_nmm=0)])
-    batch = SupportBatch(export_sha256="0"*64, envelope_tolerance_mm=.1, clamp=clamp, tasks=[
-        dict(model="Seat", part_no="S", material="AL6061", title="test", stock_edge_mm=2,
-             anchor="1", alternatives=["cover"], basis="trial", contact_side="+Z",
-             base_thickness_mm=9.5, pad_height_mm=4,
-             grid=dict(origin_xy_mm=[0, 0], pad_diameter_mm=6, edge_allowance_mm=.3,
-                       minimum_depth_mm=.5, minimum_margin_mm=2, pitch_mm=1))])
-    config = study(fixings=fixings(), drive_projection_mm=3.5, refit=dict(
-        model="Seat", basis="test", pitch_mm=.6, x_pitch_mm=1.15, pad_diameter_mm=5.6, relative_x_error_mm=.08))
-    assembly = dict(components=[dict(source="part:Seat", id="Seat", place=dict(offset=[0, 0, 0]))] + [
-        dict(id=f"PlateBolt{i}", place=dict(offset=[x, 31.15, 17.15])) for i, x in enumerate([10, 10, -10, -10], 1)])
-
-    def removal(ok):
-        return dict(assemblies=[dict(vertical_clearance=dict(seat_projection=dict(selected_lift_sufficient=ok)))])
-
-    original = design()
-    original["clamp"]["statics"] = dict(bands=[dict(force_n=[4, 6], contained=True)])
-    original["slide"] = dict(assemblies=[assembly], removal=removal(False), trial_jobs=[],
-                             drive_clearance=dict(selected_stroke_mm=19.5),
-                             fixings=dict(part=dict(parameters=dict(HeadD=5.5))))
-    before = deepcopy(original)
-
-    def plan(*args, layout_filters):
-        trial = args[-1]
-        assert trial.clamp.half_spans_mm == [11] and trial.clamp.offsets_y_mm == [-2.5]
-        check = layout_filters["Seat"]
-        assert not check([[-9, -3], [9, -3], [0, 4]])
-        assert not check([[-2, -2.2], [2, -2.2], [0, 3]])
-        assert check([[-4.6, -4], [4.6, -4], [0, 4.4]])
-        return dict(deepcopy(original), results=[dict(task=dict(model="Seat"), reason="test")])
-
-    monkeypatch.setattr(station_support, "plan_supports", plan)
-    monkeypatch.setattr(slide_refit, "assess_removal", lambda *a, **kw: removal(True))
-    new = deepcopy(original["slide"])
-    monkeypatch.setattr(slide_refit, "plan_slide", lambda *a: new)
-    args = ("test", {}, [], {}, batch, config, [], original)
-    result = slide_refit.refit_seat(*args)
-    assert "candidate" in result and not result["production_release"]
-    assert result["screening"] == dict(tested=3, seat_clearance=1, force_band=1)
-    assert original == before and batch.tasks[0].grid.pad_diameter_mm == 6
-    new["fixings"]["part"]["parameters"]["HeadD"] = 6.
-    assert "candidate" not in slide_refit.refit_seat(*args)
 
 
 def test_driver_clear_but_head_hits_and_side_exit_depends_on_pull(solids):

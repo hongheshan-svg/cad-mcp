@@ -220,17 +220,6 @@ def test_inconsistent_duplicate_readings():
         run(parts=[member(),other], moving_instances=["plate","second"])
 
 
-def test_mcp(svc):
-    server = init(svc)
-
-    async def check():
-        tools = {t.name:t for t in await server.list_tools()}
-        assert tools["cad_plan_rotary_drive"].annotations.read_only_hint
-        result = await server.call_tool("cad_plan_rotary_drive", {"request": data()})
-        assert result.structured_content == json.loads(json.dumps(run()))
-    anyio.run(check)
-
-
 def study(**changes):
     from cadmcp.rotary_options import InertiaStudy
 

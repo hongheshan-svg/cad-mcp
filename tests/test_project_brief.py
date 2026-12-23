@@ -6,10 +6,11 @@ from cadmcp.ir.resolve import resolve_part
 from cadmcp.process_order import ProcessRoute
 from cadmcp.project_brief import ProjectBrief
 from inspection_stand import brief, templates
+import retired_entries as retired
 
 
 def compile_case(req, jobs):
-    return server.cad_compile_project_brief(req, jobs)
+    return retired.cad_compile_project_brief(req, jobs)
 
 
 @pytest.mark.parametrize("pitch,t", [(80, 10), (96, 12)])
@@ -109,6 +110,6 @@ def test_nested_driving_formula_preserved():
 
 def test_route_gateway_rejects_reversal_and_missing_station():
     route = ProcessRoute(direction=[1, 0, 0], basis="sample", stations=["A", "B"])
-    result = server.cad_check_process_order(route, {"A": [0, 0, 0], "B": [-1, 0, 0]})
+    result = retired.cad_check_process_order(route, {"A": [0, 0, 0], "B": [-1, 0, 0]})
     assert result["ok"] and not result["passed"] and result["issues"][0]["code"] == "out_of_order"
-    assert not server.cad_check_process_order(route, {"B": [1, 0, 0]})["passed"]
+    assert not retired.cad_check_process_order(route, {"B": [1, 0, 0]})["passed"]

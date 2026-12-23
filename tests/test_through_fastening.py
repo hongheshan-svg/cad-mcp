@@ -7,6 +7,7 @@ from cadmcp.ir.assembly_resolve import matmul, rotate_xyz, translate
 from cadmcp.mate_plate import plan_mate
 from cadmcp.through_fastening import FastenRequest, _expected_solids, plan_fastening
 from test_mate_plate import option, sample
+import retired_entries as retired
 
 
 def kit(length=24, side="either", cost=100, **changes):
@@ -124,14 +125,14 @@ def test_mcp_routes_and_compiles_gauge_set(svc, tmp_path):
     folder = tmp_path/"ws"
     folder.mkdir(exist_ok=True)
     q, _ = setup_stack(folder)
-    api = init(svc)
+    api = retired.init(svc)
 
     async def run():
         async def call(tool, **kw):
             return (await api.call_tool("cad_"+tool, kw)).structured_content
 
         route = await call("plan_workflow", specs=[], activities=["through-fastening"])
-        assert "cad_plan_through_fastening" in route["activities"]["suggested_tools"]
+        assert "method/screw-length" in retired.recommended(route["activities"])
         assert "length_interval_mm" in str((await call("get_workflow", topics=route["topics"]))["references"])
         trial = (await call("plan_through_fastening", request=q))["trial"]
         pre = await call("preflight_sw_queue", jobs=trial["jobs"], assembly=trial["assembly"],

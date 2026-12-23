@@ -13,7 +13,8 @@ cad_list_targets cad_get_capabilities cad_reconnect_sw cad_change_begin cad_chan
 cad_build_part cad_build_checked cad_build_assembly cad_build_drawing
 cad_drawing_capacity cad_preflight_sw_queue cad_draw_parallel
 cad_plan_machine_work cad_read_machine_work
-cad_calc cad_screen_pneumatic_duties cad_search_library cad_get_structure cad_get_model
+cad_calc cad_search_library cad_get_structure cad_get_model
+cad_run cad_describe
 cad_set_parameters cad_set_project_parameters cad_move_plate_holes
 cad_validate cad_check_interference cad_export_bom cad_verify_drawing
 cad_check_native_step cad_compare_step_slots cad_prepare_review cad_export
@@ -62,9 +63,6 @@ _CORE_WORDING = {
         ("用 cad_edit_existing 修改零件或装配。", "用 cad_doc_set 按参数改零件或装配。")],
     "cad_build_part": [("可用 cad_restore_part 恢复。", "恢复工具 cad_restore_part 只在完整目录。")],
     "cad_doc_set": [("之后与 cad_edit_existing 相同：", "之后按已有模型改型处理：")],
-    "cad_calc": [
-        ("另用 cad_screen_joint_preload 核对", "另用 cad_run('method/joint-preload') 核对"),
-        ("需用 cad_screen_pneumatic_duties 逐实例核对", "需用 cad_run('method/pneumatic-duties') 逐实例核对")],
     "cad_check_interference": [
         ("供 cad_check_slot_readback 使用", "供完整目录的 cad_check_slot_readback 使用"),
         ("pair_snapshot 可交 cad_compare_pair_regions。", "pair_snapshot 可交完整目录的 cad_compare_pair_regions。")],

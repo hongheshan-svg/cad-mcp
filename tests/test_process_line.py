@@ -8,10 +8,11 @@ from cadmcp.changeset import _sha256
 from cadmcp.gateway import server
 from cadmcp.line_plan import ProcessLine, plan_process_line
 from test_station_input import _diagram_call, _fork, setup, slides
+import retired_entries as retired
 
 
 def call(request):
-    return asyncio.run(server.mcp.call_tool("cad_plan_process_line", {"request": request})).structured_content
+    return asyncio.run(retired.mcp.call_tool("cad_plan_process_line", {"request": request})).structured_content
 
 
 def example(tmp_path, monkeypatch):
@@ -45,7 +46,7 @@ def test_round_robin_and_digest(tmp_path, monkeypatch):
                    snapshot_sha256=_sha256(root / "record.json"), scenarios=result["scenarios"])
     args = dict(product=str(root / "Sample.SLDASM"), snapshot=str(root / "record.json"),
                 process=request["process"], request=station)
-    bound = asyncio.run(server.mcp.call_tool("cad_read_station_inputs", args)).structured_content
+    bound = asyncio.run(retired.mcp.call_tool("cad_read_station_inputs", args)).structured_content
     assert bound["source_hashes_verified"] and len(bound["scenarios"]) == 1
     request["process_sha256"] = "1" * 64
     assert "error" in call(request)

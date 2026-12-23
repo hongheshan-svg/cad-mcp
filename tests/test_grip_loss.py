@@ -7,6 +7,7 @@ from pydantic import ValidationError
 from cadmcp.gateway import server
 from cadmcp.grip_drive import GripStudy, screen_grip
 from test_grip_drive import option, request
+import retired_entries as retired
 
 
 def case(**changes):
@@ -40,7 +41,7 @@ def test_unassessed_and_unknown_case_are_distinct():
 def test_mcp_screen_splits_at_stop_and_blocks_a_lower_cost_unprotected_candidate():
     data = build(period(110), period(500, 19.6133))
     data["candidates"]["cheap"] = option(total_cost_minor=1)
-    r = asyncio.run(server.mcp.call_tool("cad_screen_grip_drive", dict(request=data))).structured_content
+    r = asyncio.run(retired.mcp.call_tool("cad_screen_grip_drive", dict(request=data))).structured_content
     assert r["selected"] == "a" and r["loss_scope"] == "declared_cases"
     assert not any(r[k] for k in ("motion_authorized", "production_release", "purchase_authorized"))
     assert "retention" in r["proposals"]["cheap"]["missing"]

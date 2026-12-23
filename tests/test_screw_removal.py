@@ -9,6 +9,7 @@ from cadmcp.ir.assembly_resolve import part_revolve
 from cadmcp.ir.resolve import resolve_part
 from cadmcp.socket_access import SocketAccess, plan_socket_access
 from cadmcp.socket_sweep import SocketSweep, plan_socket_sweep
+import retired_entries as retired
 
 
 def access():
@@ -151,7 +152,7 @@ def test_ring_and_blind_bottom(svc, probe, depth, expected):
 
 
 def test_removal_through_mcp(svc):
-    server = init(svc)
+    server = retired.init(svc)
 
     async def run():
         for name, req, expected in [("access", SocketAccess.model_validate(access()), plan_socket_access),

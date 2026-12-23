@@ -5,6 +5,7 @@ import pytest
 
 from cadmcp.lift_access import _free
 from cadmcp.rotary_clearance import plan_rotary_clearance
+import retired_entries as retired
 
 
 def request():
@@ -19,7 +20,7 @@ def request():
 def test_mcp_load_trailing_face_and_stop_interval():
     from cadmcp.gateway import server
 
-    result = asyncio.run(server.mcp.call_tool("cad_plan_rotary_clearance",
+    result = asyncio.run(retired.mcp.call_tool("cad_plan_rotary_clearance",
         dict(request=request()))).structured_content
     assert result["ok"] and result["passed"]
     a = result["access"]

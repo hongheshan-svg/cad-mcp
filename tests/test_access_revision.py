@@ -83,28 +83,6 @@ def test_rotation_envelope_uses_continuous_bound():
     assert not rotation_bound(20, disks, 1)["excluded_at_all_angles"]
 
 
-def test_cli_blocks_without_invoking_sw_and_keeps_step_inputs(tmp_path, monkeypatch, models):
-    from cadmcp.gateway import server, turned_review
-
-    monkeypatch.setattr(server, "_svc", None)
-    monkeypatch.setattr(turned_review, "require", lambda: None)
-    q = example(models)
-    for item in (q.joint.source, q.joint.installation.plate.part):
-        path = tmp_path/(item.file+".step")
-        path.write_bytes(models[item.file])
-        item.file = str(path)
-    request_file = tmp_path/"review.json"
-    request_file.write_text(q.model_dump_json(), "utf8")
-    report = turned_review.run_review(request_file, tmp_path, "access", False)
-    assert report["ok"] and not report["executed"] and report["files"][0].endswith(".SLDPRT")
-    q.service = "head_passage"
-    request_file.write_text(q.model_dump_json(), "utf8")
-    held = turned_review.run_review(request_file, tmp_path, "access", True)
-    assert not held["ok"] and held["stage"] == "design_withheld"
-    assert not held["executed"] and not held["production_release"]
-    assert (tmp_path/"plate.step").read_bytes() == models["plate"]
-
-
 def test_revision_requires_specific_activity():
     from cadmcp.design_workflow import plan_workflow
     from cadmcp.library import Library

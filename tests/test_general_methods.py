@@ -4,6 +4,7 @@ import math
 
 import pytest
 
+import retired_entries as retired
 from cadmcp.errors import CadError
 from cadmcp.gateway import generic
 from cadmcp.registry import general
@@ -316,7 +317,7 @@ def test_same_numbers_as_old_tool(name, tool):
 
     model = next(m for m in general.METHODS if m.entry.id == f"method/{name}").input_model
     typed = model.model_validate(copy.deepcopy(EXAMPLES[name]))
-    fn = getattr(server, tool)
+    fn = getattr(server if hasattr(server, tool) else retired, tool)
     if name == "assembly-order":
         old = fn(typed.components, typed.joins, typed.fastenings)
     else:
@@ -329,7 +330,6 @@ def test_same_numbers_as_old_tool(name, tool):
 
 def test_screw_length_matches_blind_screw_and_rotary_demand_matches_index_cycle():
     from cadmcp.blind_screw import blind_screw
-    from cadmcp.index_cycle import _demand
 
     old = blind_screw(dict(length_mm=20, length_lower_mm=-0.3, length_upper_mm=0.3, grip_mm=10, grip_lower_mm=-0.1,
                            grip_upper_mm=0.1, thread_depth_mm=12, thread_depth_lower_mm=0, thread_depth_upper_mm=1,
@@ -338,5 +338,5 @@ def test_screw_length_matches_blind_screw_and_rotary_demand_matches_index_cycle(
     new = run("screw-length")["candidates"][1]
     assert new["projection_min_mm"] == old["projection_min_mm"] and new["failures"] == old["failures"]
     r = run("rotary-drive")
-    demand = _demand(math.radians(90), 1000, r["inertia_kg_m2"], 0.5, 600)
-    assert r["peak_torque_Nm"] == near(demand["peak_Nm"])
+    # 正弦加速度转位：峰值力矩 = 偏置 0.5 + J·2πθ/T²
+    assert r["peak_torque_Nm"] == near(0.5 + r["inertia_kg_m2"] * math.tau * math.radians(90) / 0.6 ** 2)

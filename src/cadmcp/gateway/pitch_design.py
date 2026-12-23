@@ -125,7 +125,7 @@ def plan(service, file, digest):
         data, queue = _run(service, file, digest, emit)
         result = dict({k: v for k, v in data.items() if k != "coupon"},
                       rows=[_brief(row) for row in data["rows"]], status="hold",
-                      source_sha256=digest, native_executed=False, next_tool="cad_compare_selection")
+                      source_sha256=digest, native_executed=False, next_tool="cad_run", next_method="method/option-compare")
         emit("review.json", _encoded(data))
         if queue:
             emit("queue.json", _encoded(queue))

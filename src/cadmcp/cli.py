@@ -109,11 +109,6 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--policy")
         p.add_argument("--workspace")
         p.add_argument("--learn-dir", help="学习结果目录（默认 node.yaml 的 learn_dir，或工作区旁的 learned/）")
-    review = sub.add_parser("turned-review", help="compile or run one SW review in an existing desktop")
-    review.add_argument("request", type=Path, help="shaft, hollow insert, bend guide or arc mate request JSON")
-    review.add_argument("--workspace", required=True, type=Path)
-    review.add_argument("--component", choices=("body", "insert", "design", "bend", "arc-mate", "pivot", "access"), default="body")
-    review.add_argument("--execute-existing", action="store_true", help="write new review files in idle SW 2024")
     design = sub.add_parser("design", help="design project status and signed approval")
     dsub = design.add_subparsers(dest="design_cmd", required=True)
     approve = dsub.add_parser("approve", help="sign a gate; requires an interactive terminal")
@@ -138,12 +133,6 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     if a.cmd == "design":
         return _design(a)
-    if a.cmd == "turned-review":
-        from .gateway.turned_review import run_review
-
-        result = run_review(a.request, a.workspace, a.component, a.execute_existing)
-        print(json.dumps(result, ensure_ascii=False, indent=1))
-        return 0 if result["ok"] else 1
     if a.cmd == "doctor" and a.sw_existing is not None:
         from .adapters.solidworks.parallel import probe_existing
 

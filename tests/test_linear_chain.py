@@ -5,6 +5,7 @@ from pydantic import ValidationError
 from cadmcp.gateway.server import init
 from cadmcp.linear_chain import LinearChain, plan_linear_chain
 from cadmcp.radial_pockets import RadialPocketStudy, plan_radial_pockets
+import retired_entries as retired
 
 
 def dim(name, size, mode="general", deviations=None):
@@ -86,7 +87,7 @@ def test_invalid(fault):
 
 
 def test_chain_mcp(svc):
-    server = init(svc)
+    server = retired.init(svc)
 
     async def check():
         r = await server.call_tool("cad_plan_linear_chain", {"request":chain()})

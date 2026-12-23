@@ -8,6 +8,7 @@ from cadmcp.design_workflow import plan_workflow
 from cadmcp.dovetail import DovetailFit, screen_dovetail
 from cadmcp.gateway.server import init
 from cadmcp.library import Library
+import retired_entries as retired
 
 
 def dim(nominal, lower=0, upper=0):
@@ -100,8 +101,8 @@ def test_mcp_and_workflow(svc):
     assert "dovetail" not in plan_workflow([blank], Library.default())["topics"]
     flow = plan_workflow([blank], Library.default(), activities=["dovetail"])
     assert "dovetail" in flow["topics"]
-    assert "cad_screen_dovetail" in flow["activities"]["suggested_tools"]
-    server = init(svc)
+    assert "method/dovetail-clearance" in retired.recommended(flow["activities"])
+    server = retired.init(svc)
 
     async def invoke():
         result = await server.call_tool("cad_screen_dovetail", {"request": pair()})

@@ -129,7 +129,7 @@ def _job(index, order, scenario, budgets, allocation, source, available, request
 
 
 def _bank_capacity(spec, paragraphs, routes):
-    # Use the same independent-nest timing model as cad_plan_process_line.
+    # Use the same independent-nest timing model as the process-line plan.
     from .line_plan import CyclicService, _capacity, _handoffs
 
     bank = spec.bank

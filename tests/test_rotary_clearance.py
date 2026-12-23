@@ -3,7 +3,7 @@ import math
 
 import pytest
 
-from cadmcp.gateway.server import cad_plan_rotary_clearance
+from retired_entries import cad_plan_rotary_clearance
 from cadmcp.rotary_clearance import RotarySweep, plan_rotary_clearance
 
 BAR = [0, 3, -4, 0, 0, 1]

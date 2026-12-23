@@ -8,6 +8,7 @@ import pytest
 from cadmcp.adjustable_plate import AdjustablePlate, design_adjustable_plate
 from cadmcp.gateway.checked_build import CheckedBuild
 from cadmcp.gateway.server import init
+import retired_entries as retired
 
 
 def design():
@@ -110,7 +111,7 @@ def test_review_and_explicit_trial_do_not_promote_failed_method():
 def test_source_and_export_match_through_gateway(tmp_path, svc):
     pytest.importorskip("OCP")
     svc.policy.read_allow.append(tmp_path)
-    api = init(svc)
+    api = retired.init(svc)
     req = design()
 
     def call():

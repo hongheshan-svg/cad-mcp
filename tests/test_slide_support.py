@@ -6,6 +6,7 @@ from cadmcp.design_workflow import plan_workflow
 from cadmcp.gateway import server
 from cadmcp.library import Library
 from cadmcp.slide_support import SlideSupport, check_slide_support
+import retired_entries as retired
 
 
 def rect(x, end, lo=-5, hi=5):
@@ -28,8 +29,8 @@ def check(**changes):
 def test_tool():
     plan = plan_workflow([], Library.default(), activities=["slide-support"])
     assert "motion#等高滑移与支承交接" in plan["topics"]
-    assert "cad_check_slide_support" in plan["activities"]["suggested_tools"]
-    r = asyncio.run(server.mcp.call_tool("cad_check_slide_support", dict(request=example()))).structured_content
+    assert "method/support-reactions" in retired.recommended(plan["activities"])
+    r = asyncio.run(retired.mcp.call_tool("cad_check_slide_support", dict(request=example()))).structured_content
     assert r["ok"] and r["status"] == "hold" and not r["production_release"] and not r["motion_authorized"]
     assert r["loads"]["empty"]["first_hold_mm"] == pytest.approx(15)
     assert r["loads"]["full"]["first_hold_mm"] == pytest.approx(11)

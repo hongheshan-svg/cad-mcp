@@ -11,6 +11,7 @@ from cadmcp.line_plan import ProcessLine
 from test_feed_buffer_sizing import tolerance_trial
 from test_module_board import _write
 from test_process_line import example
+import retired_entries as retired
 
 
 def setup_rack():
@@ -40,7 +41,7 @@ def _case(tmp_path, monkeypatch):
     for i, item in enumerate(study["products"].values()):
         item.update(_write(root / f"box{i}.step", BRepPrimAPI_MakeBox(8.-i, 10., 4.).Solid()))
     study["max_outer_mm"] = 55
-    base = server.cad_plan_feed_buffer(ProcessLine(**request), BufferStudy(**study))
+    base = retired.cad_plan_feed_buffer(ProcessLine(**request), BufferStudy(**study))
     assert base["status"] == "trial", base
     cup = base["proposals"][base["selected"]]
     blank = BRepPrimAPI_MakeCylinder(cup["outside_mm"]/2, cup["height_mm"]).Solid()

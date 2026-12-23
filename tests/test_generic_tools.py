@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict
 
 import design_flow as flow
 from cadmcp import expr
+import retired_entries as retired
 from cadmcp.gateway import server
 from cadmcp.gateway.service import CadService
 from cadmcp.gateway.tool_profile import CORE, DESIGN, GENERIC, core_server
@@ -78,9 +79,10 @@ NEW_METHODS = {"method/two-pin-locating", "method/clamp-force", "method/guided-u
                          ids=lambda m: m.entry.id)
 def test_example_result_equals_legacy_tool(method, library_service):
     name, arguments = old_call(method.entry.id, method.example)
-    old = server.mcp._tool_manager.get_tool(name)
+    entry = server if hasattr(server, name) else retired
+    old = entry.mcp._tool_manager.get_tool(name)
     validated = old.fn_metadata.validate_arguments(arguments)
-    expected = getattr(server, name)(**validated)
+    expected = getattr(entry, name)(**validated)
     assert expected.get("ok", True) is True, expected
     result = server.cad_run(method.entry.id, method.example)
     assert result["ok"], result

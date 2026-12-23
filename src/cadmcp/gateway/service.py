@@ -44,7 +44,6 @@ from ..errors import (POLICY_DENIED, REF_NOT_FOUND, CAPABILITY_UNSUPPORTED, CHEC
 from ..hole_check import HoleCheck, check_hole_callouts
 from ..textfile import read_user_text
 from ..tap_layout import TapReference, compare_spec as compare_tap_spec, resolve_layout as resolve_tap_layout
-from ..selection import SelectionReview, compare_selection
 from ..ordinate_candidates import ordinate_review
 from ..source_review import alternate_pdfs, source_status, source_summary
 from ..materials import cad_mass_comparison, density_review, mass_balance
@@ -6180,19 +6179,6 @@ class CadService:
                     source_from_part_mm=draft["source_from_part_mm"], findings=draft["findings"],
                     coaxial_surfaces=draft["coaxial_surfaces"], detached_surfaces=draft["detached_surfaces"])
 
-    def check_mount_reversal(self, file, expected_sha256, request, probe_z_mm=None):
-        from ..learn.mount_reversal import check_mount_reversal
-
-        try:
-            data = self._step_snapshot(file, expected_sha256)
-            return dict(ok=True, **check_mount_reversal(data, request, probe_z_mm))
-        except OSError as exc:
-            raise CadError(DOC_NOT_FOUND, "cannot read mounting STEP") from exc
-        except ImportError as exc:
-            raise CadError(CAPABILITY_UNSUPPORTED, "mounting differences require Open CASCADE") from exc
-        except (ValueError, ArithmeticError, RuntimeError, KeyError, IndexError) as exc:
-            raise CadError(SPEC_INVALID, f"invalid mounting comparison: {exc}") from exc
-
     def check_bore_growth(self, file, expected_sha256, part, group, indices, diameter_mm):
         from ..learn.bore_growth import trial_bore_growth
 
@@ -7250,107 +7236,6 @@ class CadService:
             if "tap_measurement" in feature:
                 feature["tap_layout"] = resolve_tap_layout(feature.pop("tap_measurement"))
         return dict(info, source_sha256=digest)
-
-    def _row_contact(self, adapter, out, pair, tap, plate, response):
-        from ..learn.row_contact import row_contact
-
-        if not callable(getattr(adapter, "export_contact_step", None)):
-            raise CadError(CAPABILITY_UNSUPPORTED, "contact requires a saved configuration STEP export")
-        with TemporaryDirectory(prefix=".contact-", dir=out) as folder:
-            data = []
-            for role, path, instance in (("tap", tap, pair.mate), ("plate", plate, pair.base)):
-                self.drawing_pool.require_document_headroom(adapter, assembly=False)
-                step = Path(folder) / (role + ".step")
-                adapter.export_contact_step(path, instance.configuration, step)
-                if not step.is_file() or not 0 < step.stat().st_size <= 16 * 1024**2:
-                    raise CadError(CHECKS_NOT_PASSED, "contact STEP missing, empty or over 16 MiB")
-                data.append(step.read_bytes())
-        try:
-            return row_contact(response, pair, *data)
-        except ImportError as exc:
-            raise CadError(CAPABILITY_UNSUPPORTED, "contact requires Open CASCADE (OCP)") from exc
-        except (RuntimeError, ValueError) as exc:
-            return dict(status="unverified", reason=str(exc), production_release=False)
-
-    def compare_tap_selection(self, request: SelectionReview):
-        request = SelectionReview.model_validate(request.model_dump())
-        if request.tap_sources is None:
-            raise CadError(SPEC_INVALID, "tap_sources required for native comparison")
-        s = self._session()
-        target = self._target(s.target_id)
-        adapter = target.adapter
-        with target.lock, ExitStack() as stack:
-            files = {name: self._work_file(source.file, session=s)
-                     for name, source in request.tap_sources.items()}
-            expected, plates, walls = {}, {}, {}
-            for name, source in request.tap_sources.items():
-                for item in (source, source.direct_seat):
-                    if item is None:
-                        continue
-                    path = self._work_file(item.file, session=s)
-                    if expected.setdefault(path, item.sha256) != item.sha256:
-                        raise CadError(CHECKS_NOT_PASSED, "conflicting digests for the same source")
-                    if item is source.direct_seat:
-                        if path == files[name]:
-                            raise CadError(SPEC_INVALID, "direct seating requires two distinct parts")
-                        plates[name] = path
-                        walls.setdefault(path, set()).add(item.counterbore_feature)
-            pin = getattr(adapter, "single_project", None)
-            if callable(pin) and getattr(adapter, "_project_pid", None) is None:
-                pid = stack.enter_context(pin())
-                stack.enter_context(adapter.project_memory(pid))
-            pair = None
-            bounds = None
-            references = {}
-            if assembly := request.seat_assembly:
-                root = self._work_file(assembly.file, session=s)
-                if _sha256(root) != assembly.sha256:
-                    raise CadError(CHECKS_NOT_PASSED, "seat assembly digest mismatch")
-                self.drawing_pool.require_document_headroom(adapter, assembly=True)
-                structure = (self.read_assembly_structure(assembly.file, solid_bounds=True) if assembly.survey_shanks
-                             else self.read_assembly_structure(assembly.file))
-                first = next(iter(request.tap_sources))
-                try:
-                    pair = assembly.bind(structure, root, files[first], plates[first], request.tap_sources[first])
-                    references = {Path(p): h for p, h in structure["native_sha256"].items()}
-                    if assembly.survey_shanks:
-                        bounds = structure["part_bounds_mm"]
-                        parts = {"/".join(row["path"]) for row in structure["locations"]
-                                 if Path(row["definition"].rsplit("|", 1)[0]).suffix.lower() != ".sldasm"}
-                        if set(bounds) != parts:
-                            raise ValueError("bounds do not cover the active part occurrences")
-                except (KeyError, TypeError, ValueError) as exc:
-                    raise CadError(CHECKS_NOT_PASSED, f"invalid seated assembly evidence: {exc}") from exc
-                del structure
-            cache = {}
-            for path, digest in expected.items():
-                info = self._measure_taps(adapter, path, sorted(walls.get(path, ())), digest)
-                # Keep only the wizard evidence. Large part trees, variables and
-                # references need not stay in memory across the whole comparison.
-                cache[path] = dict(kind=info["kind"], configuration=info.get("configuration"),
-                                   source_sha256=info["source_sha256"],
-                                   features=[f for f in info["features"] if f["type"] == "HoleWzd"])
-                del info
-            observations = {name: cache[path] for name, path in files.items()}
-            result = compare_selection(request, tap_readbacks=observations, installed_pair=pair,
-                                       plate_readbacks={name: cache[path] for name, path in plates.items()})
-            if bounds is not None:
-                from ..seated_selection import survey_shanks
-                seat = result["assessments"][0]["tap_source"].get("direct_seat", {})
-                result["seat_assembly"]["shank_survey"] = survey_shanks(pair, seat.get("geometry"), bounds)
-            if assembly and assembly.trial and assembly.trial.contact:
-                trial = result["seat_trial"]
-                response = trial.get("row_response")
-                if response and response["status"] != "unsupported_pattern":
-                    trial["contact"] = self._row_contact(adapter, s.out, pair, files[first], plates[first], response)
-                else:
-                    trial["contact"] = dict(status="unverified", reason="verified single row required",
-                                            production_release=False)
-            if any(_sha256(path) != digest for path, digest in expected.items()):
-                raise CadError(CHECKS_NOT_PASSED, "part changed during selection")
-            if any(_sha256(path) != digest for path, digest in references.items() if path not in expected):
-                raise CadError(CHECKS_NOT_PASSED, "assembly or reference changed during selection")
-            return result
 
     def inspect_existing(self, file: str, hole_check: HoleCheck | None = None, view_layout: bool = False,
                          tap_layout: bool = False, tap_reference: TapReference | None = None) -> dict[str, Any]:

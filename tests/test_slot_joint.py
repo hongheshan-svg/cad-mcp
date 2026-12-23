@@ -138,26 +138,3 @@ def test_all_slot_widths_fail():
 def test_incomplete_inputs(key, value):
     with pytest.raises(ValidationError):
         request(**{key: value})
-
-
-def test_explicit_activity_and_mcp(svc):
-    server = init(svc)
-    job = clamp_jobs()
-    jobs = [DrawingJob.model_validate(item) for item in job["plan"]["jobs"]]
-    for item in jobs:
-        assert not _prepare(item, 25)["findings"]
-    part = jobs[1].part
-    lib = Library.default()
-    static = plan_workflow([part], lib, activities=["slot-adjustment"])
-    assert "slot-fastening" not in static["topics"]
-    dynamic = plan_workflow([part], lib, activities=["slot-fastening"])
-    assert dynamic["activities"]["suggested_tools"] == ["cad_plan_slot_joint", "cad_calc"]
-    assert {"mounting", "slot-fastening", "slot-adjustment"} <= set(dynamic["topics"])
-    assert job["plan"]["assembly"]["components"][2]["place"]["offset"] == [-12, -24, 28]
-
-    async def run():
-        tool = next(t for t in await server.list_tools() if t.name == "cad_plan_slot_joint")
-        assert tool.annotations.read_only_hint
-        result = await server.call_tool(tool.name, {"request": job["report"]["request"]})
-        assert result.structured_content == job["report"]
-    anyio.run(run)

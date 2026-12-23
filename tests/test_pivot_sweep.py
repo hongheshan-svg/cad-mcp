@@ -13,15 +13,6 @@ from cadmcp.pivot_sweep import PivotSweep, swept_box, transform
 from test_guide_travel import box
 
 
-def test_route_from_registered_step_without_specs():
-    from cadmcp.design_workflow import plan_workflow
-    from cadmcp.library import Library
-
-    advice = plan_workflow([], Library.default(), activities=["pivot-sweep"])
-    assert "motion#独立转轴与实体全程净距" in advice["topics"]
-    assert advice["activities"]["suggested_tools"] == ["cad_check_pivot_sweep", "cad_fit_end_clearance"]
-
-
 @pytest.mark.parametrize("axis", range(3))
 @pytest.mark.parametrize("rotation", [-171., 135.])
 def test_envelope_contains_entire_off_center_arc(axis, rotation):
@@ -57,22 +48,6 @@ def scene(svc, monkeypatch):
         return req, raw
 
     return make
-
-
-def test_mid_swing_collision_with_clear_stops(scene):
-    req, _ = scene(10/math.sqrt(2), 10/math.sqrt(2))
-    result = asyncio.run(server.mcp.call_tool("cad_check_pivot_sweep", dict(
-        request=req.model_dump(mode="json")))).structured_content
-    assert result["ok"] and result["summary"] == {"collision": 1}
-    row, = result["pairs"]
-    assert all(p["gap_mm"] > 7. for p in row["probes"][:2])
-    assert row["witness"]["degrees"] == {"Left": 45.}
-    assert row["witness"]["overlap_mm3"] > .1
-    shift = row["envelope_shift"]
-    assert shift["pair_only"] and shift["move_pivot_with_group"]
-    assert shift["positive_mm"][2] == pytest.approx(1.56)
-    assert shift["negative_mm"][2] == pytest.approx(-1.56)
-    assert not result["motion_authorized"] and not result["production_release"]
 
 
 def test_independent_not_just_simultaneous(scene):

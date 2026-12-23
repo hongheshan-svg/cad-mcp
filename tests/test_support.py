@@ -9,12 +9,13 @@ from cadmcp.gateway.drawing_pool import DrawingJob, _prepare
 from cadmcp.ir.resolve import resolve_part
 from cadmcp.support import SupportRequest, plan_support
 from support_study import support_study
+import retired_entries as retired
 
 
 def test_no_template_compiles_three_parts_and_six_occurrences():
     request = support_study()
     frozen = request.model_dump()
-    result = server.cad_plan_support(request)
+    result = retired.cad_plan_support(request)
     assert request.model_dump() == frozen
     assert result["ok"] and result["status"] == "hold" and not result["production_release"]
     assert result["selected"] == "Compact"
@@ -102,13 +103,13 @@ def test_stale_or_missing_evidence_does_not_pass():
     r = support_study()
     result = plan_support(r)
     args = [r, result["request_sha256"], result["plan_sha256"], {}, {}, {}, []]
-    assert not server.cad_check_support(*args)["passed"]
+    assert not retired.cad_check_support(*args)["passed"]
     args[2] = "changed"
-    assert server.cad_check_support(*args)["issues"] == ["support plan changed"]
+    assert retired.cad_check_support(*args)["issues"] == ["support plan changed"]
     r.basis = "different basis"
-    assert server.cad_check_support(*args)["issues"] == ["support requirements changed"]
+    assert retired.cad_check_support(*args)["issues"] == ["support requirements changed"]
     r.max_depth_mm = 1
-    assert server.cad_check_support(*args)["issues"] == ["no feasible support"]
+    assert retired.cad_check_support(*args)["issues"] == ["no feasible support"]
 
 
 @pytest.mark.parametrize("key,value", [

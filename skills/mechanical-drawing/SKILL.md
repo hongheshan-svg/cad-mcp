@@ -47,7 +47,7 @@ description: 用 cad MCP 完成非标自动化设备零件和装配的建模、�
 | 已有整机快照和模型目录，需要分批复核或核对变更 | [整机任务与按需查询](references/machine-work.md)，先用 `cad_plan_machine_work` 取得摘要，再用 `cad_read_machine_work` 查异常 |
 | 平垫片或直套筒复刻、配合反算和试建 | 用 `cad_plan_round_sleeve` 先查摘要，再按[直套筒与平垫片](references/round-sleeve.md)复核或试建 |
 | 圆管和圆棒描述不一致，或需核对中空截面 | 调用 `cad_check_round_stock`，按[用料与工序复核](references/machine-work.md#圆料与工序)保留原文和同截面证据 |
-| 从需求拆整机、工位或选型 | [项目拆解](references/project.md)、[工位规划](references/station-plan.md)、[按四原则选型](references/design-priorities.md#选型比较)。有规格时选型任务用 `selection`，尚无规格时可直接调用 `cad_compare_selection` |
+| 从需求拆整机、工位或选型 | [项目拆解](references/project.md)、[工位规划](references/station-plan.md)、[按四原则选型](references/design-priorities.md#选型比较)。有规格时选型任务用 `selection`，尚无规格时可直接调用 `cad_run('method/option-compare')` |
 | 按节拍和装填率确定备料数量、复核旧筒、极限壁厚、载重与换型尺寸 | [按换批配方反算备料容量](references/station-plan.md#按换批配方反算备料容量)，任务选 `feed-buffer` |
 | 已有备料筒，需要配套单排底板、批次载荷和装拆空间 | [分筒底座与竖直取放](references/station-plan.md#分筒底座与竖直取放)，任务选 `buffer-rack` |
 | 两对正交指外夹直立圆件，按偏载、力矩和壁面限力初筛驱动，反算夹指接板、复核滑座力矩、适配径向直线导轨、反算定心后的夹持停止区间或检查失压与失电后的分段保持力 | [四指外夹与驱动选型](references/grip-drive.md)，任务选 `grip-drive` |

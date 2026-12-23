@@ -6,6 +6,7 @@ import math
 import pytest
 
 from cadmcp.support_measurement import check_support_measurements
+import retired_entries as retired
 
 
 def test_gateway_recomputes_geometry_against_request():
@@ -20,14 +21,14 @@ def test_gateway_recomputes_geometry_against_request():
     r.min_pitch_y_mm = 38
     r.passage_width_mm = 55
     r.tool_radius_mm = 14
-    planned = server.cad_plan_support(r)
+    planned = retired.cad_plan_support(r)
     assert planned["assembly_review"]["size_mm"] == [120, 80, 70]
     evidence = _inputs()
     args = [r, planned["request_sha256"], planned["plan_sha256"]]
     args.extend(evidence[k] for k in ("bottom", "top", "spacer", "occurrences"))
-    assert server.cad_check_support(*args)["passed"]
+    assert retired.cad_check_support(*args)["passed"]
     evidence["occurrences"][2]["arm_from_part_mm"][0][3] += 0.01
-    assert not server.cad_check_support(*args)["passed"]
+    assert not retired.cad_check_support(*args)["passed"]
 
 
 def test_support_adapter_reads_actual_configurations_and_transforms(monkeypatch, tmp_path):

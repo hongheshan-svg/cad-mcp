@@ -110,29 +110,6 @@ def test_sizing_deviation_matches_native_and_preview(pm):
     assert compile_stages(other)[1] != names
 
 
-@pytest.mark.parametrize("wall,expected", [(1.5, "offline_planned"), (2, "design_withheld")])
-def test_design_cli_without_step_or_sw(tmp_path, monkeypatch, capsys, wall, expected):
-    pytest.importorskip("OCP")
-    from cadmcp.cli import main
-    from cadmcp.gateway import cad_owner
-
-    monkeypatch.setattr(server, "_svc", None)
-    monkeypatch.setattr(cad_owner, "acquire", lambda mode: pytest.fail("unexpected SW access"))
-    path = tmp_path / "design.json"
-    path.write_text(json.dumps(dict(example(), minimum_radial_wall_mm=wall)), "utf8")
-    rc = main(["turned-review", str(path), "--workspace", str(tmp_path), "--component", "design"]
-              + (["--execute-existing"] if wall == 2 else []))
-    report = json.loads(capsys.readouterr().out)
-    assert report["stage"] == expected and not report["executed"]
-    assert report["sizing"]["trial_bore_mm"] == 10.4
-    if wall == 2:
-        assert rc == 1 and "files" not in report
-        assert "no_clearance_wall_solution" in report["sizing"]["issues"]
-    else:
-        assert rc == 0 and len(report["files"]) == 3
-        assert report["sizing"]["worst_radial_gap_mm"] == .135
-
-
 def choices():
     return json.loads((Path(__file__).parents[1]/"examples/hollow_insert_choices.json").read_text("utf8"))
 

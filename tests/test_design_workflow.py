@@ -9,6 +9,12 @@ from cadmcp.ir import AssemblySpec, DrawingSpec, PartSpec
 from cadmcp.library import Library
 
 
+def recommended(section):
+    """一段推荐里能做事的入口：专用工具名，加经 cad_run 调用的方法 ID。"""
+    methods = [row["id"] for row in section.get("via_library", [])]
+    return [t for t in section["suggested_tools"] if not (methods and t == "cad_run")] + methods
+
+
 def block(name, **extra):
     return dict(name=name, part_no=name, title="示例板", material="45#",
                 base=dict(type="extrude", thickness=12, profile=dict(shape="rect", width=120, height=80)), **extra)
@@ -40,30 +46,30 @@ def library():
 def test_arc_mate_tools_are_specific_to_circular_travel(library):
     workflow = plan_workflow([], library, activities=["arc-slot"])
     assert "slot-adjustment#同心圆弧槽与共同转角" in workflow["topics"]
-    tools = workflow["activities"]["suggested_tools"]
+    tools = recommended(workflow["activities"])
     assert "cad_inspect_arc_slots" in tools and "cad_design_arc_mate" in tools
     linear = plan_workflow([], library, activities=["slot-pattern"])
-    assert "cad_design_arc_mate" not in linear["activities"]["suggested_tools"]
+    assert "cad_design_arc_mate" not in recommended(linear["activities"])
 
 
 def test_slot_pattern_can_start_from_measured_assembly(library):
     workflow = plan_workflow([], library, activities=["slot-pattern"])
     assert "slot-fastening" in workflow["topics"]
-    assert "cad_plan_slot_pattern_motion" in workflow["activities"]["suggested_tools"]
+    assert "method/slot-adjust" in recommended(workflow["activities"])
     assert not workflow["objects"]
 
 
 def test_channel_plate_is_an_explicit_design_task(library):
     workflow = plan_workflow([], library, activities=["channel-plate"])
     assert "plate#从安装孔列反求开口导向座" in workflow["topics"]
-    assert "cad_design_channel_plate" in workflow["activities"]["suggested_tools"]
-    assert "cad_check_port_bank" in workflow["activities"]["suggested_tools"]
-    assert "cad_check_bank_stroke" in workflow["activities"]["suggested_tools"]
-    assert "cad_check_bank_reversal" in workflow["activities"]["suggested_tools"]
-    assert "cad_check_bank_reversal" not in plan_workflow([pin()], library)["activities"]["suggested_tools"]
-    assert "cad_check_bank_stroke" not in plan_workflow([pin()], library)["activities"]["suggested_tools"]
-    assert "cad_check_port_bank" not in plan_workflow([pin()], library)["activities"]["suggested_tools"]
-    assert "cad_design_channel_plate" not in plan_workflow([pin()], library)["activities"]["suggested_tools"]
+    assert "cad_design_channel_plate" in recommended(workflow["activities"])
+    assert "cad_check_port_bank" in recommended(workflow["activities"])
+    assert "cad_check_bank_stroke" in recommended(workflow["activities"])
+    assert "cad_check_bank_reversal" in recommended(workflow["activities"])
+    assert "cad_check_bank_reversal" not in recommended(plan_workflow([pin()], library)["activities"])
+    assert "cad_check_bank_stroke" not in recommended(plan_workflow([pin()], library)["activities"])
+    assert "cad_check_port_bank" not in recommended(plan_workflow([pin()], library)["activities"])
+    assert "cad_design_channel_plate" not in recommended(plan_workflow([pin()], library)["activities"])
 
 
 def pin(**details):
@@ -75,8 +81,8 @@ def test_imprint_routes_only_to_installed_finger_review(library):
     plan = plan_workflow([], library, activities=["finger-imprint"])
     assert plan["status"] == "guidance_only"
     assert "motion#从产品反算夹爪仿形试件" in plan["topics"]
-    assert "cad_plan_finger_imprint" in plan["activities"]["suggested_tools"]
-    assert "cad_compare_transfer_rests" in plan["activities"]["suggested_tools"]
+    assert "cad_plan_finger_imprint" in recommended(plan["activities"])
+    assert "cad_compare_transfer_rests" in recommended(plan["activities"])
     assert not any(t.startswith("station-plan") for t in plan["topics"])
 
 
@@ -84,102 +90,102 @@ def test_parallel_fingers_routes_before_specs(library):
     plan = plan_workflow([], library, activities=["parallel-fingers"])
     assert plan["status"] == "guidance_only"
     assert "station-plan#平行夹指张开试装" in plan["topics"]
-    assert "cad_plan_buffer_rack" in plan["activities"]["suggested_tools"]
+    assert "cad_plan_buffer_rack" in recommended(plan["activities"])
     assert not any("pneumatic" in t for t in plan["topics"])
 
 
 def test_reverse_counterbore_review_is_only_suggested_for_joint_comparison(library):
     for tasks in (["part-comparison"], ["counterbore-joint"], ["part-comparison", "counterbore-joint"]):
         result = plan_workflow([pin()], library, activities=tasks)
-        assert ("cad_review_counterbore_faces" in result["activities"]["suggested_tools"]) == (len(tasks) == 2)
+        assert ("cad_review_counterbore_faces" in recommended(result["activities"])) == (len(tasks) == 2)
 
 
 def test_side_locators_are_opt_in(library):
     for activities in (["side-locator"], ["selection"], ["pin-span"]):
         result = plan_workflow([pin()], library, activities=activities)
-        tools = result["activities"]["suggested_tools"]
+        tools = recommended(result["activities"])
         assert ("cad_measure_side_locators" in tools) == ("side-locator" in activities)
         if "side-locator" in activities:
-            assert {"cad_read_assembly_structure", "cad_find_locator_interfaces", "cad_compare_selection"} <= set(tools)
+            assert {"cad_read_assembly_structure", "cad_find_locator_interfaces", "method/option-compare"} <= set(tools)
             assert "precision#侧靠定位销" in result["topics"]
 
 
 def test_selection_is_available_without_an_actuator(library):
     result = plan_workflow([pin()], library, activities=["selection"])
     assert "design-priorities#选型比较" in result["topics"]
-    assert result["activities"]["suggested_tools"] == ["cad_compare_selection"]
+    assert recommended(result["activities"]) == ["method/option-compare"]
 
 
 def test_clearance_check_is_specific_to_drawing_review(library):
     tool = "cad_check_balloon_clearance"
-    assert tool not in plan_workflow([pin()], library)["activities"]["suggested_tools"]
+    assert tool not in recommended(plan_workflow([pin()], library)["activities"])
     result = plan_workflow([pin()], library, activities=["balloon-clearance"])
     assert "bom#序号圆与尺寸线净距" in result["topics"]
-    assert tool in result["activities"]["suggested_tools"]
+    assert tool in recommended(result["activities"])
 
 
 def test_mixup_trials_are_explicit(library):
     tool = "cad_check_screw_mixups"
-    assert tool not in plan_workflow([pin()], library)["activities"]["suggested_tools"]
+    assert tool not in recommended(plan_workflow([pin()], library)["activities"])
     result = plan_workflow([pin()], library, activities=["screw-mixups"])
     assert "counterbore-joint#螺钉长度防错" in result["topics"]
-    assert result["activities"]["suggested_tools"][-5:] == [
-        "cad_prepare_review", tool, "cad_build_drawing", "cad_check_balloon_clearance", "cad_compare_selection"]
+    assert recommended(result["activities"])[-5:] == [
+        "cad_prepare_review", tool, "cad_build_drawing", "cad_check_balloon_clearance", "method/option-compare"]
 
 
 def test_replacement_checks_reach_before_comparing_candidates(library):
     result = plan_workflow([pin()], library, activities=["screw-substitution"])
     assert "service-route#按支承面试换螺钉" in result["topics"]
-    assert result["activities"]["suggested_tools"] == [
+    assert recommended(result["activities"]) == [
         "cad_read_assembly_structure", "cad_check_screw_substitution", "cad_check_interference",
-        "cad_compare_selection"]
+        "method/option-compare"]
 
 
 def test_measured_seat_rework_is_an_explicit_workflow(library):
     result = plan_workflow([pin()], library, activities=["screw-seat"])
     assert "service-route#按实测螺钉加深沉孔" in result["topics"]
-    assert "cad_plan_screw_seat" in result["activities"]["suggested_tools"]
+    assert "cad_plan_screw_seat" in recommended(result["activities"])
 
 
 def test_revision_comparison_is_only_planned_on_request(library):
-    assert "cad_check_assembly_revision" not in plan_workflow([pin()], library)["activities"]["suggested_tools"]
+    assert "cad_check_assembly_revision" not in recommended(plan_workflow([pin()], library)["activities"])
     audit = plan_workflow([pin()], library, activities=["assembly-revision"])
     assert "bom#装配改版复核" in audit["topics"]
-    assert "cad_check_assembly_revision" in audit["activities"]["suggested_tools"]
-    assert "cad_check_drawing_views" in audit["activities"]["suggested_tools"]
+    assert "cad_check_assembly_revision" in recommended(audit["activities"])
+    assert "cad_check_drawing_views" in recommended(audit["activities"])
     assert "design-priorities#选型比较" in audit["topics"]
-    assert "cad_compare_selection" in audit["activities"]["suggested_tools"]
+    assert "method/option-compare" in recommended(audit["activities"])
 
 
 def test_tap_overlap_is_only_planned_on_request(library):
-    assert "cad_audit_tap_overlaps" not in plan_workflow([pin()], library)["activities"]["suggested_tools"]
+    assert "cad_audit_tap_overlaps" not in recommended(plan_workflow([pin()], library)["activities"])
     audit = plan_workflow([pin()], library, activities=["tap-overlap"])
     assert "counterbore-joint#按螺孔组复核整套装配干涉" in audit["topics"]
-    assert "cad_audit_tap_overlaps" in audit["activities"]["suggested_tools"]
+    assert "cad_audit_tap_overlaps" in recommended(audit["activities"])
 
 
 def test_layout_check_only_for_traverse_studies(library):
     plain = plan_workflow([pin()], library)
-    assert "cad_plan_traverse_layout" not in plain["activities"]["suggested_tools"]
-    assert "cad_prepare_traverse_rail" not in plain["activities"]["suggested_tools"]
-    assert "cad_prepare_cylinder_pose" not in plain["activities"]["suggested_tools"]
+    assert "cad_plan_traverse_layout" not in recommended(plain["activities"])
+    assert "cad_prepare_traverse_rail" not in recommended(plain["activities"])
+    assert "cad_prepare_cylinder_pose" not in recommended(plain["activities"])
     plan = plan_workflow([pin()], library, activities=["traverse-layout"])
     assert "station-plan#横移机构重排与换型" in plan["topics"]
-    assert "cad_plan_traverse_layout" in plan["activities"]["suggested_tools"]
-    assert "cad_prepare_traverse_rail" in plan["activities"]["suggested_tools"]
-    assert "cad_prepare_cylinder_pose" in plan["activities"]["suggested_tools"]
+    assert "cad_plan_traverse_layout" in recommended(plan["activities"])
+    assert "cad_prepare_traverse_rail" in recommended(plan["activities"])
+    assert "cad_prepare_cylinder_pose" in recommended(plan["activities"])
     assert {"cad_build_assembly", "cad_read_assembly_structure", "cad_check_interference"}.issubset(
-        plan["activities"]["suggested_tools"])
+        recommended(plan["activities"]))
 
 
 def test_slide_drive_is_an_explicit_topic(library):
     plain = plan_workflow([pin()], library)
-    assert "cad_plan_slide_drive" not in plain["activities"]["suggested_tools"]
+    assert "method/slide-drive" not in recommended(plain["activities"])
     drive = plan_workflow([pin()], library, activities=["slide-drive"])
     assert "station-plan#单导轨驱动线与压紧增量" in drive["topics"]
     assert "design-priorities#选型比较" in drive["topics"]
-    assert {"cad_prepare_moving_mass", "cad_plan_slide_drive", "cad_compare_selection"} <= set(
-        drive["activities"]["suggested_tools"])
+    assert {"method/rotary-drive", "method/slide-drive", "method/option-compare"} <= set(
+        recommended(drive["activities"]))
 
 
 def test_single_pin_and_assembly_have_different_scopes(library):
@@ -191,7 +197,7 @@ def test_single_pin_and_assembly_have_different_scopes(library):
     total = plan_workflow(rows, library, targets=["Door_DRW"], activities=["rotary", "revision"])
     assert [o["name"] for o in total["objects"]] == ["Pin", "Hinge", "Door", "Door_DRW"]
     assert set(total["topics"]) == {"shaft", "assembly", "bom", "revision", "motion", "assembly-interface-checks#回转净距"}
-    assert total["activities"]["suggested_tools"] == ["cad_plan_rotary_clearance", "cad_set_project_parameters"]
+    assert recommended(total["activities"]) == ["cad_set_project_parameters", "method/rotary-sweep"]
     assert total["status"] == "guidance_only"
 
 
@@ -218,17 +224,16 @@ def test_mounting_seats_do_not_imply_pneumatic_duty_or_port_pairing(library):
     result = plan_workflow([spec], library)
     row, = result["objects"]
     assert "assembly-interface-checks#安装面孔轴配对" in result["topics"]
-    assert "cad_check_mounting_coverage" in row["suggested_tools"]
+    assert "cad_check_mounting_coverage" in recommended(row)
     assert result["pending_count"] == len(spec.components)
     assert not {"pneumatic", "pneumatic-screen", "motion"} & set(result["topics"])
     result = plan_workflow([PartSpec(**BASE_PLATE)], library, activities=["ports"])
     assert "pneumatic" in result["topics"] and "pneumatic-screen" not in result["topics"]
-    tools = ["cad_check_ports", "cad_check_port_seat", "cad_check_screw_motion", "cad_plan_port_spacing",
-             "cad_plan_port_order"]
-    assert result["activities"]["suggested_tools"] == tools
-    assert not set(tools).intersection(row["suggested_tools"])
+    tools = ["cad_check_ports", "cad_check_port_seat", "cad_check_screw_motion", "method/fitting-spacing"]
+    assert recommended(result["activities"]) == tools
+    assert not set(tools).intersection(recommended(row))
     before_specs = plan_workflow([], library, activities=["ports"])
-    assert before_specs["activities"]["suggested_tools"] == tools
+    assert recommended(before_specs["activities"]) == tools
 
 
 def test_library_role_distinguishes_installed_cylinder_from_mount(library):
@@ -238,7 +243,7 @@ def test_library_role_distinguishes_installed_cylinder_from_mount(library):
     result = plan_workflow([station, mount, plate], library)
     assert {"motion", "pneumatic", "pneumatic-screen"}.issubset(result["topics"])
     assert result["objects"][-1]["pending"][0]["field"] == "components[4].source"
-    assert "cad_screen_pneumatic_duties" in result["objects"][-1]["suggested_tools"]
+    assert "method/pneumatic-duties" in recommended(result["objects"][-1])
     unknown = plan_workflow([station], Library([]))
     assert not {"pneumatic", "pneumatic-screen", "motion"} & set(unknown["topics"])
     assert unknown["pending_count"] == len(station.components)
@@ -292,20 +297,20 @@ def test_builtin_workflows_before_specs(svc):
             result = (await server.call_tool("cad_plan_workflow", args)).structured_content
             assert result["objects"] == [] and result["pending_count"] == 1
             assert result["activities"]["pending"][0]["field"] == "specs"
-            suggested = set(result["activities"]["suggested_tools"])
-            assert suggested <= tools
+            suggested = set(recommended(result["activities"]))
+            assert set(result["activities"]["suggested_tools"]) <= tools
             if "new-design" in activities:  # 新设计走通用项目流程
                 assert {"cad_project_begin", "cad_project_check", "cad_project_expand"} <= suggested
             if "process-line" in activities:
-                assert "cad_plan_process_line" in suggested
+                assert "method/takt-buffer" in suggested
             if "process-line" in activities:
                 assert {"cad_preflight_sw_queue", "cad_prepare_review"} <= suggested
             if "riser-fastening" in activities:
-                assert {"cad_plan_process_line", "cad_compare_selection", "cad_check_mounting_coverage"} <= suggested
+                assert {"method/takt-buffer", "method/option-compare", "cad_check_mounting_coverage"} <= suggested
             if "riser-stack" in activities:
-                assert {"cad_plan_process_line", "cad_read_assembly_structure", "cad_check_drawing_set"} <= suggested
+                assert {"method/takt-buffer", "cad_read_assembly_structure", "cad_check_drawing_set"} <= suggested
             if "pickup-plate" in activities:
-                assert {"cad_plan_product_family", "cad_compare_selection", "cad_prepare_review"} <= suggested
+                assert {"cad_plan_product_family", "method/option-compare", "cad_prepare_review"} <= suggested
             if "guide-mount" in activities:
                 assert {"cad_plan_product_family", "cad_check_mounting_coverage"} <= suggested
             assert ("cad_plan_pass_guide" in suggested) == ("pass-guide" in activities)

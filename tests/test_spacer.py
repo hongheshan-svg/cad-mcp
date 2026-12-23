@@ -9,11 +9,12 @@ from cadmcp.ir.resolve import resolve_part
 from cadmcp.spacer import SpacerRequest, plan_spacer
 from inspection_stand import project
 from spacer_study import spacer_study
+import retired_entries as retired
 
 
 def test_cost_never_rescues_insufficient_support_or_clearance():
     req = spacer_study()
-    result = server.cad_plan_spacer(req)
+    result = retired.cad_plan_spacer(req)
     assert result["ok"] and result["status"] == "hold" and not result["production_release"]
     assert result["selected"] == "Light"
     assert [r["rejected"] for r in result["options"]] == [["support"], ["clearance"], [], []]
@@ -33,10 +34,10 @@ def test_cost_never_rescues_insufficient_support_or_clearance():
     assert solid.shaft_bores[0]["through"] and solid.shaft_bores[0]["d"] == 9
     brief, jobs, assembly = project(height=req.target_mm, pitch=84, thickness=req.stack_mm, revision=req.revision)
     jobs[1] = job
-    plan = server.cad_compile_project_brief(brief, jobs, assembly)
+    plan = retired.cad_compile_project_brief(brief, jobs, assembly)
     assert plan["trace"][req.model]["job_sha256"] == result["job_sha256"]
     brief.inputs["height"].value_mm += 1
-    changed = server.cad_compile_project_brief(brief, jobs, assembly)
+    changed = retired.cad_compile_project_brief(brief, jobs, assembly)
     assert changed["trace"][req.model]["job_sha256"] != result["job_sha256"]
 
 

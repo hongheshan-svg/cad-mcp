@@ -9,6 +9,7 @@ from cadmcp.design_workflow import plan_workflow
 from cadmcp.gateway import server
 from cadmcp.grip_drive import GripStudy, screen_grip
 from cadmcp.library import Library
+import retired_entries as retired
 
 
 def option(**kwargs):
@@ -32,8 +33,8 @@ def request(**kwargs):
 def test_grip_workflow_and_tool():
     plan = plan_workflow([], Library.default(), activities=["grip-drive"])
     assert "grip-drive" in plan["topics"]
-    assert "cad_screen_grip_drive" in plan["activities"]["suggested_tools"]
-    r = asyncio.run(server.mcp.call_tool("cad_screen_grip_drive", dict(request=request()))).structured_content
+    assert "method/gripper-grip" in retired.recommended(plan["activities"])
+    r = asyncio.run(retired.mcp.call_tool("cad_screen_grip_drive", dict(request=request()))).structured_content
     assert r["selected"] == "a" and r["status"] == "candidate_for_review"
     assert not any(r[k] for k in ("motion_authorized", "production_release", "purchase_authorized", "native_executed"))
     assert r["loads"]["minimum_preload_N"] == r["loads"]["minimum_wall_limit_N"] == 20
@@ -134,7 +135,7 @@ def test_inverse_bridge_grid_and_mass_through_mcp():
         "rounded": option(installed_opening_mm=None, bridge=bridge_fixture(open_row_radius_mm=31.8),
                           finger_limit_kg=.2),
     }
-    r = asyncio.run(server.mcp.call_tool("cad_screen_grip_drive", dict(request=data))).structured_content
+    r = asyncio.run(retired.mcp.call_tool("cad_screen_grip_drive", dict(request=data))).structured_content
     row = r["proposals"]["trial"]
     assert not row["issues"] and row["missing"] == ["bridge_verification"]
     assert r["selected"] is None and not r["production_release"]

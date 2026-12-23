@@ -28,7 +28,7 @@ def screening_only(plan):
 def _screening_result(report: dict) -> dict:
     """A local optimum is a trial input, never the preferred model."""
     review = dict(status="screening_only", priority=_priority("total_cost_minor"), preferred=[],
-                  next_tool="cad_compare_selection",
+                  next_tool="cad_run", next_method="method/option-compare",
                   instruction="只作初筛。保留可行候选，先核安全，再依次比较总成本、制造难度和安装难度。")
     return dict(report, selection_review=review, purchase_authorized=False, production_release=False)
 

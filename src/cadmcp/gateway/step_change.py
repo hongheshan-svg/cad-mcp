@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from ..changeset import _sha256
-from ..errors import CadError, CAPABILITY_UNSUPPORTED, CHECKS_NOT_PASSED, SPEC_INVALID
+from ..errors import CadError, CAPABILITY_UNSUPPORTED, SPEC_INVALID
 from ..learn.step_shoulders import _LIMIT
 from .station_input import _bytes, _check
 from .thread_review import _source_path
@@ -119,18 +119,6 @@ def check_pivot_context(policy, request):
         from ..learn.pivot_context import check
 
         return dict(ok=True, **check(request, *sources))
-    except ImportError as exc:
-        raise CadError(CAPABILITY_UNSUPPORTED, "STEP geometry support required") from exc
-    except (ValueError, RuntimeError, ArithmeticError) as exc:
-        raise CadError(SPEC_INVALID, str(exc)) from exc
-
-
-def check_pivot_sweep(policy, request):
-    data = _load(policy, request.scene)
-    try:
-        from ..learn.pivot_sweep import sweep
-
-        return dict(ok=True, **sweep(request, data))
     except ImportError as exc:
         raise CadError(CAPABILITY_UNSUPPORTED, "STEP geometry support required") from exc
     except (ValueError, RuntimeError, ArithmeticError) as exc:

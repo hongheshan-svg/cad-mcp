@@ -6,6 +6,7 @@ from cadmcp.feed_buffer import BufferStudy, _demand, _options, _screen
 from cadmcp.gateway import server
 from test_module_board import _write
 from test_process_line import example
+import retired_entries as retired
 
 
 def setup_buffer():
@@ -96,7 +97,7 @@ def test_buffer_mcp_roundtrip(tmp_path, monkeypatch):
 
     def run():
         args = dict(request=request, study=study)
-        return asyncio.run(server.mcp.call_tool("cad_plan_feed_buffer", args)).structured_content
+        return asyncio.run(retired.mcp.call_tool("cad_plan_feed_buffer", args)).structured_content
 
     result = run()
     assert result["selected"] == "first" and not result["production_release"]
@@ -203,7 +204,7 @@ def test_existing_buffer_and_replacement(tmp_path, monkeypatch):
 
     def run():
         args = dict(request=request, study=study)
-        return asyncio.run(server.mcp.call_tool("cad_plan_feed_buffer", args)).structured_content
+        return asyncio.run(retired.mcp.call_tool("cad_plan_feed_buffer", args)).structured_content
 
     study["existing"] = cup("first", 20., floor=7)
     assert "error" in run()
@@ -329,7 +330,7 @@ def test_tolerance_stock_mcp_job_and_real_geometry(tmp_path, monkeypatch):
     study["products"]["box"].update(_write(tmp_path/"ws"/"box.step", BRepPrimAPI_MakeBox(8., 10., 4.).Solid()))
 
     def run():
-        return asyncio.run(server.mcp.call_tool("cad_plan_feed_buffer", dict(request=request, study=study))).structured_content
+        return asyncio.run(retired.mcp.call_tool("cad_plan_feed_buffer", dict(request=request, study=study))).structured_content
 
     result = run()
     assert result["selected"] == "first+W1F1"

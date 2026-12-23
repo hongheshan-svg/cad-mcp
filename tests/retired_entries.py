@@ -1,0 +1,383 @@
+"""已下线的专用工具入口，仅供测试。
+
+工具从标准目录去掉了，底层函数仍被保留的工具引用；这里按原包装复刻，
+让针对底层行为的旧用例照原样运行。底层代码删除时连同条目一起删。
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from cadmcp.assembly_order import Fastening
+from cadmcp.assembly_order import Join
+from cadmcp.assembly_order import plan_order
+from cadmcp.damper_duty import DamperDuty
+from cadmcp.damper_duty import screen_damper_duty
+from cadmcp.dovetail import DovetailFit
+from cadmcp.dovetail import screen_dovetail
+from cadmcp.gateway.server import AdjustablePlate
+from cadmcp.gateway.server import BufferStudy
+from cadmcp.gateway.server import CadError
+from cadmcp.gateway.server import DrawingJob
+from cadmcp.gateway.server import ProcessLine
+from cadmcp.gateway.server import RO
+from cadmcp.gateway.server import SPEC_INVALID
+from cadmcp.gateway.server import SocketAccess
+from cadmcp.gateway.server import safe
+from cadmcp.gateway.server import svc
+from cadmcp.grip_drive import GripStudy
+from cadmcp.grip_drive import screen_grip
+from cadmcp.guided_axis import AxisBudget
+from cadmcp.guided_axis import GuidedAxis
+from cadmcp.guided_axis import plan_guided_axis
+from cadmcp.joint_loads import JointLoadPlan
+from cadmcp.joint_loads import plan_joint_loads
+from cadmcp.joint_preload import JointPreload
+from cadmcp.joint_preload import screen_joint_preload
+from cadmcp.linear_chain import LinearChain
+from cadmcp.linear_chain import plan_linear_chain
+from cadmcp.linear_clearance import LinearSweep
+from cadmcp.linear_clearance import plan_linear_clearance
+from cadmcp.mount_play import MountPlay
+from cadmcp.mount_play import screen_play
+from cadmcp.mount_search import MountSearch
+from cadmcp.mount_search import search_mounting_poses
+from cadmcp.moving_mass import MovingMass
+from cadmcp.moving_mass import prepare_moving_mass
+from cadmcp.pneumatic_screen import Active
+from cadmcp.pneumatic_screen import Duty
+from cadmcp.pneumatic_screen import screen_duties
+from cadmcp.process_order import ProcessRoute
+from cadmcp.process_order import check_process_order
+from cadmcp.project_brief import AssemblyTemplate
+from cadmcp.project_brief import ProjectBrief
+from cadmcp.project_brief import compile_brief
+from cadmcp.rotary_clearance import RotarySweep
+from cadmcp.rotary_clearance import plan_rotary_clearance
+from cadmcp.service_route import ServiceRoute
+from cadmcp.service_route import plan_service_route
+from cadmcp.slide_support import SlideSupport
+from cadmcp.slide_support import check_slide_support
+from cadmcp.slot_layout import SlotLayout
+from cadmcp.slot_layout import plan_slot_layout
+from cadmcp.slot_pattern_motion import SlotPatternMotion
+from cadmcp.slot_pattern_motion import plan_slot_pattern_motion
+from cadmcp.socket_access import plan_socket_access
+from cadmcp.socket_sweep import SocketSweep
+from cadmcp.socket_sweep import plan_socket_sweep
+from cadmcp.spacer import SpacerRequest
+from cadmcp.spacer import plan_spacer
+from cadmcp.station import StationBrief
+from cadmcp.station import StationProposal
+from cadmcp.station import plan_station
+from cadmcp.station_input import StationInput
+from cadmcp.support import SupportRequest
+from cadmcp.support import check_support
+from cadmcp.support import plan_support
+from cadmcp.support_envelope import SupportCheck
+from cadmcp.support_envelope import support_envelope
+from cadmcp.thread_fit import ThreadFit
+from cadmcp.thread_fit import ThreadWall
+from cadmcp.thread_fit import screen_thread_fit
+from cadmcp.thread_fit import screen_thread_wall
+from cadmcp.through_fastening import FastenRequest
+from mcp.server.mcpserver import MCPServer
+from cadmcp.gateway import server
+
+mcp = MCPServer("retired")
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_plan_rotary_clearance(request: RotarySweep) -> dict[str, Any]:
+    try:
+        return {"ok": True, **plan_rotary_clearance(request)}
+    except ValueError as exc:
+        raise CadError(SPEC_INVALID, str(exc)) from exc
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_plan_station(brief: StationBrief, proposal: StationProposal,
+                     baseline: StationBrief | None = None) -> dict[str, Any]:
+    try:
+        return {"ok": True, **plan_station(brief, proposal, baseline)}
+    except ValueError as exc:
+        raise CadError(SPEC_INVALID, str(exc), hint="核对工位动作、启用实例、每台执行器的工况和数据来源。") from exc
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_plan_joint_loads(request: JointLoadPlan) -> dict[str, Any]:
+    try:
+        return plan_joint_loads(request)
+    except ValueError as exc:
+        raise CadError(SPEC_INVALID, str(exc)) from exc
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_prepare_moving_mass(request: MovingMass) -> dict[str, Any]:
+    try:
+        return prepare_moving_mass(request)
+    except ValueError as exc:
+        raise CadError(SPEC_INVALID, str(exc)) from exc
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_check_slide_support(request: SlideSupport) -> dict[str, Any]:
+    return dict(ok=True, **check_slide_support(request))
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_screen_joint_preload(request: JointPreload) -> dict[str, Any]:
+    return screen_joint_preload(request)
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_plan_process_line(request: ProcessLine) -> dict[str, Any]:
+    from cadmcp.gateway.station_input import process_line
+
+    return {"ok": True, **process_line(svc().policy, request)}
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_plan_support(request: SupportRequest) -> dict[str, Any]:
+    try:
+        return {"ok": True, **plan_support(request)}
+    except (ValueError, ArithmeticError) as exc:
+        raise CadError(SPEC_INVALID, str(exc)) from exc
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_check_process_order(route: ProcessRoute, points: dict[str, list[float]]) -> dict[str, Any]:
+    try:
+        return {"ok": True, **check_process_order(route, points)}
+    except ValueError as exc:
+        raise CadError(SPEC_INVALID, str(exc)) from exc
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_screen_grip_drive(request: GripStudy) -> dict[str, Any]:
+    return {"ok": True, **screen_grip(request)}
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_plan_through_fastening(request: FastenRequest) -> dict[str, Any]:
+    from cadmcp.gateway.station_input import ring_plate
+
+    return {"ok": True, **ring_plate(svc().policy, request)}
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_check_support(request: SupportRequest, request_sha256: str, plan_sha256: str,
+                      bottom: dict[str, Any], top: dict[str, Any], spacer: dict[str, Any],
+                      occurrences: list[dict[str, Any]]) -> dict[str, Any]:
+    try:
+        return {"ok": True, **check_support(request, request_sha256, plan_sha256,
+                                           bottom, top, spacer, occurrences)}
+    except (ValueError, ArithmeticError) as exc:
+        raise CadError(SPEC_INVALID, str(exc)) from exc
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_plan_socket_access(request: SocketAccess) -> dict[str, Any]:
+    return plan_socket_access(request)
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_screen_damper_duty(request: DamperDuty) -> dict[str, Any]:
+    try:
+        return {"ok": True, **screen_damper_duty(request)}
+    except ValueError as exc:
+        raise CadError(SPEC_INVALID, str(exc), hint="核对输入量级、单位和额定值。") from exc
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_screen_thread_fit(request: ThreadFit) -> dict[str, Any]:
+    return screen_thread_fit(request)
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_screen_pneumatic_duties(active: Active, duties: list[Duty]) -> dict[str, Any]:
+    try:
+        return {"ok": True, **screen_duties(active, duties)}
+    except ValueError as exc:
+        raise CadError(SPEC_INVALID, str(exc), hint="核对启用清单、实例名、型号、工况数值及单位。") from exc
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_plan_slot_pattern_motion(request: SlotPatternMotion) -> dict[str, Any]:
+    return plan_slot_pattern_motion(request)
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_plan_spacer(request: SpacerRequest) -> dict[str, Any]:
+    try:
+        return {"ok": True, **plan_spacer(request)}
+    except (ValueError, ArithmeticError) as exc:
+        raise CadError(SPEC_INVALID, str(exc)) from exc
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_plan_linear_chain(request: LinearChain) -> dict[str, Any]:
+    try:
+        return plan_linear_chain(request)
+    except ValueError as exc:
+        raise CadError(SPEC_INVALID, str(exc)) from exc
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_screen_dovetail(request: DovetailFit) -> dict[str, Any]:
+    try:
+        return screen_dovetail(request)
+    except ValueError as exc:
+        raise CadError(SPEC_INVALID, str(exc)) from exc
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_plan_assembly_order(components: dict[str, list[float]], joins: list[Join],
+                            fastenings: list[Fastening]) -> dict[str, Any]:
+    try:
+        return {"ok": True, **plan_order(components, joins, fastenings)}
+    except ValueError as exc:
+        raise CadError(SPEC_INVALID, str(exc), hint="核对实例范围、预装分组、装入方向和紧固依据。") from exc
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_plan_service_route(request: ServiceRoute) -> dict[str, Any]:
+    return plan_service_route(request)
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_screen_mount_play(request: MountPlay) -> dict[str, Any]:
+    return screen_play(request)
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_check_support_envelope(request: SupportCheck) -> dict[str, Any]:
+    try:
+        return support_envelope(request)
+    except ValueError as exc:
+        raise CadError(SPEC_INVALID, str(exc)) from exc
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_screen_thread_wall(request: ThreadWall) -> dict[str, Any]:
+    return screen_thread_wall(request)
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_plan_slot_layout(request: SlotLayout) -> dict[str, Any]:
+    return plan_slot_layout(request)
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_read_station_inputs(product: str, process: str, snapshot: str, request: StationInput) -> dict[str, Any]:
+    from cadmcp.gateway.station_input import intake
+    return intake(svc().policy, product, process, snapshot, request)
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_design_adjustable_plate(request: AdjustablePlate, export_step: bool = False) -> dict[str, Any]:
+    from cadmcp.gateway.station_input import adjustable_plate
+
+    return adjustable_plate(svc().policy, request, export_step)
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_plan_feed_buffer(request: ProcessLine, study: BufferStudy) -> dict[str, Any]:
+    from cadmcp.gateway.station_input import feed_buffer
+
+    return {"ok": True, **feed_buffer(svc().policy, request, study)}
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_plan_socket_sweep(request: SocketSweep) -> dict[str, Any]:
+    try:
+        return plan_socket_sweep(request)
+    except ValueError as exc:
+        raise CadError(SPEC_INVALID, str(exc)) from exc
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_plan_linear_clearance(request: LinearSweep) -> dict[str, Any]:
+    try:
+        return {"ok": True, **plan_linear_clearance(request)}
+    except ValueError as exc:
+        raise CadError(SPEC_INVALID, str(exc)) from exc
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_search_mounting_poses(request: MountSearch) -> dict[str, Any]:
+    return search_mounting_poses(request)
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_plan_guided_axis(request: GuidedAxis, budget: AxisBudget | None = None) -> dict[str, Any]:
+    try:
+        return {"ok": True, **plan_guided_axis(request, budget=budget)}
+    except ValueError as exc:
+        raise CadError(SPEC_INVALID, str(exc)) from exc
+
+
+@mcp.tool(annotations=RO)
+@safe
+def cad_compile_project_brief(brief: ProjectBrief, templates: list[DrawingJob],
+                              assembly_template: AssemblyTemplate | None = None) -> dict[str, Any]:
+    try:
+        if assembly_template is not None:
+            assembly_template = assembly_template.model_copy(update={"drawing": assembly_template.drawing.for_ai()})
+        return {"ok": True, **compile_brief(brief, [(job.part, job.drawing.for_ai()) for job in templates],
+                                           assembly_template)}
+    except (ValueError, ArithmeticError) as exc:
+        raise CadError(SPEC_INVALID, str(exc)) from exc
+
+class _Catalog:
+    """现行目录加上面的下线入口，按名字分派。"""
+
+    async def call_tool(self, name, arguments):
+        own = {t.name for t in await mcp.list_tools()}
+        return await (mcp if name in own else server.mcp).call_tool(name, arguments)
+
+    async def list_tools(self):
+        return [*await server.mcp.list_tools(), *await mcp.list_tools()]
+
+
+def init(service):
+    server.init(service)
+    return _Catalog()
+
+
+def recommended(section):
+    """一段推荐里能做事的入口：专用工具名，加经 cad_run 调用的方法 ID。"""
+    methods = [row["id"] for row in section.get("via_library", [])]
+    return [t for t in section["suggested_tools"] if not (methods and t == "cad_run")] + methods

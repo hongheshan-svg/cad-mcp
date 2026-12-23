@@ -11,7 +11,7 @@ pytest.importorskip("OCP")
 from cadmcp.adapters.solidworks import arc_mate_drawing, arc_mate_readback, arc_mate_review
 from cadmcp.adapters.solidworks import memory, parallel, review_run
 from cadmcp.changeset import _sha256
-from cadmcp.gateway import cad_owner, server, turned_review
+from cadmcp.gateway import cad_owner, server
 from cadmcp.learn.arc_mate import design_arc_mate
 from cadmcp.learn.step_pair import _write_step
 from test_arc_mate import request, source
@@ -194,29 +194,3 @@ def test_staged_run(monkeypatch, prepared, tmp_path, fault):
             assert "new_drawing" not in calls
         elif fault == "sheet_dirty":
             assert "export" not in calls
-
-
-def test_gateway_no_com_before_unlock_and_dry_run(source, tmp_path, monkeypatch):
-    monkeypatch.setattr(server, "_svc", None)
-    file = tmp_path/"test.step"
-    file.write_bytes(source)
-    q = request(source=dict(file=str(file.resolve()), sha256=hashlib.sha256(source).hexdigest()))
-    req = tmp_path/"request.json"
-    req.write_text(q.model_dump_json(), "utf8")
-    monkeypatch.setattr(turned_review, "require", lambda: None)
-    monkeypatch.setattr(memory, "cad_processes", lambda: {22: "sldworks.exe"})
-    monkeypatch.setattr(parallel, "_desktop_lock_state", lambda pid: "locked")
-    monkeypatch.setattr(parallel, "probe_existing", lambda version: pytest.fail("no COM on locked desktop"))
-    calls = []
-    monkeypatch.setattr(cad_owner, "held_here", lambda: False)
-    monkeypatch.setattr(cad_owner, "acquire", lambda mode: calls.append("lock") is None)
-    monkeypatch.setattr(cad_owner, "release", lambda: calls.append("release"))
-    dry = turned_review.run_review(req, tmp_path, "arc-mate", False)
-    assert dry["ok"] and dry["stage"] == "offline_planned" and not dry["executed"] and not calls
-    r = server.cad_design_arc_mate(q, solidworks_plan=True)
-    assert r["solidworks"]["spec_sha256"] == dry["plan"]["spec_sha256"]
-    locked = turned_review.run_review(req, tmp_path, "arc-mate", True)
-    assert not locked["ok"] and not locked["executed"] and locked["stage"] == "existing_desktop"
-    assert calls == ["lock", "release"] and not list(tmp_path.glob("SWReview_*"))
-    req.write_text(json.dumps(dict(q.model_dump(mode="json"), operations=[])), encoding="utf-8")
-    assert not turned_review.run_review(req, tmp_path, "arc-mate", False)["ok"]

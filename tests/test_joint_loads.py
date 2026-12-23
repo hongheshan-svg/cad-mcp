@@ -12,6 +12,7 @@ from cadmcp.gateway.server import init
 from cadmcp.gateway.service import CadService, Target
 from cadmcp.joint_loads import JointLoadPlan, plan_joint_loads
 from cadmcp.part_comparison import MassFrame
+import retired_entries as retired
 
 
 def frame(**changes):
@@ -146,7 +147,7 @@ def test_workspace_boundary_and_identity(tmp_path):
 
 
 def test_mcp(svc):
-    server = init(svc)
+    server = retired.init(svc)
 
     async def check():
         tools = {t.name:t for t in await server.list_tools()}

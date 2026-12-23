@@ -13,6 +13,7 @@ from cadmcp.gateway.server import init
 from cadmcp.library import Library
 from cadmcp.slot_layout import SlotLayout, plan_slot_layout
 from cadmcp.slot_travel import common_slot_travel
+import retired_entries as retired
 
 
 def request_for(**changes):
@@ -91,13 +92,13 @@ def test_design_scope_and_drawings():
     assert "slot-adjustment" not in plan_workflow([plate.part], lib)["topics"]
     result = plan_workflow([plate.part], lib, activities=["slot-adjustment"])
     assert "slot-adjustment" in result["topics"] and "motion" not in result["topics"]
-    assert result["activities"]["suggested_tools"] == ["cad_plan_slot_layout", "cad_calc", "cad_check_slot_readback"]
+    assert retired.recommended(result["activities"]) == ["cad_calc", "cad_check_slot_readback", "method/slot-layout"]
     for job in (plate, pin):
         assert not _prepare(job, 25)["findings"]
 
 
 def test_mcp_plan_and_recheck(svc):
-    server = init(svc)
+    server = retired.init(svc)
     svc.change_begin("SlotTrial")
 
     async def main():
