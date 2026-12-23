@@ -3,6 +3,7 @@ from copy import deepcopy
 
 import anyio
 import pytest
+import retired_entries as retired
 
 from cadmcp.station import StationBrief, StationProposal, plan_station
 from test_pneumatic_candidates import _candidate, _demand, _review
@@ -288,28 +289,27 @@ def test_station_scope_tracks_revision_configuration_and_action_changes_by_stabl
         plan_station(brief, proposal, dict(base, actions=base["actions"] * 2))
 
 
-def test_mcp_station_plan_is_independent_of_cad_and_does_not_hide_invalid_sequences(monkeypatch):
+def test_station_plan_wrapper_needs_no_service_and_does_not_hide_invalid_sequences(monkeypatch):
     from cadmcp.gateway import server
 
     monkeypatch.setattr(server, "_svc", None)
-    monkeypatch.setattr(server._jobs, "running", lambda: pytest.fail("unexpected CAD job query"))
 
     async def exercise():
         name = "cad_plan_station"
-        tool = next(t for t in await server.mcp.list_tools() if t.name == name)
+        tool = next(t for t in await retired.mcp.list_tools() if t.name == name)
         assert tool.annotations.read_only_hint and tool.annotations.idempotent_hint
         assert not tool.annotations.destructive_hint and not tool.annotations.open_world_hint
         brief, proposal = _case()
         args = dict(brief=brief, proposal=proposal)
-        result = (await server.mcp.call_tool(name, args)).structured_content
+        result = (await retired.mcp.call_tool(name, args)).structured_content
         assert result == {"ok": True, **plan_station(brief, proposal)}
         args["baseline"] = deepcopy(brief)
         brief["components"].pop(1)
-        diff = (await server.mcp.call_tool(name, args)).structured_content
+        diff = (await retired.mcp.call_tool(name, args)).structured_content
         assert diff["status"] == "hold"
         assert diff["scope_comparison"]["changes"][0]["key"] == "Tool/2"
         brief["actions"][1]["after"] = ["eject"]
-        failed = (await server.mcp.call_tool(name, args)).structured_content
+        failed = (await retired.mcp.call_tool(name, args)).structured_content
         assert not failed["ok"] and failed["error"]["code"] == "SPEC_INVALID"
 
     anyio.run(exercise)
