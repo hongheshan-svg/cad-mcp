@@ -34,7 +34,7 @@ def transfer(library, *, x_model, x_source, x_body_l_mm, x_body_w_mm, x_body_h_m
              z_moving_mass_kg, z_allow_kinetic_J, z_max_speed_mm_s, z_plate_screw, z_plate_pitch_w_mm,
              z_plate_pitch_h_mm, z_plate_thread_depth_mm, z_mount_screw, z_mount_pitch_l_mm, z_mount_pitch_w_mm,
              z_mount_thread_depth_mm, z_time_s, x_allow_moment_Nm, x_guide_play_mm, tool_mass_kg,
-             tool_pitch_x_mm, tool_pitch_y_mm, grip_time_s, cycle_time_s, load_rate, friction, max_deflection_mm,
+             tool_cg_drop_mm, tool_pitch_x_mm, tool_pitch_y_mm, grip_time_s, cycle_time_s, load_rate, friction, max_deflection_mm,
              allow_stress_MPa, prefix):
     for a, pitch_w, pitch_l, screw, w, length in (
             ("X", x_mount_pitch_w_mm, x_mount_pitch_l_mm, x_mount_screw, x_body_w_mm, x_body_l_mm),
@@ -95,6 +95,14 @@ def transfer(library, *, x_model, x_source, x_body_l_mm, x_body_w_mm, x_body_h_m
     weight = G * sum(m for m, _ in loads)
     a_cg = sum(m * x for m, x in loads) / sum(m for m, _ in loads)
     moment = weight * (gap_ext + a_cg) / 1000
+    # 加减速附加力矩：按互锁，X 只在 Z 缩回时动、Z 只在 X 停止时动，两者不同时出现
+    z_front = uz + z_body_l_mm / 2 + z_plate_gap_mm  # Z 缩回时端板背面在 X 导向中心以下的距离
+    hanging = [(z_total_mass_kg - z_moving_mass_kg, uz), (z_moving_mass_kg, z_front + z_plate_t_mm / 2),
+               (tool_kg, z_front + z_plate_t_mm + tool_t / 2),
+               (tool_mass_kg, z_front + z_plate_t_mm + tool_t + tool_cg_drop_mm)]
+    moment_x = ax * (bracket_kg * abs(u_top + u_bot) / 2 + sum(m * down for m, down in hanging)) / 1000
+    moment_z = m_z * az * (gap_ext + x_zaxis) / 1000
+    moment_total = moment + max(moment_x, moment_z)
     ei = STEEL_E * 2 * math.pi * x_guide_rod_mm ** 4 / 64
     rod = gap_ext
     tip = weight * (rod ** 3 / 3 + rod ** 2 * a_cg / 2) / ei  # 导杆端挠度（端力 + 端力矩 W·a）
@@ -104,7 +112,9 @@ def transfer(library, *, x_model, x_source, x_body_l_mm, x_body_w_mm, x_body_h_m
     weight_z = G * (z_total_mass_kg + tool_kg + tool_mass_kg)
     arm = bracket_t / 2 + z_body_h_mm / 2  # Z 轴重心到连接板中面
     m_br = weight_z * arm  # N·mm
-    stress = 6 * m_br / (bracket_w * bracket_t ** 2)
+    # 应力另计加减速：Z 加速加重端部，或 X 加速使悬挂件对 X 端板下缘产生弯矩
+    m_dyn = max(m_z * az * arm, ax * sum(m * max(down - x_plate_h_mm / 2, 0) for m, down in hanging))
+    stress = 6 * (m_br + m_dyn) / (bracket_w * bracket_t ** 2)
     free = max(uz - x_plate_h_mm / 2, 1.0)  # 外伸长度取到螺钉组中心
     inertia = bracket_w * bracket_t ** 3 / 12
     theta = m_br * free / (AL_E * inertia)
@@ -151,7 +161,8 @@ def transfer(library, *, x_model, x_source, x_body_l_mm, x_body_w_mm, x_body_h_m
         z_down_required=round(fz_down / load_rate, 3),
         x_load_rate=round(fx / min(x_extend_force_N, x_retract_force_N), 4),
         z_load_rate=round(fz_up / z_retract_force_N, 4),
-        a_cg=round(a_cg, 3), moment=round(moment, 4), droop_rod=round(droop_rod, 4),
+        a_cg=round(a_cg, 3), moment=round(moment, 4), moment_x=round(moment_x, 4), moment_z=round(moment_z, 4),
+        moment_total=round(moment_total, 4), droop_rod=round(droop_rod, 4),
         droop_bracket=round(droop_bracket, 4), droop=round(droop, 4), bracket_deflection=round(deflect, 4),
         stress=round(stress, 3), x_kinetic=round(m_x * vx ** 2 / 2, 5), z_kinetic=round(m_z * vz ** 2 / 2, 5),
         x_speed=round(vx * 1000, 2), z_speed=round(vz * 1000, 2), cycle=round(cycle, 3),

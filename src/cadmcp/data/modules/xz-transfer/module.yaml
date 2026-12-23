@@ -66,6 +66,7 @@ inputs:
   - {name: x_allow_moment_Nm, type: number, unit: "N·m", min: 0.5, max: 2000, description: 样本允许的静力矩（以 X 缸体前端面导向处为矩心）}
   - {name: x_guide_play_mm, type: number, unit: "mm", min: 0, max: 2, description: 样本给出的全伸出时导向间隙引起的端部下沉（只能填样本值；弹性挠度另算）}
   - {name: tool_mass_kg, type: number, unit: "kg", min: 0.02, max: 30, description: 末端气爪（或吸盘）、连接件与工件的总质量}
+  - {name: tool_cg_drop_mm, type: number, unit: "mm", min: 0, max: 500, description: 上述末端质量的重心到末端连接板下面的竖直距离}
   - {name: tool_pitch_x_mm, type: number, unit: "mm", min: 12, max: 200, description: 末端 M6 螺孔沿 X 孔距（与 parallel-gripper 配对时等于其安装板 M6 孔距）}
   - {name: tool_pitch_y_mm, type: number, unit: "mm", min: 12, max: 200, description: 末端 M6 螺孔沿 Y 孔距}
   - {name: grip_time_s, type: number, unit: "s", min: 0, max: 10, description: 每次抓取或放下的气爪动作及确认时间}
@@ -115,19 +116,19 @@ action_points:
 select:
   - name: xz
     func: "sizing:transfer"
-    args: {x_model: x_model, x_source: x_source, x_body_l_mm: x_body_l_mm, x_body_w_mm: x_body_w_mm, x_body_h_mm: x_body_h_mm, x_plate_t_mm: x_plate_t_mm, x_plate_w_mm: x_plate_w_mm, x_plate_h_mm: x_plate_h_mm, x_plate_gap_mm: x_plate_gap_mm, x_stroke_mm: x_stroke_mm, x_guide_rod_mm: x_guide_rod_mm, x_rod_pitch_mm: x_rod_pitch_mm, x_extend_force_N: x_extend_force_N, x_retract_force_N: x_retract_force_N, x_total_mass_kg: x_total_mass_kg, x_moving_mass_kg: x_moving_mass_kg, x_allow_kinetic_J: x_allow_kinetic_J, x_max_speed_mm_s: x_max_speed_mm_s, x_plate_screw: x_plate_screw, x_plate_pitch_w_mm: x_plate_pitch_w_mm, x_plate_pitch_h_mm: x_plate_pitch_h_mm, x_plate_thread_depth_mm: x_plate_thread_depth_mm, x_mount_screw: x_mount_screw, x_mount_pitch_l_mm: x_mount_pitch_l_mm, x_mount_pitch_w_mm: x_mount_pitch_w_mm, x_mount_thread_depth_mm: x_mount_thread_depth_mm, x_time_s: x_time_s, z_model: z_model, z_source: z_source, z_body_l_mm: z_body_l_mm, z_body_w_mm: z_body_w_mm, z_body_h_mm: z_body_h_mm, z_plate_t_mm: z_plate_t_mm, z_plate_w_mm: z_plate_w_mm, z_plate_h_mm: z_plate_h_mm, z_plate_gap_mm: z_plate_gap_mm, z_stroke_mm: z_stroke_mm, z_guide_rod_mm: z_guide_rod_mm, z_rod_pitch_mm: z_rod_pitch_mm, z_extend_force_N: z_extend_force_N, z_retract_force_N: z_retract_force_N, z_total_mass_kg: z_total_mass_kg, z_moving_mass_kg: z_moving_mass_kg, z_allow_kinetic_J: z_allow_kinetic_J, z_max_speed_mm_s: z_max_speed_mm_s, z_plate_screw: z_plate_screw, z_plate_pitch_w_mm: z_plate_pitch_w_mm, z_plate_pitch_h_mm: z_plate_pitch_h_mm, z_plate_thread_depth_mm: z_plate_thread_depth_mm, z_mount_screw: z_mount_screw, z_mount_pitch_l_mm: z_mount_pitch_l_mm, z_mount_pitch_w_mm: z_mount_pitch_w_mm, z_mount_thread_depth_mm: z_mount_thread_depth_mm, z_time_s: z_time_s, x_allow_moment_Nm: x_allow_moment_Nm, x_guide_play_mm: x_guide_play_mm, tool_mass_kg: tool_mass_kg, tool_pitch_x_mm: tool_pitch_x_mm, tool_pitch_y_mm: tool_pitch_y_mm, grip_time_s: grip_time_s, cycle_time_s: cycle_time_s, load_rate: load_rate, friction: friction, max_deflection_mm: max_deflection_mm, allow_stress_MPa: allow_stress_MPa, prefix: prefix}
+    args: {x_model: x_model, x_source: x_source, x_body_l_mm: x_body_l_mm, x_body_w_mm: x_body_w_mm, x_body_h_mm: x_body_h_mm, x_plate_t_mm: x_plate_t_mm, x_plate_w_mm: x_plate_w_mm, x_plate_h_mm: x_plate_h_mm, x_plate_gap_mm: x_plate_gap_mm, x_stroke_mm: x_stroke_mm, x_guide_rod_mm: x_guide_rod_mm, x_rod_pitch_mm: x_rod_pitch_mm, x_extend_force_N: x_extend_force_N, x_retract_force_N: x_retract_force_N, x_total_mass_kg: x_total_mass_kg, x_moving_mass_kg: x_moving_mass_kg, x_allow_kinetic_J: x_allow_kinetic_J, x_max_speed_mm_s: x_max_speed_mm_s, x_plate_screw: x_plate_screw, x_plate_pitch_w_mm: x_plate_pitch_w_mm, x_plate_pitch_h_mm: x_plate_pitch_h_mm, x_plate_thread_depth_mm: x_plate_thread_depth_mm, x_mount_screw: x_mount_screw, x_mount_pitch_l_mm: x_mount_pitch_l_mm, x_mount_pitch_w_mm: x_mount_pitch_w_mm, x_mount_thread_depth_mm: x_mount_thread_depth_mm, x_time_s: x_time_s, z_model: z_model, z_source: z_source, z_body_l_mm: z_body_l_mm, z_body_w_mm: z_body_w_mm, z_body_h_mm: z_body_h_mm, z_plate_t_mm: z_plate_t_mm, z_plate_w_mm: z_plate_w_mm, z_plate_h_mm: z_plate_h_mm, z_plate_gap_mm: z_plate_gap_mm, z_stroke_mm: z_stroke_mm, z_guide_rod_mm: z_guide_rod_mm, z_rod_pitch_mm: z_rod_pitch_mm, z_extend_force_N: z_extend_force_N, z_retract_force_N: z_retract_force_N, z_total_mass_kg: z_total_mass_kg, z_moving_mass_kg: z_moving_mass_kg, z_allow_kinetic_J: z_allow_kinetic_J, z_max_speed_mm_s: z_max_speed_mm_s, z_plate_screw: z_plate_screw, z_plate_pitch_w_mm: z_plate_pitch_w_mm, z_plate_pitch_h_mm: z_plate_pitch_h_mm, z_plate_thread_depth_mm: z_plate_thread_depth_mm, z_mount_screw: z_mount_screw, z_mount_pitch_l_mm: z_mount_pitch_l_mm, z_mount_pitch_w_mm: z_mount_pitch_w_mm, z_mount_thread_depth_mm: z_mount_thread_depth_mm, z_time_s: z_time_s, x_allow_moment_Nm: x_allow_moment_Nm, x_guide_play_mm: x_guide_play_mm, tool_mass_kg: tool_mass_kg, tool_cg_drop_mm: tool_cg_drop_mm, tool_pitch_x_mm: tool_pitch_x_mm, tool_pitch_y_mm: tool_pitch_y_mm, grip_time_s: grip_time_s, cycle_time_s: cycle_time_s, load_rate: load_rate, friction: friction, max_deflection_mm: max_deflection_mm, allow_stress_MPa: allow_stress_MPa, prefix: prefix}
 checks:
   - {name: X 轴所需推力（按负载率）不超过气缸推力, left: xz_x_force_required, op: "<=", right: xz_x_force_min, unit: N}
   - {name: Z 轴提升力（按负载率）不超过缩回拉力, left: xz_z_force_required, op: "<=", right: z_retract_force_N, unit: N}
   - {name: Z 轴下行力（按负载率）不超过伸出推力, left: xz_z_down_required, op: "<=", right: z_extend_force_N, unit: N}
-  - {name: X 全伸出静力矩, left: xz_moment, op: "<=", right: x_allow_moment_Nm, unit: N·m}
+  - {name: X 全伸出力矩（静力矩加加减速附加力矩）, left: xz_moment_total, op: "<=", right: x_allow_moment_Nm, unit: N·m}
   - {name: X 全伸出末端下垂（导向间隙+导杆与连接板变形）, left: xz_droop, op: "<=", right: max_deflection_mm, unit: mm}
   - {name: X 轴到位动能, left: xz_x_kinetic, op: "<=", right: x_allow_kinetic_J, unit: J}
   - {name: Z 轴到位动能, left: xz_z_kinetic, op: "<=", right: z_allow_kinetic_J, unit: J}
   - {name: X 轴峰值速度, left: xz_x_speed, op: "<=", right: x_max_speed_mm_s, unit: mm/s}
   - {name: Z 轴峰值速度, left: xz_z_speed, op: "<=", right: z_max_speed_mm_s, unit: mm/s}
   - {name: 循环时间不超过节拍, left: xz_cycle, op: "<=", right: cycle_time_s, unit: s}
-  - {name: Z 轴连接板弯曲应力, left: xz_stress, op: "<=", right: allow_stress_MPa, unit: MPa}
+  - {name: Z 轴连接板弯曲应力（含加减速）, left: xz_stress, op: "<=", right: allow_stress_MPa, unit: MPa}
 acceptance:
   - 动作顺序固定为：Z 下取件 → 气爪夹紧 → Z 升 → X 伸出 → Z 下放件 → 松开 → Z 升 → X 缩回；Z 未缩回到位时 X 不得动作（磁性开关互锁，断气断电时也须保持 Z 不下落）
   - 两轴全行程手动推动顺畅无卡滞；X 全伸出时实测末端下垂不超过 ${max_deflection_mm} mm（本设计计算值 ${xz_droop} mm）
@@ -135,6 +136,7 @@ acceptance:
 assumptions:
   - 气缸推拉力、质量、力矩、动能、间隙下垂、速度和安装尺寸取自 ${x_model}（${x_source}）、${z_model}（${z_source}），本模板不核实
   - 时间按等加速到中点再等减速估算（峰值速度 2S/t），气缸实际速度曲线由节流阀决定，须实测
+  - 力矩和连接板应力已计入按上述加速度算的附加力矩；到位缓冲的减速度可能更大，须按缓冲器或样本数据另核
   - 导向摩擦系数 ${friction}、负载率上限 ${load_rate}、许用应力 ${allow_stress_MPa} MPa 为假设或经验取值
   - 下垂只计样本给出的导向间隙、两根导杆弯曲和 Z 轴连接板外伸段弯曲；缸体、安装板、机架和螺钉连接按刚性；振动与残余摆动未计
   - 竖直轴失气会下落，须加带锁气缸或先导单向阀（本模板未含阀件）

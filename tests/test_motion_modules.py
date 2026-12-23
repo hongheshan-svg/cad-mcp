@@ -9,58 +9,9 @@ from cadmcp.gateway.service import CadService
 from cadmcp.ir import AssemblySpec, DrawingSpec, PartSpec
 from cadmcp.ir.assembly_resolve import apply, identity, motion_matrix
 from cadmcp.registry import modules
+from cadmcp.selftest import MODULE_INPUTS
 
-TABLE = dict(
-    indexer_model="IDX-DEMO-110", indexer_source="虚构样本 第1页", body_w_mm=130, body_d_mm=130, body_h_mm=80,
-    indexer_mass_kg=6, output_flange_d_mm=90, output_pcd_mm=70, output_screw="M6", output_holes=4,
-    output_thread_depth_mm=12, pilot_d_mm=40, pilot_h_mm=3, mount_screw="M6", mount_pitch_x_mm=100,
-    mount_pitch_y_mm=100, mount_thread_depth_mm=12, rated_torque_Nm=20, allow_axial_N=800, allow_moment_Nm=40,
-    allow_inertia_kgm2=0.3, min_index_time_s=0.4, friction_torque_Nm=0.5, stations=4, load_mass_kg=1.0,
-    load_inertia_kgm2=0.001, station_radius_mm=120, station_width_mm=60, station_screw="M5",
-    station_hole_pitch_mm=40, disc_diameter_mm=320, disc_thickness_mm=15, process_force_N=50, index_time_s=1.0,
-    work_time_s=3, cycle_time_s=5, axis_vertical=True, equal_index=True, impact_on_disc=False)
-
-ARM = dict(
-    actuator_model="ROT-DEMO-20", actuator_source="虚构样本 第2页", body_w_mm=90, body_d_mm=90, body_h_mm=55,
-    actuator_mass_kg=1.2, output_flange_d_mm=60, output_pcd_mm=44, output_screw="M5", output_holes=4,
-    output_thread_depth_mm=10, pilot_d_mm=20, pilot_h_mm=2, mount_screw="M5", mount_pitch_x_mm=70,
-    mount_pitch_y_mm=70, mount_thread_depth_mm=10, output_torque_Nm=4, allow_kinetic_J=0.5, allow_load_N=200,
-    allow_moment_Nm=6, max_swing_deg=190, min_swing_time_s=0.3, arm_length_mm=150, tool_mass_kg=0.5,
-    tool_cg_height_mm=40, tool_screw="M5", tool_pitch_x_mm=30, tool_pitch_y_mm=30, swing_angle_deg=180,
-    swing_time_s=1.0, axis_orientation="vertical", two_end_positions_only=True, shock_absorbed=True)
-
-AXIS = dict(
-    motor_model="SRV-DEMO-200", motor_source="虚构样本 第3页", motor_flange_mm=60, motor_length_mm=95,
-    motor_shaft_d_mm=14, motor_shaft_l_mm=30, motor_pcd_mm=70, motor_pilot_d_mm=50, motor_flange_t_mm=6,
-    motor_screw="M5", motor_mass_kg=1.1, motor_rated_Nm=0.64, motor_peak_Nm=1.91, motor_inertia_kgm2=0.14e-4,
-    motor_rated_rpm=3000, coupling_d_mm=30, coupling_l_mm=35, coupling_inertia_kgm2=0.05e-4,
-    screw_source="虚构样本 第4页", screw_d_mm=16, screw_root_d_mm=13, screw_end_d_mm=12, screw_lead_mm=10,
-    screw_dynamic_N=7000, nut_body_d_mm=28, nut_flange_d_mm=48, nut_flange_t_mm=10, nut_pcd_mm=38, nut_screw="M5",
-    brg_width_mm=60, brg_height_mm=40, brg_center_height_mm=25, fixed_brg_length_mm=25, support_brg_length_mm=20,
-    brg_pitch_mm=46, brg_screw="M6", brg_screw_grip_mm=20, rail_screw_grip_mm=9, guide_source="虚构样本 第5页",
-    rail_width_mm=20, rail_height_mm=18, rail_hole_pitch_mm=60, rail_screw="M5", rail_assembly_height_mm=50,
-    block_width_mm=44, block_length_mm=65, block_hole_px_mm=36, block_hole_py_mm=32, block_screw="M5",
-    block_thread_depth_mm=9, block_mass_kg=0.3, block_dynamic_N=14000, block_static_N=23000, rail_spacing_mm=130,
-    block_spacing_mm=100, stroke_mm=300, speed_mm_s=300, load_mass_kg=10, cg_x_mm=20, cg_y_mm=15, cg_z_mm=60,
-    process_axial_N=20, process_down_N=50, tool_screw="M6", tool_pitch_x_mm=100, tool_pitch_y_mm=80,
-    horizontal_axis=True)
-
-def _axis(p, **kw):
-    return {f"{p}_{k}": v for k, v in kw.items()}
-XZ = dict(**_axis("x", model="GCX-DEMO-32", source="虚构样本 第4页", body_l_mm=200, body_w_mm=110, body_h_mm=60,
-        plate_t_mm=16, plate_w_mm=110, plate_h_mm=60, plate_gap_mm=10, stroke_mm=150, guide_rod_mm=20, rod_pitch_mm=80,
-        extend_force_N=380, retract_force_N=320, total_mass_kg=4.0, moving_mass_kg=1.5, allow_kinetic_J=1.0,
-        max_speed_mm_s=500, plate_screw="M6", plate_pitch_w_mm=80, plate_pitch_h_mm=36, plate_thread_depth_mm=12,
-        mount_screw="M6", mount_pitch_l_mm=140, mount_pitch_w_mm=80, mount_thread_depth_mm=12, time_s=0.8),
-    **_axis("z", model="GCZ-DEMO-20", source="虚构样本 第5页", body_l_mm=110, body_w_mm=80, body_h_mm=36,
-        plate_t_mm=12, plate_w_mm=80, plate_h_mm=40, plate_gap_mm=8, stroke_mm=50, guide_rod_mm=10, rod_pitch_mm=56,
-        extend_force_N=150, retract_force_N=110, total_mass_kg=0.9, moving_mass_kg=0.35, allow_kinetic_J=0.2,
-        max_speed_mm_s=500, plate_screw="M4", plate_pitch_w_mm=60, plate_pitch_h_mm=22, plate_thread_depth_mm=8,
-        mount_screw="M5", mount_pitch_l_mm=60, mount_pitch_w_mm=60, mount_thread_depth_mm=10, time_s=0.4),
-    x_allow_moment_Nm=20, x_guide_play_mm=0.05, tool_mass_kg=0.8, tool_pitch_x_mm=40,
-    tool_pitch_y_mm=40, grip_time_s=0.3, cycle_time_s=5, two_end_positions_only=True, shock_absorbed=True,
-    x_moves_only_when_z_up=True)
-
+TABLE, ARM, AXIS, XZ = (MODULE_INPUTS[n] for n in ("rotary-table", "rotary-gripper-arm", "servo-screw-axis", "xz-transfer"))
 CASES = {"xz-transfer": XZ, "rotary-table": TABLE, "rotary-gripper-arm": ARM, "servo-screw-axis": AXIS}
 
 
@@ -156,7 +107,8 @@ def test_servo_screw_axis_hand_calculation():
     ("servo-screw-axis", {"motor_rated_Nm": 0.05}, "额定转矩"),
     ("servo-screw-axis", {"brg_height_mm": 55}, "轴承座高"),
     ("servo-screw-axis", {"rail_spacing_mm": 90}, "净宽"),
-    ("xz-transfer", {"x_allow_moment_Nm": 5}, "静力矩"),
+    ("xz-transfer", {"x_allow_moment_Nm": 5}, "力矩"),
+    ("xz-transfer", {"x_allow_moment_Nm": 7.4}, "附加力矩"),
     ("xz-transfer", {"z_retract_force_N": 30}, "提升力"),
     ("xz-transfer", {"cycle_time_s": 3}, "节拍"),
     ("xz-transfer", {"x_guide_rod_mm": 8}, "下垂"),
@@ -267,7 +219,15 @@ def test_xz_transfer_hand_calculation():
     loads = [(1.5, 8), (bracket, 16 + s["bracket_t"] / 2), (0.9, zx), (tool + 0.8, zx)]
     weight = 9.81 * sum(m for m, _ in loads)
     a = sum(m * x for m, x in loads) / sum(m for m, _ in loads)
-    assert got["X 全伸出静力矩"] == pytest.approx(weight * (160 + a) / 1000, abs=1e-3)
+    static = weight * (160 + a) / 1000
+    assert s["moment"] == pytest.approx(static, abs=1e-3)
+    # 附加力矩：X 启停时悬挂质量 × 加速度 × 到导向中心的竖直距离；Z 启停时运动质量 × 加速度 × 水平距离
+    front = s["uz"] + 55 + 8
+    hang = (0.55 * s["uz"] + 0.35 * (front + 6) + tool * (front + 12 + s["tool_t"] / 2)
+            + 0.8 * (front + 12 + s["tool_t"] + 60) + bracket * abs(s["bracket_uc"]))
+    by_x, by_z = 4 * 0.15 / 0.8 ** 2 * hang / 1000, m_z * 4 * 0.05 / 0.4 ** 2 * (160 + zx) / 1000
+    assert (s["moment_x"], s["moment_z"]) == pytest.approx((by_x, by_z), abs=1e-3)
+    assert got["X 全伸出力矩（静力矩加加减速附加力矩）"] == pytest.approx(static + max(by_x, by_z), abs=1e-3)
     ei = 206000 * 2 * math.pi * 20 ** 4 / 64
     rods = weight * (160 ** 3 / 3 + 160 ** 2 * a / 2) / ei + weight * (160 ** 2 / 2 + 160 * a) / ei * zx
     droop = got["X 全伸出末端下垂（导向间隙+导杆与连接板变形）"]
