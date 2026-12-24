@@ -4232,7 +4232,8 @@ def test_sw_section_cut_creates_segments_in_the_parent_view_sketch(sw_svc):
     _, adapter = sw_svc
     ex = adapter._executor()
     transform = object()
-    view = SimpleNamespace(Name="Top", GetSketch=lambda: SimpleNamespace(ModelToSketchTransform=transform))
+    view = SimpleNamespace(Name="Top", ScaleDecimal=.5,
+                           GetSketch=lambda: SimpleNamespace(ModelToSketchTransform=transform))
     ex.views = {"top": view}
 
     def local(point, matrix):
@@ -4243,7 +4244,7 @@ def test_sw_section_cut_creates_segments_in_the_parent_view_sketch(sw_svc):
     ex.math = SimpleNamespace(CreatePoint=lambda p: SimpleNamespace(MultiplyTransform=lambda m: local(p, m)))
     segment = SimpleNamespace(Select4=lambda *_: True)
     requested = []
-    section = SimpleNamespace(Name="Section A-A", GetOutline=lambda: (.0338, .1538, .0972, .1822))
+    section = SimpleNamespace(Name="Section A-A", ScaleDecimal=1., GetOutline=lambda: (.0338, .1538, .0972, .1822))
     ex.model = SimpleNamespace(ActivateView=lambda name: None, ClearSelection2=lambda *_: None,
                                SketchManager=SimpleNamespace(CreateLine=lambda *args: requested.append(args) or segment),
                                CreateSectionViewAt5=lambda *_: section)
@@ -4251,6 +4252,7 @@ def test_sw_section_cut_creates_segments_in_the_parent_view_sketch(sw_svc):
         "name": "Section A-A", "segments": 1, "direction_reversed": True}
     assert len(requested) == 1 and requested[0] == pytest.approx((-.0335, 0., 0., .0335, 0., 0.))
     assert ex.views["front"] is section
+    assert section.ScaleDecimal == .5  # 剖视与父视图同比例
 
 
 def test_sw_toleranced_diameter_aligns_the_rendered_text_start(sw_svc):

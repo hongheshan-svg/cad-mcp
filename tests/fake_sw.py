@@ -239,6 +239,10 @@ class FakeMethod(Fake):
                 return True
 
             component.Select4 = select
+            planes = [types.SimpleNamespace(GetTypeName2=lambda: "RefPlane", Select2=lambda *_: True) for _ in range(3)]
+            for plane, following in zip(planes, [*planes[1:], None]):
+                plane.GetNextFeature = lambda following=following: following
+            component.FirstFeature = lambda: planes[0]
             root.unsaved_components.append(types.SimpleNamespace(Component=component, Select=select))
             return component
         if name in {"FixComponent", "UnfixComponent"} and getattr(root, "selected_component", None) is not None:

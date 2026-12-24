@@ -70,7 +70,7 @@ def test_reopened_plate_requires_both_shoulders_before_print(tmp_path, fault):
     expected = setup["expected_hole_dimensions"]["identity"]
     _, top, *rest = ex.model.GetViews()[0]
     top.ReferencedConfiguration = "Default"
-    top.ModelToViewTransform = (.081, .1334)
+    top.ModelToViewTransform = (.1808, .1513)
     ex.math = NS(CreatePoint=lambda p: NS(MultiplyTransform=lambda t: NS(ArrayData=[p[0]+t[0], p[1]+t[1], 0])))
     ex.views = {"top": top, **{v.Name: v for v in rest}}
     ex.out_dir, ex.has_sheet_format = tmp_path, False
@@ -81,8 +81,8 @@ def test_reopened_plate_requires_both_shoulders_before_print(tmp_path, fault):
         view.ReferencedDocument = None
         view.GetOrientationName = top.GetOrientationName
         view.Angle = top.Angle
-        label, raw = (("A", (.047, .1334, 0, .115, .1334, 0)) if role == "front"
-                      else ("B", (.097, .1064, 0, .097, .1604, 0)))
+        label, raw = (("A", (.1468, .1513, 0, .2148, .1513, 0)) if role == "front"
+                      else ("B", (.1968, .1243, 0, .1968, .1783, 0)))
         section = NS(GetView=lambda: top, GetSectionView=lambda v=view: v, GetLabel=lambda l=label: l,
                      GetPartialSection=lambda: False, GetDisplayOnlySurfaceCut=lambda: False,
                      GetReversedCutDirection=lambda l=label: l == "A", GetLineInfo=lambda r=raw: r)

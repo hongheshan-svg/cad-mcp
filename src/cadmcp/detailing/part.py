@@ -37,7 +37,8 @@ from .plate_features import (
 from .precision import _precision_dims
 from .shaft_placement import plan_shaft_drawing, shaft_axis_gaps, shaft_axis_segments
 from .sheet_space import (
-    _balance_views, _general_ra_free, _general_ra_retry, _general_ra_room, HOLE_TABLE_W, _place_table,)
+    _balance_views, center_views, _general_ra_free, _general_ra_retry, _general_ra_room, HOLE_TABLE_W, _place_table,
+    right_column_bottom,)
 from .views import _layout, _open_step_side_anchor, prune_default_views
 
 
@@ -757,6 +758,7 @@ def plan_part_drawing(spec: DrawingSpec, p: ResolvedPart, today: date | None = N
                                               and spec.orientation == "landscape"))
     plan.hole_table, plan.hole_table_view = ht_rows, ht_view
     if not ht_rows and not (sheet == "A4" and spec.orientation == "landscape" and spec.scale != "auto"):
+        center_views(plan.views, plan.sheet_size, right_column_bottom(plan) + 4, frame_left_mm)
         _balance_views(plan)
     if ht_rows:
         plan.hole_table_box = _place_table(plan, HOLE_TABLE_W, 5 * (len(ht_rows) + 1) + 8, preserve_views=preserve_views)

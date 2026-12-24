@@ -793,7 +793,7 @@
         }
        ],
        "default": null,
-       "description": "omit → fixed at assembly origin"
+       "description": "omit → at assembly origin"
       },
       "source": {
        "description": "\"part:<name>\" (built in this session), \"asm:<name>\", \"lib:<code>\" (standard library) or \"file:<path>\"",
@@ -2073,7 +2073,7 @@
         }
        ],
        "default": "sheet",
-       "description": "正投影视图默认跟随图纸比例，轴测图默认半比例。数字指定图上实际比例。",
+       "description": "投影视图比例须相同，默认跟随图纸；轴测图默认半比例。",
        "title": "Scale"
       },
       "type": {
@@ -12365,7 +12365,7 @@
          }
         ],
         "default": null,
-        "description": "omit → fixed at assembly origin"
+        "description": "omit → at assembly origin"
        },
        "source": {
         "description": "\"part:<name>\" (built in this session), \"asm:<name>\", \"lib:<code>\" (standard library) or \"file:<path>\"",
@@ -14604,7 +14604,7 @@
          }
         ],
         "default": "sheet",
-        "description": "正投影视图默认跟随图纸比例，轴测图默认半比例。数字指定图上实际比例。",
+        "description": "投影视图比例须相同，默认跟随图纸；轴测图默认半比例。",
         "title": "Scale"
        },
        "type": {
@@ -15729,7 +15729,7 @@
          }
         ],
         "default": "sheet",
-        "description": "正投影视图默认跟随图纸比例，轴测图默认半比例。数字指定图上实际比例。",
+        "description": "投影视图比例须相同，默认跟随图纸；轴测图默认半比例。",
         "title": "Scale"
        },
        "type": {
@@ -16822,7 +16822,7 @@
          }
         ],
         "default": "sheet",
-        "description": "正投影视图默认跟随图纸比例，轴测图默认半比例。数字指定图上实际比例。",
+        "description": "投影视图比例须相同，默认跟随图纸；轴测图默认半比例。",
         "title": "Scale"
        },
        "type": {
@@ -22646,7 +22646,7 @@
          }
         ],
         "default": null,
-        "description": "omit → fixed at assembly origin"
+        "description": "omit → at assembly origin"
        },
        "source": {
         "description": "\"part:<name>\" (built in this session), \"asm:<name>\", \"lib:<code>\" (standard library) or \"file:<path>\"",
@@ -41129,7 +41129,7 @@
          }
         ],
         "default": "sheet",
-        "description": "正投影视图默认跟随图纸比例，轴测图默认半比例。数字指定图上实际比例。",
+        "description": "投影视图比例须相同，默认跟随图纸；轴测图默认半比例。",
         "title": "Scale"
        },
        "type": {
@@ -51322,7 +51322,7 @@
          }
         ],
         "default": null,
-        "description": "omit → fixed at assembly origin"
+        "description": "omit → at assembly origin"
        },
        "source": {
         "description": "\"part:<name>\" (built in this session), \"asm:<name>\", \"lib:<code>\" (standard library) or \"file:<path>\"",
@@ -56649,7 +56649,7 @@
          }
         ],
         "default": "sheet",
-        "description": "正投影视图默认跟随图纸比例，轴测图默认半比例。数字指定图上实际比例。",
+        "description": "投影视图比例须相同，默认跟随图纸；轴测图默认半比例。",
         "title": "Scale"
        },
        "type": {
@@ -64655,7 +64655,7 @@
          }
         ],
         "default": null,
-        "description": "omit → fixed at assembly origin"
+        "description": "omit → at assembly origin"
        },
        "source": {
         "description": "\"part:<name>\" (built in this session), \"asm:<name>\", \"lib:<code>\" (standard library) or \"file:<path>\"",
@@ -71460,7 +71460,7 @@
          }
         ],
         "default": "sheet",
-        "description": "正投影视图默认跟随图纸比例，轴测图默认半比例。数字指定图上实际比例。",
+        "description": "投影视图比例须相同，默认跟随图纸；轴测图默认半比例。",
         "title": "Scale"
        },
        "type": {
@@ -87894,7 +87894,7 @@
          }
         ],
         "default": "sheet",
-        "description": "正投影视图默认跟随图纸比例，轴测图默认半比例。数字指定图上实际比例。",
+        "description": "投影视图比例须相同，默认跟随图纸；轴测图默认半比例。",
         "title": "Scale"
        },
        "type": {
@@ -89143,7 +89143,7 @@
          }
         ],
         "default": null,
-        "description": "omit → fixed at assembly origin"
+        "description": "omit → at assembly origin"
        },
        "source": {
         "description": "\"part:<name>\" (built in this session), \"asm:<name>\", \"lib:<code>\" (standard library) or \"file:<path>\"",
@@ -94503,7 +94503,7 @@
          }
         ],
         "default": "sheet",
-        "description": "正投影视图默认跟随图纸比例，轴测图默认半比例。数字指定图上实际比例。",
+        "description": "投影视图比例须相同，默认跟随图纸；轴测图默认半比例。",
         "title": "Scale"
        },
        "type": {
@@ -96984,7 +96984,7 @@
          }
         ],
         "default": "sheet",
-        "description": "正投影视图默认跟随图纸比例，轴测图默认半比例。数字指定图上实际比例。",
+        "description": "投影视图比例须相同，默认跟随图纸；轴测图默认半比例。",
         "title": "Scale"
        },
        "type": {
@@ -98416,7 +98416,7 @@
          }
         ],
         "default": null,
-        "description": "omit → fixed at assembly origin"
+        "description": "omit → at assembly origin"
        },
        "source": {
         "description": "\"part:<name>\" (built in this session), \"asm:<name>\", \"lib:<code>\" (standard library) or \"file:<path>\"",
@@ -99461,5 +99461,5 @@
   "time": "s",
   "torque": "N·m"
  },
- "version": "1.696.0"
+ "version": "1.697.0"
 }

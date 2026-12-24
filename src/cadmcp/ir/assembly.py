@@ -35,7 +35,7 @@ class NativeVersion(Strict):
 class ComponentSpec(Strict):
     id: str = Field(description="unique instance id, used in placements and BOM balloons")
     source: str = Field(description='"part:<name>" (built in this session), "asm:<name>", "lib:<code>" (standard library) or "file:<path>"')
-    place: Placement | None = Field(None, description="omit → fixed at assembly origin")
+    place: Placement | None = Field(None, description="omit → at assembly origin")
     array: LinearArray | None = None
     expected_native: NativeVersion | None = None
 

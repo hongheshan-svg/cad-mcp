@@ -44,6 +44,23 @@ def _balance_views(plan: "DrawingPlan") -> None:
         v.origin_on_sheet = (v.origin_on_sheet[0], v.origin_on_sheet[1] - m)
 
 
+def center_views(views, size, col_top: float, frame_left: float) -> None:
+    """视图组整体左右居中，投影对齐关系不变；在上下居中之前做。右侧栏（标题栏、技术要求）只挡住
+    高度不够的视图。投影视图左右各留 30 mm 尺寸带，轴测图不标尺寸只留 4 mm。"""
+    W, H = size
+    if W < H or not views:
+        return  # 竖放图幅标题栏占满宽度，左右没有富余
+    col_x = W - 5 - 180
+    boxes = [(_view_box(v), 4 if v.type == "iso" else 30) for v in views]
+    spare = min(box[0] for box, _ in boxes) - 30 - max(frame_left, 5)
+    # 已经伸进右侧栏上方的视图，选图幅时就验过高度
+    room = min((W - 5 if box[1] - pad >= col_top or box[2] + 16 > col_x else col_x) - box[2] - pad for box, pad in boxes)
+    dx = round((room - spare) / 2, 1)
+    if dx > 2:
+        for v in views:
+            v.origin_on_sheet = (round(v.origin_on_sheet[0] + dx, 2), v.origin_on_sheet[1])
+
+
 def _balance_moves(plan: "DrawingPlan") -> list:
     """视图组整体下移，使图纸上下留白均匀（工程师不会把视图全挤在左上角）。
     视图外扩：下/左各 30 mm（总体尺寸、坐标尺寸带），上 12 mm（剖视名称），右 16 mm；
@@ -401,7 +418,7 @@ def _annot_boxes(plan: "DrawingPlan") -> list[tuple[float, float, float, float]]
     return out
 
 
-def _gear_table_place(plan: "DrawingPlan") -> None:
+def _gear_table_place(plan: "DrawingPlan") -> bool:
     """齿轮参数表默认在图框右上角；该处压到视图或标注时，依次改放右侧技术要求栏之上、图框左上角，取第一个不压的。
     斜引线用其包围框近似（宁可多让）。"""
     t = plan.gear_table
@@ -416,8 +433,9 @@ def _gear_table_place(plan: "DrawingPlan") -> None:
         tb = (ox - 1, oy - h - 1, ox + w + 1, oy + 1)
         if not any(_box_hit(tb, b) > 0 for b in boxes):
             t["origin"] = (round(ox, 2), round(oy, 2))
-            return
+            return True
     plan._xh_bad = True  # 无处可放：A4 时由 plan_shaft_drawing 换 A3 重排
+    return False
 
 
 def _fit_iso_beside_column(plan: "DrawingPlan") -> None:

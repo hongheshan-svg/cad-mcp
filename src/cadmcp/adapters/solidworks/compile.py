@@ -17,7 +17,7 @@ from ...drawing_quality import ASSEMBLY_FRAME_LEFT
 from ...errors import CAPABILITY_UNSUPPORTED, SPEC_INVALID, CadError
 from ...expr import names_in
 
-from ...ir.assembly_resolve import euler_xyz, placement_datum_name, placement_frames, placement_order, ref_frame, same_frame
+from ...ir.assembly_resolve import editable_mates, euler_xyz, placement_datum_name, placement_frames, placement_order, ref_frame, same_frame
 from ...ir.drawing import sheet_template_key
 from ...ir.part import PartSpec, parameterized_coordinate_references
 from ...ir.resolve import ResolvedPart, face_point, shaft_thread_points, sheet_metal_open_section
@@ -685,8 +685,46 @@ def _rotates_box_axes(instances):
     return False
 
 
+def _native_pose(inst, file):
+    """组件原生原点的位姿。包络占位件的块从 z=0 起，原点比库坐标低 zmin。"""
+    from ...ir.assembly_resolve import matmul, translate
+
+    zmin = inst.source.bbox.zmin
+    if file and zmin and Path(file).name.startswith("PH_"):
+        return matmul(inst.transform, translate(0, 0, zmin))
+    return inst.transform
+
+
+def _placed_rows(inst, library_files) -> dict:
+    """出图时认件用的位姿。包络占位件用配合定位后，原生位姿比库坐标低 zmin，两种都算同一件。"""
+    from ...ir.assembly_resolve import matmul, translate
+
+    row, zmin = {"transform": inst.transform}, inst.source.bbox.zmin
+    resolved = (library_files or {}).get(inst.source.source)
+    if resolved and resolved[1] and zmin:
+        row["mated_placeholder"] = matmul(inst.transform, translate(0, 0, zmin))
+    return row
+
+
+def _coordinate_mate(inst, component, by_id) -> dict:
+    """组件 align 坐标系的世界位姿 W 与目标坐标系的世界位姿 T；不重合（有 offset/rotate 或阵列副本）时
+    在装配中按 W 建参考坐标系 MC_<实例>，再与组件坐标系做坐标系重合配合。"""
+    from ...ir.assembly import Placement
+
+    place = component.place or Placement()
+    tinst, W, T = placement_frames(inst, place, by_id)
+    frame = None
+    if tinst is None or T is None or not same_frame(W, T):
+        frame = {"name": "MC_" + inst.id.replace("#", "_"), "origin": [round(W[i][3], 6) + 0.0 for i in range(3)],
+                 "rotate_deg": list(euler_xyz(W))}
+    return {"instance": inst.id, "ref": place.align, "target_instance": tinst,
+            "target_ref": place.to.partition(".")[2], "frame": frame, "fallback": "fix_at_transform"}
+
+
 def compile_assembly(spec, asm, component_files: dict[str, str], library_root: str = "") -> list[NativeOp]:
-    """组件用坐标系重合配合定位（swMateCOORDINATE）；配合失败时执行器退回"按位姿放置并固定"并记录警告。"""
+    """只固定一个基准件，其余组件用三个基准面配合（重合 / 距离）挂到相邻件上，距离可在 SolidWorks 里直接改。
+    斜装件和建不成基准面配合的改用坐标系重合配合，再不行才按位姿固定，并在结果里报出来。
+    引用工作区原生文件的装配和插座试装要逐件核对固定状态，仍按规格写的方式定位。"""
     ops: list[NativeOp] = [NativeOp("new_document", {"kind": "assembly"})]
     for name, expr in spec.parameters.items():
         ops.append(NativeOp("add_global_variable", {"name": name, "equation": f'"{name}" = {to_sw_equation(expr)}'}))
@@ -698,8 +736,15 @@ def compile_assembly(spec, asm, component_files: dict[str, str], library_root: s
     native_offsets = {}
     native_fixed = []
     offset_transforms = {}
+    mated = {}
+    order = placement_order(spec, by_id)
+    base, mates, poses = None, {}, {}
+    if spec.properties.get("CADMCP_SocketTrial") != "1" and not any(c.source.startswith("file:") for c in spec.components):
+        poses = {inst.id: _native_pose(inst, component_files.get(inst.component)) for inst in order}
+        base, mates = editable_mates(spec, order, poses) if order else (None, {})
+        order.sort(key=lambda inst: inst.id != base)  # 基准件最先放入，别的件才能挂上去
     datum_names = {inst.id: placement_datum_name(index) for index, inst in enumerate(asm.instances)}
-    for inst in placement_order(spec, by_id):
+    for inst in order:
         c = comps[inst.component]
         kind, _, ref = c.source.partition(":")
         if kind == "lib" and inst.component not in component_files:
@@ -715,8 +760,19 @@ def compile_assembly(spec, asm, component_files: dict[str, str], library_root: s
             if inst.source.native_members:
                 native_components[inst.id]["members"] = inst.source.native_members
         ops.append(NativeOp("add_component", {"instance": inst.id, **src,
-                                              "transform": inst.transform}, "先按求得的位姿放入"))
-        if c.place is None or c.place.mode == "fixed":
+                                              "transform": poses[inst.id] if inst.id in mates or inst.id == base else inst.transform},
+                            "先按求得的位姿放入"))
+        editable = inst.id in mates and (c.place is None or c.place.mode != "offset_csys")
+        if editable:
+            target, rows = mates[inst.id]
+            mated[inst.id] = poses[inst.id]
+            ops.append(NativeOp("mate_planes", {"instance": inst.id, "target": target, "rows": rows,
+                                                "transform": poses[inst.id],
+                                                "coordinate": _coordinate_mate(inst, c, by_id)},
+                                "基准面重合 / 距离配合，距离可编辑"))
+        elif base is not None and inst.id != base and (c.place is None or c.place.mode == "fixed"):
+            ops.append(NativeOp("mate_coordinate", _coordinate_mate(inst, c, by_id), "斜装件：坐标系重合配合"))
+        elif c.place is None or c.place.mode == "fixed" or inst.id == base and c.place.mode != "offset_csys":
             if inst.id in native_components:
                 native_fixed.append(inst.id)
             ops.append(NativeOp("fix_component", {"instance": inst.id}))
@@ -731,19 +787,12 @@ def compile_assembly(spec, asm, component_files: dict[str, str], library_root: s
                                                     "target_ref": name, "frame": None, "fallback": None,
                                                     "expected_transform": inst.transform}))
         else:
-            tref = c.place.to.partition(".")[2]
-            # 组件 align 坐标系的世界位姿 W 与目标坐标系的世界位姿 T；不重合（有 offset/rotate 或阵列副本）时
-            # 在装配中按 W 建参考坐标系 MC_<实例>，再与组件坐标系做坐标系重合配合。
-            tinst, W, T = placement_frames(inst, c.place, by_id)
-            frame = None
-            if tinst is None or T is None or not same_frame(W, T):
-                frame = {"name": "MC_" + inst.id.replace("#", "_"), "origin": [round(W[i][3], 6) + 0.0 for i in range(3)],
-                         "rotate_deg": list(euler_xyz(W))}
-            ops.append(NativeOp("mate_coordinate", {
-                "instance": inst.id, "ref": c.place.align, "target_instance": tinst, "target_ref": tref,
-                "frame": frame, "fallback": "fix_at_transform"},
-                "坐标系重合配合" + ("（经装配参考坐标系 " + frame["name"] + "：偏移/旋转/阵列）" if frame else "")))
+            args = _coordinate_mate(inst, c, by_id)
+            ops.append(NativeOp("mate_coordinate", args, "坐标系重合配合" + (
+                f"（经装配参考坐标系 {args['frame']['name']}：偏移/旋转/阵列）" if args["frame"] else "")))
     ops.append(NativeOp("rebuild", {"force": True}))
+    if mated:
+        ops.append(NativeOp("verify_plane_mates", {"transforms": mated}))
     if offset_transforms:
         ops.append(NativeOp("verify_offset_transforms", {"transforms": offset_transforms}))
     if native_components:
@@ -1096,7 +1145,7 @@ def compile_model_drawing(plan, model_file, model, templates, holes_via, *, libr
     ops = compile_drawing(plan, str(model_file), {k[8:]: v for k, v in templates.items() if k.startswith("drawing_")},
                           getattr(model, "shaft_features", None), holes_via=holes_via,
                           shaft_dimensions=plan_dimensions(plan, model), solid_pin=solid_pin,
-                          assembly_instances=getattr(model, "instances", ()))
+                          assembly_instances=getattr(model, "instances", ()), library_files=library_files)
     if plan.model_kind == "part" and plan.layout == "shaft":
         bind_flange_pin(plan, model, model_file, ops)
     if getattr(model, "tube_stock", False):
@@ -1223,7 +1272,8 @@ def _extent_picks(plan, dim, ops):
 
 def compile_drawing(plan, model_file: str, sheet_templates: dict[str, str] | None = None,
                     model_features: list | None = None, *, holes_via: str = "cut",
-                    shaft_dimensions: dict | None = None, solid_pin: bool = False, assembly_instances=()) -> list[NativeOp]:
+                    shaft_dimensions: dict | None = None, solid_pin: bool = False, assembly_instances=(),
+                    library_files=None) -> list[NativeOp]:
     sheet_templates = sheet_templates or {}
     model_features = model_features or []
     W, H = plan.sheet_size
@@ -1643,20 +1693,20 @@ def compile_drawing(plan, model_file: str, sheet_templates: dict[str, str] | Non
         from ...detailing import balloon_view_type
 
         keys = {r["item"]: _match_keys(r) for r in plan.bom} if plan.bom else {}
-        transforms = {inst.id: inst.transform for inst in assembly_instances}
+        placed = {inst.id: _placed_rows(inst, library_files) for inst in assembly_instances}
         ops.append(NativeOp("bom_balloons", {"dimension_zones": _balloon_dimension_zones(ops),
                                               "view": balloon_view_type(plan), "frame_left_mm": plan.frame_left_mm, "balloons": [
-            {"item": b["item"], "instance": b["instance"], "transform": transforms.get(b["instance"]),
+            {"item": b["item"], "instance": b["instance"], **placed.get(b["instance"], {"transform": None}),
              **{key: b[key] for key in ("child_path", "child_identity") if key in b},
              "keys": keys.get(b["item"], [b["part_no"].lower()]),
              "anchor": [v / 1000 for v in b["anchor"]], "pos": [v / 1000 for v in b["pos"]]} for b in plan.balloons]},
             "按规划实例和位置生成关联序号并回读所属组件"))
     if plan.place_notes:
         source = {i.id: {"source": i.source.source, "part_no": i.source.part_no} for i in assembly_instances}
-        transforms = {inst.id: inst.transform for inst in assembly_instances}
+        placed = {inst.id: _placed_rows(inst, library_files) for inst in assembly_instances}
         ops.append(NativeOp("component_notes", {"notes": [
             {"ref": n["ref"], "view": n["view"], "instance": n["instance"], "text": "\n".join(n["lines"]),
-             "keys": _match_keys(source[n["instance"]]), "transform": transforms[n["instance"]],
+             "keys": _match_keys(source[n["instance"]]), **placed[n["instance"]],
              "anchor": [v / 1000 for v in n["anchor"]], "pos": [(n["box"][0] + 1) / 1000, n["box"][3] / 1000]}
             for n in plan.place_notes]}, "选中该件的可见边 → InsertNote → 折线引线"))
     from ...drawing_quality import OVERALL_REFS, planned_sheet_metal_dimensions

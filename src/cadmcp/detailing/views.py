@@ -180,6 +180,12 @@ def _layout(b: Box, spec: DrawingSpec, flat, sheet: str | None, min_feature: flo
             raise CadError(SPEC_INVALID, f"{view.type} view scale must be positive and finite")
         factors.append(scale / ISO_FACTOR if view.type == "iso" else scale)
 
+    # 主、俯、左等投影视图要一样大，才能互相对齐着读
+    projected = [f for f, view in zip(factors, spec.views, strict=True) if view.type not in ("iso", "flat_pattern")]
+    if any(f is not None for f in projected) and (len(set(projected)) > 1):
+        raise CadError(SPEC_INVALID, "主视图、俯视图、左视图等投影视图的比例必须相同",
+                       hint="views 里不要单独写 scale，要换比例请改图纸的 scale；看不清的局部用局部放大图")
+
     def view_scales(sheet_scale):
         return [factor if factor is not None else sheet_scale for factor in factors]
 

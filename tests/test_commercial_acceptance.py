@@ -60,8 +60,11 @@ def test_precision_plate_drawing_respects_the_native_binding_margin(tmp_path):
     service.targets["sw"].part_drawing_frame_left_mm = 5
     old = service.build(DrawingSpec(model=plate.name, name="OldFrame", title_block={"designer": "CADMCP"}))
     old_plan = model[old["name"]].resolved
-    _, previous_layout = render(replace(old_plan, frame_left_mm=25), part)
-    assert previous_layout["outside"]
+    # 视图组在图框内居中：装订边宽 20 mm，视图右移一半；图框压到标注时仍要报出界
+    left, before = (next(v for v in item.views if v.type == "top").origin_on_sheet[0] for item in (plan, old_plan))
+    assert left - before == pytest.approx(10, abs=.2)
+    _, crowded = render(replace(old_plan, frame_left_mm=120), part)
+    assert crowded["outside"]
 
 
 @pytest.mark.parametrize(("configured", "measured"), [(25., None), (5., 25.), (25., 18.)])

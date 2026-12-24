@@ -5191,7 +5191,7 @@
        }
       ],
       "default": null,
-      "description": "omit → fixed at assembly origin"
+      "description": "omit → at assembly origin"
      },
      "source": {
       "description": "\"part:<name>\" (built in this session), \"asm:<name>\", \"lib:<code>\" (standard library) or \"file:<path>\"",
@@ -7404,7 +7404,7 @@
        }
       ],
       "default": "sheet",
-      "description": "正投影视图默认跟随图纸比例，轴测图默认半比例。数字指定图上实际比例。",
+      "description": "投影视图比例须相同，默认跟随图纸；轴测图默认半比例。",
       "title": "Scale"
      },
      "type": {
@@ -8494,7 +8494,7 @@
        }
       ],
       "default": "sheet",
-      "description": "正投影视图默认跟随图纸比例，轴测图默认半比例。数字指定图上实际比例。",
+      "description": "投影视图比例须相同，默认跟随图纸；轴测图默认半比例。",
       "title": "Scale"
      },
      "type": {
@@ -9574,7 +9574,7 @@
        }
       ],
       "default": "sheet",
-      "description": "正投影视图默认跟随图纸比例，轴测图默认半比例。数字指定图上实际比例。",
+      "description": "投影视图比例须相同，默认跟随图纸；轴测图默认半比例。",
       "title": "Scale"
      },
      "type": {
@@ -15254,7 +15254,7 @@
        }
       ],
       "default": null,
-      "description": "omit → fixed at assembly origin"
+      "description": "omit → at assembly origin"
      },
      "source": {
       "description": "\"part:<name>\" (built in this session), \"asm:<name>\", \"lib:<code>\" (standard library) or \"file:<path>\"",
@@ -33479,7 +33479,7 @@
        }
       ],
       "default": "sheet",
-      "description": "正投影视图默认跟随图纸比例，轴测图默认半比例。数字指定图上实际比例。",
+      "description": "投影视图比例须相同，默认跟随图纸；轴测图默认半比例。",
       "title": "Scale"
      },
      "type": {
@@ -43413,7 +43413,7 @@
        }
       ],
       "default": null,
-      "description": "omit → fixed at assembly origin"
+      "description": "omit → at assembly origin"
      },
      "source": {
       "description": "\"part:<name>\" (built in this session), \"asm:<name>\", \"lib:<code>\" (standard library) or \"file:<path>\"",
@@ -48740,7 +48740,7 @@
        }
       ],
       "default": "sheet",
-      "description": "正投影视图默认跟随图纸比例，轴测图默认半比例。数字指定图上实际比例。",
+      "description": "投影视图比例须相同，默认跟随图纸；轴测图默认半比例。",
       "title": "Scale"
      },
      "type": {
@@ -56335,7 +56335,7 @@
        }
       ],
       "default": null,
-      "description": "omit → fixed at assembly origin"
+      "description": "omit → at assembly origin"
      },
      "source": {
       "description": "\"part:<name>\" (built in this session), \"asm:<name>\", \"lib:<code>\" (standard library) or \"file:<path>\"",
@@ -63101,7 +63101,7 @@
        }
       ],
       "default": "sheet",
-      "description": "正投影视图默认跟随图纸比例，轴测图默认半比例。数字指定图上实际比例。",
+      "description": "投影视图比例须相同，默认跟随图纸；轴测图默认半比例。",
       "title": "Scale"
      },
      "type": {
@@ -79357,7 +79357,7 @@
        }
       ],
       "default": "sheet",
-      "description": "正投影视图默认跟随图纸比例，轴测图默认半比例。数字指定图上实际比例。",
+      "description": "投影视图比例须相同，默认跟随图纸；轴测图默认半比例。",
       "title": "Scale"
      },
      "type": {
@@ -80582,7 +80582,7 @@
        }
       ],
       "default": null,
-      "description": "omit → fixed at assembly origin"
+      "description": "omit → at assembly origin"
      },
      "source": {
       "description": "\"part:<name>\" (built in this session), \"asm:<name>\", \"lib:<code>\" (standard library) or \"file:<path>\"",
@@ -85942,7 +85942,7 @@
        }
       ],
       "default": "sheet",
-      "description": "正投影视图默认跟随图纸比例，轴测图默认半比例。数字指定图上实际比例。",
+      "description": "投影视图比例须相同，默认跟随图纸；轴测图默认半比例。",
       "title": "Scale"
      },
      "type": {
@@ -88217,7 +88217,7 @@
        }
       ],
       "default": "sheet",
-      "description": "正投影视图默认跟随图纸比例，轴测图默认半比例。数字指定图上实际比例。",
+      "description": "投影视图比例须相同，默认跟随图纸；轴测图默认半比例。",
       "title": "Scale"
      },
      "type": {
@@ -89498,7 +89498,7 @@
        }
       ],
       "default": null,
-      "description": "omit → fixed at assembly origin"
+      "description": "omit → at assembly origin"
      },
      "source": {
       "description": "\"part:<name>\" (built in this session), \"asm:<name>\", \"lib:<code>\" (standard library) or \"file:<path>\"",
@@ -90531,7 +90531,7 @@
  "info": {
   "description": "与 MCP 工具一一对应；单位 mm/deg/kg；返回信封 ok/error。错误码见 /v1/interface。",
   "title": "CAD-MCP REST API",
-  "version": "1.696.0"
+  "version": "1.697.0"
  },
  "openapi": "3.1.0",
  "paths": {

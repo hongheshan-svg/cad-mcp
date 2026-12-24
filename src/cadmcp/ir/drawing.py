@@ -55,7 +55,7 @@ def view_paper_overflow(bounds, sheet) -> dict[str, float]:
 
 class ViewSpec(Strict):
     type: ViewType
-    scale: Num | Literal["sheet"] = Field("sheet", description="正投影视图默认跟随图纸比例，轴测图默认半比例。数字指定图上实际比例。")
+    scale: Num | Literal["sheet"] = Field("sheet", description="投影视图比例须相同，默认跟随图纸；轴测图默认半比例。")
 
 
 class SectionSpec(Strict):

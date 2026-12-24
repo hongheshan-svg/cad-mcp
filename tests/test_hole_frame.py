@@ -70,7 +70,7 @@ def test_grouped_shoulder_avoids_silhouette_without_changing_the_plate():
     target, = hole_frame_targets(plan)
     assert target["through_diameter"]["count"] == 6
     left, bottom, right, top = target["view_box_mm"]
-    assert (right - left, top - bottom) == (116, 64)
+    assert (right - left, top - bottom) == pytest.approx((116, 64))
     assert target["label"]["text_at"][1] >= top + 4
     assert part.model_dump() == before
 

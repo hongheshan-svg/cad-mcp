@@ -250,7 +250,7 @@ class Attributes:
 
     def Item(self, mark):
         assert mark == "CADMCP_Draft"
-        return SimpleNamespace(Item=lambda x: SimpleNamespace(Value=self.data[x]))
+        return SimpleNamespace(Item=lambda x: SimpleNamespaceSetter(self.data, x))
 
 
 class SimpleNamespaceSetter:
@@ -1155,7 +1155,8 @@ def test_solidedge_registered_hole_move_reissues_split_ordinates(svc, edge):
 
     spec, issued = verify_registered_plate_reissue(svc, "solidedge", mark_ordinate)
     state = json.loads(issued.read_text(encoding="utf-8"))
-    assert next(item for item in state["dimensions"] if item["name"] == "ord:top.y=25")["inspection_marker"]
+    # 25 从右孔（第 2 个）引出；右孔移到 30，原尺寸跟着孔走，留下的左孔另补一条 25
+    assert next(item for item in state["dimensions"] if item["name"] == "ord:top.y=30")["inspection_marker"]
     svc.change_begin("edgereissue", base_revision="B")
     drawing = Path(svc.get_model(issued.stem)["file"])
     assert svc.move_plate_holes(spec.name, [HoleMove(group="Mount", index=2, y=0)])["applied"]

@@ -1129,6 +1129,8 @@ class SolidWorksAdapter(CadAdapter):
                 ex, regen = self._run(ops, out_dir, spec.name)
         rb = ex.readback
         extra = {"interferences": rb["interferences"]} if "interferences" in rb else {}
+        if unmated := rb.get("unmated_components"):
+            regen["warnings"] += [f"{row['instance']} 没能建成配合，已按设计位置固定：{row['reason']}" for row in unmated]
         measured = {"source": "cad"}
         if "bbox_bounds_mm" in rb:
             bounds = measured["bbox_bounds_mm"] = rb["bbox_bounds_mm"]

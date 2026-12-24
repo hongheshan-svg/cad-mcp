@@ -30,6 +30,7 @@ from ...detailing import VIEW_AXES, check_through_hole_callouts
 from ...drawing_quality import (ASSEMBLY_FRAME_LEFT, OVERALL_BINDINGS, OVERALL_REFS, SHEET_METAL_DIMENSION_BINDINGS,
                                 is_flat_dimension, verify_saved_face_notes)
 from ... import platform_files, thumbnails
+from ...ir.assembly_resolve import plane_mate_rows
 from ...ir.drawing import sheet_template_key
 from ...materials import MATERIALS
 from ...pdf_delivery import (HoleNotePrintError, ShaftBoreDepthPrintError, TitleMetadataPrintError,
@@ -205,6 +206,10 @@ def _coordinate_data(name, definition):
 def _assembly_transform_data(t):
     return [t[0][0], t[1][0], t[2][0], t[0][1], t[1][1], t[2][1], t[0][2], t[1][2], t[2][2],
             t[0][3] * MM, t[1][3] * MM, t[2][3] * MM, 1.0, 0, 0, 0]
+
+
+def _matrix_from_transform(data):
+    return [[*(data[3 * j + i] for j in range(3)), data[9 + i] / MM] for i in range(3)] + [[0., 0., 0., 1.]]
 
 
 def load_constants(com_module_hint: str = "SOLIDWORKS") -> Any:
@@ -2538,12 +2543,120 @@ class SwExecutor:
             self.model.ClearSelection2(True)
         return {"id": feature_id}
 
+    # ---------- 可编辑的基准面配合 ----------
+    _PLANE_MATE = re.compile(r"^(.+)_定位([XYZ])$")
+
+    def _component_planes(self, component):
+        """组件的三个默认基准面，按法向轴 X、Y、Z 排。"""
+        planes, feature = [], component.FirstFeature()
+        while feature is not None and len(planes) < 3:
+            if feature.GetTypeName2() == "RefPlane":
+                planes.append(feature)
+            feature = feature.GetNextFeature()
+        if len(planes) < 3:
+            raise OpFailed(f"{component.Name2} has no three default reference planes")
+        front, top, right = planes
+        return right, top, front
+
+    def _plane_mate_owner(self, mate, components):
+        """本程序建的基准面配合 → (本件 ID, 目标件 ID)；别的配合返回 None。名字里带着本件的实例名。"""
+        found = self._PLANE_MATE.match(str(getattr(self._qi(mate, "Feature"), "Name", "") or ""))
+        if found is None or mate.GetMateEntityCount() != 2:
+            return None
+        ends = [int(ref.GetID()) if (ref := mate.MateEntity(i).ReferenceComponent) is not None else None for i in range(2)]
+        owners = [i for i in ends if i in components and components[i].Name2 == found.group(1)]
+        if len(owners) != 1 or None in ends or ends[0] == ends[1]:
+            return None
+        return owners[0], next(i for i in ends if i != owners[0])
+
+    def _drop_plane_mates(self, mates):
+        for mate in mates:
+            self.model.ClearSelection2(True)
+            if not self._qi(mate, "Feature").Select2(False, 0) or not self.model.Extension.DeleteSelection2(0):
+                raise OpFailed("could not remove a plane mate")
+
+    def _add_plane_mates(self, component, target, rows, transform):
+        """逐个加配合。组件已在正确位置，加完只要被挪动就是距离方向反了：删掉换方向再加。"""
+        expected = _assembly_transform_data(transform)
+        own, other = self._component_planes(component), self._component_planes(target)
+        made = []
+        try:
+            for row in rows:
+                distance = abs(row["distance_mm"]) * MM
+                kind = self.c.swMateDISTANCE if distance > 1e-9 else self.c.swMateCOINCIDENT
+                align = self.c.swMateAlignALIGNED if row["aligned"] else self.c.swMateAlignANTI_ALIGNED
+                first = row["distance_mm"] < 0
+                for flip in ((first, not first) if distance > 1e-9 else (False,)):
+                    self.model.ClearSelection2(True)
+                    if not other[row["axis"]].Select2(False, 1) or not own[row["own"]].Select2(True, 1):
+                        raise OpFailed(f"cannot select the reference planes of {component.Name2}")
+                    mate = self.model.AddMate5(kind, align, flip, distance, distance, distance, 0, 0,
+                                               0, 0, 0, False, False, 0, 0)
+                    status = None
+                    if isinstance(mate, tuple):
+                        mate, status = mate
+                    if mate is None or status not in (None, self._k("swAddMateError_NoError", 1)):
+                        raise OpFailed(f"AddMate5 plane mate returned {status}")
+                    made.append(mate)
+                    if self._matches_assembly_transform(component, expected):
+                        break
+                    self._drop_plane_mates([made.pop()])
+                    component.Transform2 = self.math.CreateTransform(expected)
+                else:
+                    raise OpFailed(f"{component.Name2} moved when its plane mate was added")
+                self._qi(made[-1], "Feature").Name = f"{component.Name2}_定位{'XYZ'[row['axis']]}"
+        except Exception:
+            self._drop_plane_mates(made)
+            component.Transform2 = self.math.CreateTransform(expected)
+            raise
+        finally:
+            self.model.ClearSelection2(True)
+        return made
+
+    def _fix_unmated(self, instance: str, transform, reason: str):
+        comp = self.features[instance]
+        if transform is not None:
+            comp.Transform2 = self.math.CreateTransform(_assembly_transform_data(transform))
+        self.model.ClearSelection2(True)
+        comp.Select4(False, None, False)
+        self.model.FixComponent()
+        self.readback.setdefault("unmated_components", []).append({"instance": instance, "reason": reason})
+        return {"mate": "fixed_at_transform", "reason": reason}
+
+    def op_mate_planes(self, instance: str, target: str, rows, transform, coordinate: dict):
+        try:
+            made = self._add_plane_mates(self.features[instance], self.features[target], rows, transform)
+            self.__dict__.setdefault("_plane_mates", {})[instance] = made
+            return {"mate": "planes", "target": target}
+        except Exception as e:  # noqa: BLE001
+            result = self.op_mate_coordinate(**coordinate)
+            return {**result, "plane_mate_error": str(e)}
+
+    def op_verify_plane_mates(self, transforms):
+        """整体重建后复核位置。被配合带偏的件恢复原位并固定，报给使用者，不能把错位的装配交出去。"""
+        failed = []
+        made = self.__dict__.get("_plane_mates", {})
+        for instance, transform in transforms.items():
+            if instance in made and not self._matches_assembly_transform(
+                    self.features[instance], _assembly_transform_data(transform)):
+                self._drop_plane_mates(made.pop(instance))
+                self._fix_unmated(instance, transform, "整体重建后位置偏离设计")
+                failed.append(instance)
+        if failed:
+            self.model.ForceRebuild3(False)
+            if moved := [i for i, t in transforms.items() if i in made and not self._matches_assembly_transform(
+                    self.features[i], _assembly_transform_data(t))]:
+                raise OpFailed(f"assembly components moved from their planned positions: {moved}")
+        return {"mated": len(made), "fixed": failed}
+
     def _placement_mate_peers(self, component, components, datum=None):
         owner = int(component.GetID())
         peers = []
         datum_links = 0
         for item in component.GetMates() or ():
             mate = self._qi(item, "Mate2") if item is not None else None
+            if mate is not None and self._plane_mate_owner(mate, components):
+                continue
             if mate is None or mate.Type != self.c.swMateCOORDINATE or mate.GetMateEntityCount() != 2:
                 raise OpFailed(f"component {owner} has a mate outside its planned coordinate links")
             endpoints = []
@@ -2579,11 +2692,16 @@ class SwExecutor:
             if feature is None or int(feature.GetID()) != feature_id:
                 raise OpFailed(f"component {native_id} lost its offset placement datum {name}")
             datums[native_id] = feature
-        following, peers = {}, {native_id: [] for native_id in moves}
+        remate = self._affected_plane_mates(components, moves)
+        following, peers = {}, {native_id: [] for native_id in moves if native_id not in remate}
         for native_id in moves:
             component = components.get(native_id)
             if component is None:
                 raise OpFailed(f"component {native_id} is missing from the active assembly configuration")
+            if native_id in remate:
+                if component.IsFixed():
+                    raise OpFailed(f"component {native_id} is fixed but still has editable plane mates")
+                continue
             if native_id in datums:
                 if component.IsFixed():
                     raise OpFailed(f"component {native_id} must remain mated to its offset placement datum")
@@ -2600,12 +2718,28 @@ class SwExecutor:
         for native_id, expected in peers.items():
             if self._placement_mate_peers(components[native_id], components, datums.get(native_id)) != sorted(expected):
                 raise OpFailed(f"component {native_id} has a mate outside its planned coordinate links")
+        poses = {}
+        for native_id, (parent, _) in remate.items():
+            for i in (native_id, parent):
+                poses[i] = moves[i] if i in moves else _matrix_from_transform(components[i].Transform2.ArrayData)
+        plans = {i: plane_mate_rows(poses[parent], poses[i]) for i, (parent, _) in remate.items()}
+        if None in plans.values():
+            raise OpFailed("a tilted placement cannot keep its editable plane mates")
         if check_only:
             return following
+        if not verify_only:
+            for _, mates in remate.values():
+                self._drop_plane_mates(mates)
 
         for native_id, transform in moves.items():
             component = components[native_id]
             target = _assembly_transform_data(transform)
+            if native_id in remate:
+                if verify_only and not self._matches_assembly_transform(component, target):
+                    raise OpFailed(f"component {native_id} did not keep its requested placement")
+                if not verify_only:
+                    component.Transform2 = self.math.CreateTransform(target)
+                continue
             if native_id in following or native_id in datums:
                 if verify_only and not self._matches_assembly_transform(component, target):
                     raise OpFailed(f"component {native_id} did not follow its coordinate mate")
@@ -2627,7 +2761,37 @@ class SwExecutor:
                     self.model.ClearSelection2(True)
             if not component.IsFixed() or not self._matches_assembly_transform(component, target):
                 raise OpFailed(f"component {native_id} did not keep its requested fixed placement")
+        if not verify_only:
+            for native_id, (parent, _) in remate.items():
+                self._add_plane_mates(components[native_id], components[parent], plans[native_id], poses[native_id])
         return {}
+
+    def _affected_plane_mates(self, components, moves):
+        """自己或所挂的件要移动的组件 → (所挂件 ID, 三个基准面配合)，所挂的件排在前面。"""
+        found = {}
+        for native_id, component in components.items():
+            for item in component.GetMates() or ():
+                mate = self._qi(item, "Mate2") if item is not None else None
+                link = self._plane_mate_owner(mate, components) if mate is not None else None
+                if link and link[0] == native_id:
+                    found.setdefault(native_id, (link[1], []))[1].append(mate)
+                    if found[native_id][0] != link[1]:
+                        raise OpFailed(f"component {native_id} has plane mates to more than one component")
+        out = {}
+
+        def visit(native_id, seen=()):
+            if native_id in out or native_id not in found or native_id in seen:
+                return
+            parent, mates = found[native_id]
+            visit(parent, (*seen, native_id))
+            if native_id in moves or parent in moves:
+                if len(mates) != 3:
+                    raise OpFailed(f"component {native_id} has {len(mates)} of its 3 plane mates")
+                out[native_id] = parent, mates
+
+        for native_id in found:
+            visit(native_id)
+        return out
 
     def op_verify_offset_transforms(self, transforms):
         """Check all editable offsets after the final full solve, including early occurrences."""
@@ -2700,10 +2864,7 @@ class SwExecutor:
         except Exception as e:  # noqa: BLE001
             if fallback is None:
                 raise
-            self.model.ClearSelection2(True)
-            comp.Select4(False, None, False)
-            self.model.FixComponent()
-            return {"mate": "fixed_at_transform", "reason": str(e)}
+            return self._fix_unmated(instance, None, str(e))
 
     # ---------- 工程图 ----------
     def op_new_drawing(self, sheet: str, template: str, width: float, height: float, scale: float, projection: str,
@@ -3649,6 +3810,17 @@ class SwExecutor:
         return [self.math.CreatePoint([x * MM, y * MM, 0]).MultiplyTransform(transform).ArrayData
                 for x, y in sheet_points]
 
+    @staticmethod
+    def _match_scale(view, parent, name: str):
+        """SolidWorks 新建剖视图可能跟图纸比例走；同一张图上的投影必须一样大。"""
+        scale = parent.ScaleDecimal
+        if math.isclose(view.ScaleDecimal, scale, rel_tol=0, abs_tol=1e-6):
+            return
+        view.UseSheetScale = False
+        view.ScaleDecimal = scale
+        if not math.isclose(view.ScaleDecimal, scale, rel_tol=0, abs_tol=1e-6):
+            raise OpFailed(f"{name}: SolidWorks did not keep the parent view scale {scale:g}")
+
     def op_section_cut(self, view: str, parent: str, label: str, kind: str, points, center, *,
                        exclude_components=(), hide_label=False, required=False):
         """父视图中画剖切折线（图纸坐标），选中后生成剖视图并放到 center；剖视图登记为 view（后续尺寸/注释挂在它上面）。"""
@@ -3676,6 +3848,7 @@ class SwExecutor:
         sv = self.model.CreateSectionViewAt5(center[0] * MM, center[1] * MM, 0, label, opts, None, 0)
         if sv is None:
             raise OpFailed(f"CreateSectionViewAt5 failed（{kind}；阶梯剖需折线首尾在零件外）")
+        self._match_scale(sv, pv, f"section {label}")
         if opts:
             # Reversing the cut keeps the old view origin, so the visible outline can shift vertically.
             _, bottom, _, top = sv.GetOutline()
@@ -3764,6 +3937,7 @@ class SwExecutor:
         sv = self.model.CreateSectionViewAt5(center[0] * MM, center[1] * MM, 0, label[0], opts, None, 0)
         if sv is None:
             raise OpFailed(f"CreateSectionViewAt5 failed（断面 {label}）")
+        self._match_scale(sv, pv, f"section {label}")
         moved = True
         try:  # 剖视图默认与剖切线正交对齐（会跑到主视图右侧同一高度）；断面图按 GB 可移出放置
             sv.RemoveAlignment()  # TODO(实机核对): IView.RemoveAlignment
@@ -4565,6 +4739,10 @@ class SwExecutor:
         except Exception:  # noqa: BLE001
             return False
 
+    def _placed_as_planned(self, component, row):
+        return any(self._matches_assembly_transform(component, _assembly_transform_data(row[field]))
+                   for field in ("transform", "mated_placeholder") if field in row)
+
     def _balloon_entity_matches(self, entity, component_name):
         try:
             owner = self._qi(entity, "Entity").GetComponent()
@@ -4603,8 +4781,7 @@ class SwExecutor:
             keys = set(b["keys"])
             matches = [dc for dc, candidates in components if keys & candidates]
             if b.get("transform") is not None:
-                target = _assembly_transform_data(b["transform"])
-                matches = [dc for dc in matches if self._matches_assembly_transform(dc.Component, target)]
+                matches = [dc for dc in matches if self._placed_as_planned(dc.Component, b)]
             if len(matches) != 1:
                 missing.append(b["instance"])
                 continue
@@ -4679,9 +4856,8 @@ class SwExecutor:
         missing = []
         for n in notes:
             v = self.views[n["view"]]
-            target = _assembly_transform_data(n["transform"])
             found = [dc for dc in (self._qi(c, "DrawingComponent") for c in v.RootDrawingComponent.GetChildren() or ())
-                     if set(n["keys"]) & self._comp_keys(dc.Component) and self._matches_assembly_transform(dc.Component, target)]
+                     if set(n["keys"]) & self._comp_keys(dc.Component) and self._placed_as_planned(dc.Component, n)]
             self.model.ActivateView(v.Name)
             if len(found) != 1 or not self._select_balloon_target(v, found[0], n["anchor"]):
                 missing.append(n["instance"])

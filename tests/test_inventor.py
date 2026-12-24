@@ -543,9 +543,10 @@ def test_inventor_uses_native_intents_for_ordinates_and_hole_callouts(adapter):
     plan = plan_part_drawing(DrawingSpec(model=model.name), model)
     hole = next(d for d in plan.dims if d.ref == "Mount")
     ordinate = next(d for d in plan.dims if d.ref == "ord:top.x=15")
-    view = NS(ModelToSheetSpace=lambda p: point(p.X + 7.6, p.Y + 13.55), HasOriginIndicator=False)
+    cx, cy = next(v for v in plan.views if v.type == "top").origin_on_sheet
+    view = NS(ModelToSheetSpace=lambda p: point(p.X + cx / 10, p.Y + cy / 10), HasOriginIndicator=False)
     picked, corner = object(), object()
-    curves = {"circles": [((51., 135.5), (picked, 3))], "corners": [((36., 110.5), (corner, 0))]}
+    curves = {"circles": [((cx - 25, cy), (picked, 3))], "corners": [((cx - 40, cy - 25), (corner, 0))]}
     origin = []
     view.CreateOriginIndicator = origin.append
     native_note = NS(IsHoleNote=True)
@@ -557,7 +558,7 @@ def test_inventor_uses_native_intents_for_ordinates_and_hole_callouts(adapter):
     (intent, position, align), kind, value = drawing._native_dimension(ordinate, view, sheet, curves, adapter, (0, 0, 4))
     assert origin == [(corner, 0)] and intent == (picked, 3)
     assert align == 1 and kind == "ordinate" and value == 15
-    assert hypot(position.X - 5.1, position.Y - 10.4) < 1e-8
+    assert position.X == pytest.approx((cx - 25) / 10) and position.Y == pytest.approx(ordinate.extra["sheet_pos"][1] / 10)
     with pytest.raises(CadError, match="No native Inventor geometry"):
         drawing._native_dimension(hole, view, sheet, {**curves, "circles": [((54, 136), (picked, 3))]}, adapter, (0, 0, 4))
 
@@ -736,8 +737,10 @@ def test_inventor_build_drawing_validates_the_saved_dimensions(adapter, tmp_path
         axis = "X" if orient == 1 else "Y"
         return native(general, abs(getattr(first, axis) - getattr(second, axis)))
 
+    cx, cy = next(v for v in plan.views if v.type == "top").origin_on_sheet
+    left, bottom = (cx - 40) / 10, (cy - 25) / 10  # 俯视图左下角
     general.AddLinear = linear
-    ordinates.Add = lambda p, _, axis: native(ordinates, (p.X - 3.6) if axis == 1 else (p.Y - 11.05))
+    ordinates.Add = lambda p, _, axis: native(ordinates, (p.X - left) if axis == 1 else (p.Y - bottom))
     holes.Add = lambda position, edge: native(holes, edge.diameter)
     page_notes = GeneralNotes()
     views = Collection()
@@ -1009,8 +1012,9 @@ def test_inventor_revises_the_existing_plate_drawing_and_rechecks_its_notes(adap
         assert got == pytest.approx({"ord:top.y=0": 0, "ord:top.y=25": 25, "ord:top.y=30": 30})
         hole_centers[1][1] = 0
         assert adapter.revise_plate_drawing(native, old_plan, master, tmp_path, part).path == native
-        assert shared in ordinates and plate_drawing.plate_drawing_content(doc) == before
-        assert {row["name"] for row in drawing.read_drawing(doc, c, adapter=adapter)["dimensions"]} == {dim.ref for dim in old_plan.dims}
+        assert plate_drawing.plate_drawing_content(doc) == before
+        # 两孔重新等高，两条尺寸并回一条
+        assert sorted(row["name"] for row in drawing.read_drawing(doc, c, adapter=adapter)["dimensions"]) == sorted(dim.ref for dim in old_plan.dims)
 
 
 class ShaftCurveSegment:

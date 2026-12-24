@@ -103,7 +103,7 @@ def test_component_note_attaches_to_its_own_part(monkeypatch):
               model=NS(ActivateView=lambda n: True, ClearSelection2=lambda f: True,
                        InsertNote=lambda t: inserted.append(t) or NS(GetAnnotation=lambda: annotation)),
               _qi=lambda o, _: o, _comp_keys=lambda c: {"post"}, _k=lambda _, d: d,
-              _matches_assembly_transform=lambda c, t: c.place == t, _select_balloon_target=lambda v, dc, at: dc is components[1],
+              _placed_as_planned=lambda c, row: c.place == row["transform"], _select_balloon_target=lambda v, dc, at: dc is components[1],
               _native_annotation_targets=lambda a: [components[1]], _balloon_entity_matches=lambda e, n: e.Component.Name2 == n)
     monkeypatch.setattr(ex, "_assembly_transform_data", lambda t: t)
     run = next(v for v in vars(ex).values() if isinstance(v, type) and hasattr(v, "op_component_notes")).op_component_notes

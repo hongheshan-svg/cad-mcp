@@ -7,7 +7,7 @@ from typing import Any
 from ..errors import CadError, SPEC_INVALID
 from ..ir.resolve import Box, open_rect_edge_step, open_rect_pocket_axis, ResolvedPart
 from .base import Dim, DrawingPlan, MARGIN, _project, vc, VIEW_AXES, _view_box, vrange
-from .geometry import _box_hit, ordinate_layout, _seg_box, _seg_cross, text_width, _tw, _uv_sheet
+from .geometry import _box_hit, ORD_H, ordinate_layout, _seg_box, _seg_cross, text_width, _tw, _uv_sheet
 from .holes import _cut_lane
 from .plate_features import _polygon_side_span
 from .sheet_space import notes_origin
@@ -331,7 +331,7 @@ def _overall_horizontal_y(plan, view, y0, has_ordinates, normals):
         datum = next((d for d in chain if d.value == 0), None)
         position = (datum.extra or {}).get("sheet_pos") if datum else None
         line = position[1] if position else y0 - 14.5
-        width = max((text_width(f"{d.value:.2f}", 2.5) for d in chain), default=0.)
+        width = max((text_width(f"{d.value:.2f}", ORD_H) for d in chain), default=0.)
         return min(y0 - 22, line - width - 5)
     if has_ordinates or (0, -1) in normals:
         return y0 - 22
@@ -496,6 +496,18 @@ def _ordinate_nudge_retry(plan: "DrawingPlan", p: ResolvedPart) -> None:
             return
 
 
+def _nearest_witness(v, p: ResolvedPart, d, ha: str, va: str):
+    """同一坐标上有几个普通孔时，从离数字最近的那个引线，免得引线横穿别的孔。"""
+    centers = [_uv_sheet(v, p.bbox, at) + (at,) for h in p.holes if h.face == v.type and not h.slot and not h.circular
+               for at in [(vc(i.xyz, ha), vc(i.xyz, va)) for i in h.instances]]
+    here = _uv_sheet(v, p.bbox, d.at)
+    if not any(math.dist(here, c[:2]) < 1e-6 for c in centers):
+        return d.at
+    k = 0 if d.axis == ha else 1  # 横向坐标的数字在视图下方，纵向的在右侧
+    row = [c for c in centers if abs(c[k] - here[k]) < 1e-6]
+    return (min(row, key=lambda c: c[1]) if k == 0 else max(row, key=lambda c: c[0]))[2]
+
+
 def ordinate_dim_sheet(plan: "DrawingPlan", p: ResolvedPart) -> None:
     """坐标尺寸的图纸坐标（mm），与 render_svg 的坐标尺寸带一致，供 CAD 原生坐标尺寸选边：
     extra["sheet_pts"] = [基准轮廓边上一点（横向取左边线、纵向取下边线），被标注要素边上一点（孔取圆周最近点）]，
@@ -532,8 +544,10 @@ def ordinate_dim_sheet(plan: "DrawingPlan", p: ResolvedPart) -> None:
         for d in plan.dims:
             if d.view != v.type or d.kind != "ordinate" or d.at is None:
                 continue
-            px, py = _uv_sheet(v, p.bbox, d.at)
             arc_pick = (d.extra or {}).get("arc_pick")
+            if arc_pick is None and d.axis in (ha, va):
+                d.at = _nearest_witness(v, p, d, ha, va)
+            px, py = _uv_sheet(v, p.bbox, d.at)
             r = next(((h.max_dia if v.type == h.face else h.drill) / 2 * v.scale for h in p.holes for i in h.instances
                       if not h.slot and abs(vc(i.xyz, ha) - d.at[0]) < 1e-6 and abs(vc(i.xyz, va) - d.at[1]) < 1e-6), 0.0)
             if not r and v.type == "top":
@@ -543,7 +557,7 @@ def ordinate_dim_sheet(plan: "DrawingPlan", p: ResolvedPart) -> None:
                          0.0)
             if d.axis == ha:
                 pts = [(x0, mid[1]), (px, py + r)]  # 圆周最上点；r=0 时要素点本身就在边上
-                line = min(y0 - 6.5, y0 - 4.5 - text_width(d.text, 2.5) / 2)
+                line = min(y0 - 6.5, y0 - 4.5 - text_width(d.text, ORD_H) / 2)
                 pos, orient = (lay.get(id(d), px), line - section_gap), "h"
             elif d.axis == va:
                 pts = [(mid[0], y0), (px + r, py)]

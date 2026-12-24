@@ -1,5 +1,10 @@
 # 接口 v1 变更记录
 
+## 1.697.0
+
+- 行为变化：零件图里主、俯、左等投影视图单独写了不同的 `scale` 时返回 `SPEC_INVALID`；轴测图、展开图和局部放大图不受限。
+- 行为变化（SolidWorks，实验性）：装配只固定一个基准件，其余件用三个基准面的重合或距离配合定位，`mode: fixed` 的件也一样；建不成配合的件才固定，并在 `regen.warnings` 里列出。引用 `file:` 原生文件的装配和插座试装不变。
+
 ## 1.696.0
 
 - `DrawingSpec` 增加装配图可选字段（实验性）：`acceptance`（整体验收要求）、`place_notes`（指到件上的引线说明）、`bom_remarks`（明细表备注）、`location_dims`（局部安装尺寸）。后三项目前只支持 SolidWorks，其他目标返回 `CAPABILITY_UNSUPPORTED`。

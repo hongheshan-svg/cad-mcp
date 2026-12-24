@@ -8,7 +8,7 @@ from .base import bom_above_h, _tbh, vc, VIEW_AXES, _view_box, vrange
 from .bom import bom_left_box
 from .dim_sheets import local_section_sheet, _overall_horizontal_y
 from .geometry import (
-    _box_hit, FACE_AXIS, _flip_hole_roughness, LABEL_H, _leader_enters_box, _leaders_cross, _ra_box, ra_reach,
+    _box_hit, FACE_AXIS, _flip_hole_roughness, LABEL_H, _leader_enters_box, _leaders_cross, _ra_box, ORD_H, ra_reach,
     _seg_box, _seg_cross, _seg_point_dist, _seg_through, text_width, _tw, _uv_sheet,)
 from .holes import _cut_lane
 from .precision import _face_anchor
@@ -254,24 +254,26 @@ def place_labels(plan: "DrawingPlan", bbox, reserved: list[tuple[float, float, f
         if d.kind != "ordinate" or "sheet_pos" not in ex or d.view not in vmap:
             continue
         px_, py_ = ex["sheet_pos"]
-        tw_ = len(d.text) * 1.5 + 0.5
-        o_ = 0.0
-        for sec in plan.sections:
+        tw_ = text_width(d.text, ORD_H) + 0.5
+        o_, k = 0.0, 0 if ex["orient"] == "h" else 1
+        chain = [o.extra["sheet_pos"][k] for o in plan.dims if o.kind == "ordinate" and o.view == d.view
+                 and (o.extra or {}).get("orient") == ex["orient"] and "sheet_pos" in o.extra]
+        for sec in plan.sections:  # 有一个数字挨着剖切符号，这一侧整串外移
             pv = vmap.get(sec.parent)
             if pv is None or pv.type != d.view or not sec.cut_points:
                 continue
             ha_, va_ = VIEW_AXES[pv.type]
             for q in (sec.cut_points[0], sec.cut_points[-1]):
-                cx_, cy_ = _uv_sheet(pv, bbox, (vc(q, ha_), vc(q, va_)))
-                if (ex["orient"] == "h" and abs(cx_ - px_) < 13) or (ex["orient"] == "v" and abs(cy_ - py_) < 13):
+                end = _uv_sheet(pv, bbox, (vc(q, ha_), vc(q, va_)))
+                if any(abs(end[k] - t) < 13 for t in chain):
                     o_ = 8.0
         if ex["orient"] == "h":
-            hard.append((px_ - 2.2, py_ - o_ - tw_ / 2 - 0.3, px_ + 0.5, py_ - o_ + tw_ / 2 + 0.3))  # 竖排文字以该点居中
+            hard.append((px_ - 3.0, py_ - o_ - tw_ / 2 - 0.3, px_ + 0.5, py_ - o_ + tw_ / 2 + 0.3))  # 竖排文字以该点居中
             if landscape_a4 and ex.get("sheet_pts"):
                 (_, _), (wx, wy) = ex["sheet_pts"]
                 edges_.append((min(wx, px_) - .5, min(wy, py_), max(wx, px_) + .5, max(wy, py_)))
         else:
-            hard.append((px_ + o_ - 0.5, py_ - 1.5, px_ + o_ + tw_, py_ + 1.5))
+            hard.append((px_ + o_ - 0.5, py_ - 1.8, px_ + o_ + tw_, py_ + 1.8))
         ord_texts.append(hard[-1])
     for d in plan.dims:  # 轮毂键槽尺寸（_disc_keyway_sheet 已定位）：数字、尺寸线与界线都是硬障碍
         ex = d.extra or {}
@@ -872,10 +874,10 @@ def _best_label(best, at_, ax0, ay0, tw, W, H, hard, soft, feat, leaders, below:
             if box[0] < 8 or box[2] > W - 8 or box[1] < 8 or box[3] > H - 8:
                 cost += 5000
             cost += sum(1000 for hb in hard if _box_hit(box, hb) > 0)
-            for sb in soft:  # 压视图：120；骑在视图轮廓线上（部分在内）更差：+600
+            for sb in soft:  # 压视图：260，孔标注尽量排到视图外；骑在视图轮廓线上（部分在内）更差：+600
                 a_ = _box_hit(box, sb)
                 if a_ > 0:
-                    cost += 120 + (600 if a_ < (box[2] - box[0]) * (box[3] - box[1]) - 1e-6 else 0)
+                    cost += 260 + (600 if a_ < (box[2] - box[0]) * (box[3] - box[1]) - 1e-6 else 0)
             cost += sum(400 for fb in feat if _box_hit(box, fb) > 0)
             cost += 1000 * any(_box_hit(box, eb) > 0 for eb in edges or [])  # 压凸台轮廓线
             cost += sum(300 for l1, l2 in leaders if _seg_cross((ax, ay), (ex, ey), l1, l2))
@@ -886,7 +888,7 @@ def _best_label(best, at_, ax0, ay0, tw, W, H, hard, soft, feat, leaders, below:
             if below > 0:  # 文字下方挂框格：引线（自折点向下斜到孔）不穿过框格
                 fb_ = (min(ex, ex + dirn * tw) + 0.5, ey - below, max(ex, ex + dirn * tw) - 0.5, ey - 1.0)
                 cost += 1000 * _seg_box((sx_, sy_), (ex, ey), fb_)
-            cost += sum(150 for fb in feat if _seg_through((sx_, sy_), (ex, ey), fb)  # 引线穿过别的孔/型腔
+            cost += sum(400 for fb in feat if _seg_through((sx_, sy_), (ex, ey), fb)  # 引线穿过别的孔/型腔
                         and not (fb[0] <= ax0 <= fb[2] and fb[1] <= ay0 <= fb[3]))
             if pool is not None:
                 pool.append((cost, ex, ey, dirn, box, at_, ax, ay))

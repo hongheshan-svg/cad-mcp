@@ -350,6 +350,54 @@ def placement_order(spec: AssemblySpec, instances: dict[str, Instance]) -> list[
     return [instances[name] for name in graph.static_order()]
 
 
+def plane_mate_rows(target: Mat, moved: Mat) -> list[dict[str, Any]] | None:
+    """两件的基准面怎样一一对应：每行 = 目标件法向轴 axis 的基准面、本件法向轴 own 的基准面、
+    同向或反向、沿目标件该轴的有符号距离（mm）。两件的轴不平行时返回 None。"""
+    relative = matmul(invert_rigid(target), moved)
+    rows = []
+    for axis in range(3):
+        own = max(range(3), key=lambda j: abs(relative[axis][j]))
+        if abs(abs(relative[axis][own]) - 1) > 1e-9:
+            return None
+        rows.append({"axis": axis, "own": own, "aligned": relative[axis][own] > 0,
+                     "distance_mm": round(relative[axis][3], 6) + 0.0})
+    return rows
+
+
+def editable_mates(spec: AssemblySpec, instances: list[Instance],
+                   poses: dict[str, Mat]) -> tuple[str, dict[str, tuple[str, list[dict[str, Any]]]]]:
+    """可编辑配合方案：(固定的基准件, {实例: (挂在哪个件上, 基准面配合)})，instances 按放入顺序。
+
+    优先挂到规格里写明的目标件，其次挂到挨着的件（先挂大件），最后挂到基准件。只挂到先放入的件，
+    不会成环。斜装件的基准面对不上，不在结果里，由调用方改用坐标系配合。"""
+    placements = {component.id: component.place for component in spec.components}
+    free = [i for i in instances if placements[i.component] is None or placements[i.component].mode == "fixed"]
+    base = (free or instances)[0].id
+
+    def volume(b: Box) -> float:
+        return (b.xmax - b.xmin) * (b.ymax - b.ymin) * (b.zmax - b.zmin)
+
+    def touching(a: Box, b: Box, tol: float = 0.05) -> bool:
+        return (a.xmin <= b.xmax + tol and b.xmin <= a.xmax + tol and a.ymin <= b.ymax + tol
+                and b.ymin <= a.ymax + tol and a.zmin <= b.zmax + tol and b.zmin <= a.zmax + tol)
+
+    placed = {base: next(i for i in instances if i.id == base)}
+    out = {}
+    for inst in instances:
+        if inst.id == base:
+            continue
+        place = placements[inst.component]
+        named = _placement_target(place, placed) if place is not None else None
+        near = sorted((o for o in placed.values() if touching(inst.world_bbox, o.world_bbox)),
+                      key=lambda o: -volume(o.world_bbox))
+        for other in dict.fromkeys([*([named] if named in placed else []), *(o.id for o in near), base]):
+            if (rows := plane_mate_rows(poses[other], poses[inst.id])) is not None:
+                out[inst.id] = (other, rows)
+                break
+        placed[inst.id] = inst
+    return base, out
+
+
 def placement_datum_name(index: int) -> str:
     return f"CADMCP_OC_{index + 1}"
 

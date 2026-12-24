@@ -24,7 +24,7 @@ from .shaft_placement import (
     shaft_dia_z, shaft_gtol_crowded, shaft_gtol_layout, _shaft_has_table, shaft_short_seat_crowded,)
 from .shaft_retries import _detail_label_retry, _shaft_label_retry
 from .shaft_sheet import shaft_dim_sheet, _shaft_finish_dims
-from .sheet_space import _gear_table_place, notes_x
+from .sheet_space import center_views, _gear_table_place, notes_x
 from .views import _choose, GAP, PaperMM
 
 
@@ -179,7 +179,7 @@ def _shaft_hits_notes(plan: "DrawingPlan") -> bool:
 
 def _plan_shaft(spec: DrawingSpec, p: ResolvedPart, today: date | None = None,
                 max_scale: float | None = None, top_extra: float = 0.0, sec_gap: float = 44.0,
-                finish: bool = True) -> DrawingPlan:
+                finish: bool = True, center: bool = True) -> DrawingPlan:
     """轴类按工程师习惯：主视图轴线水平、键槽朝前；每个键槽一个移出断面图（A-A、B-B…）放在主视图下方。
     尺寸：各轴段长度（链式）+ 总长、各段直径（带公差带）、键槽长度与定位、断面上的键宽和 d-t1、环槽标注、端部倒角。"""
     b = p.bbox
@@ -284,6 +284,9 @@ def _plan_shaft(spec: DrawingSpec, p: ResolvedPart, today: date | None = None,
         end_scale = scale if end_request.scale == "sheet" else evaluate(end_request.scale, {})
         if end_scale <= 0:
             raise CadError(SPEC_INVALID, "左视图比例必须大于零")
+        if not math.isclose(end_scale, scale, rel_tol=1e-6):
+            raise CadError(SPEC_INVALID, "主视图和端视图的比例必须相同",
+                           hint="views 里不要单独写 scale，要换比例请改图纸的 scale；看不清的局部用局部放大图")
         end_size = D * end_scale
         end_x = min(W - MARGIN - end_size / 2, x0 + wv + GAP + 12 + end_size / 2)
         if (spec.projection == "third_angle") != (end_request.type == "right"):
@@ -643,6 +646,8 @@ def _plan_shaft(spec: DrawingSpec, p: ResolvedPart, today: date | None = None,
     # 视图不得低于该栏顶部。
     n_notes = len(_notes_and_title(spec, p, sheet, scale, today)[0])
     col_x, col_top = W - 5 - 180, 5 + title_h(W, len(spec.revisions)) + 14 + 5 * n_notes + 6 + 16
+    if center:
+        center_views(views, (W, H), col_top + 4, max(5., spec.part_left_reserve_mm))
     free = min(v.origin_on_sheet[1] - v.size_mm[1] / 2 - (32 if v.type in ("front", "left") else 10)
                - ((col_top + 4) if v.origin_on_sheet[0] + v.size_mm[0] / 2 + 16 > col_x else MARGIN + 2) for v in views)
     m = round((free - GAP / 2) / 2, 1)
@@ -726,14 +731,17 @@ def _plan_shaft(spec: DrawingSpec, p: ResolvedPart, today: date | None = None,
     _shaft_gtol_frame_dx(plan, p)
     if spec.dimensions != "none":
         shaft_dim_sheet(plan, p, finish=False)
+    table_fits = True
     if p.gear:  # 齿轮轴：参数表（右上角）
         from ..gear_drawing import param_table
         plan.gear_table = param_table(plan, p)
-        _gear_table_place(plan)
+        table_fits = _gear_table_place(plan)
     elif any(f["kind"] == "spline" for f in p.shaft_features) or any(b.get("spl") for b in p.shaft_bores):  # 花键轴/内花键：花键参数表（同齿轮参数表位置，偏差写全）
         from ..gear_drawing import spline_table
         plan.gear_table = spline_table(plan, p)
-        _gear_table_place(plan)
+        table_fits = _gear_table_place(plan)
+    if center and not table_fits:  # 居中后参数表没地方放：视图靠左，不为居中换大图幅
+        return _plan_shaft(spec, p, today, max_scale, top_extra, sec_gap, finish, center=False)
     plan._fin = spec.dimensions == "none"  # 收尾（求解 + 逐个重试）还没做
     if finish:
         _shaft_finish(plan, p)

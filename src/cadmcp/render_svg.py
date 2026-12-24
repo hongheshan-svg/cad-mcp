@@ -11,6 +11,7 @@ from typing import Any
 
 from . import detailing
 from .detailing import VIEW_AXES, DrawingPlan, vc, vrange
+from .detailing.geometry import ORD_H
 from .ir.assembly_resolve import ResolvedAssembly
 from .ir.resolve import ResolvedPart, face_point
 from .plate_projection import clip_convex as _clip_convex
@@ -906,8 +907,8 @@ def _dim_boxes(plan, vtype) -> list[tuple[float, float, float, float]]:
             continue
         (x1, y1), (x2, y2) = ex["sheet_pts"][0], ex["sheet_pts"][-1]
         px, py = ex["sheet_pos"]
-        if d.kind == "ordinate":  # 坐标值：引线 + 数字（字高 2.5）
-            tw = _text_w(d.text, 2.5)
+        if d.kind == "ordinate":  # 坐标值：引线 + 数字
+            tw = _text_w(d.text, ORD_H)
             fx, fy = ex["sheet_pts"][-1]
             if ex.get("orient") == "h":  # 靠近剖切符号时数字再外移 8 mm（见坐标尺寸绘制），按外移后的范围占位
                 out.append((min(fx, px) - 1.5, py - 8 - tw - 0.5, max(fx, px) + 1.5, fy))
@@ -953,7 +954,8 @@ def _draw_cut_line(s, sec, part, V, avoid=None):
         L_ = math.hypot(ux_, uy_) or 1.0
         ux_, uy_ = -ux_ / L_, -uy_ / L_  # 粗短画朝外的方向
         cands = [(a[0] + dx * t_ + ux_ * u_, a[1] + dy * t_ + uy_ * u_ - 1.5)
-                 for t_, u_ in ((9, 0), (4, 4), (9, 4), (4, -4), (9, -4), (13, 0), (13, 4), (13, -4))]
+                 for t_, u_ in ((9, 0), (4, 4), (9, 4), (4, -4), (9, -4), (13, 0), (13, 4), (13, -4),
+                                (16, 0), (16, 4), (19, 0), (19, 4))]  # 坐标尺寸线排得密时放到最外一根之外
 
         def bad(c):
             bx = (c[0] - 1.6, c[1] - 1.0, c[0] + 1.6, c[1] + 4.0)
@@ -2158,39 +2160,30 @@ def render(plan: DrawingPlan, model: ResolvedPart | ResolvedAssembly | None = No
                 # 与剖切符号起止端（粗短画 + 箭头）同一位置的坐标值外移，避开剖切符号
                 cut_ends = [V(sec_.cut_points[k]) for sec_ in plan.sections if sec_.parent == v.type and sec_.cut_points
                             for k in (0, -1)]
-                if ord_shift is None:  # 剖切符号端点旁的坐标值外移 8 mm；挨着的一串（间距 < 4 mm）一起外移，
-                    ord_shift = {}     # 否则外移的那个的引线会穿过没外移的邻居的数字
+                if ord_shift is None:  # 有数字挨着剖切符号端点时，这一侧的坐标值整串外移 8 mm，保持排成一行
+                    ord_shift = {}     # （SolidWorks 也是整条坐标链按基准位置放）
                     for ax_k, near in ((ha, lambda q, t: abs(q[0] - t) < 13 and q[1] < vy0 + 1),
                                        (va, lambda q, t: abs(q[1] - t) < 13 and q[0] > vx1 - 1)):
-                        grp = sorted((ord_lay[id(o_)], id(o_)) for o_ in plan.dims if o_.view == v.type
-                                     and o_.kind == "ordinate" and o_.at is not None and o_.axis == ax_k and id(o_) in ord_lay)
-                        runs, cur = [], []
-                        for t_, i_ in grp:
-                            if cur and t_ - cur[-1][0] >= 4.0:
-                                runs.append(cur)
-                                cur = []
-                            cur.append((t_, i_))
-                        if cur:
-                            runs.append(cur)
-                        for run in runs:
-                            sh = 8.0 if any(near(q, t_) for t_, _ in run for q in cut_ends) else 0.0
-                            for _, i_ in run:
-                                ord_shift[i_] = sh
+                        chain = [id(o_) for o_ in plan.dims if o_.view == v.type and o_.kind == "ordinate"
+                                 and o_.at is not None and o_.axis == ax_k and id(o_) in ord_lay]
+                        sh = 8.0 if any(near(q, ord_lay[i_]) for i_ in chain for q in cut_ends) else 0.0
+                        ord_shift.update(dict.fromkeys(chain, sh))
+                feature = ((d.extra or {}).get("sheet_pts") or [(px, py)])[-1]  # 细线从要素引到轮廓外
                 if d.axis == ha:  # 引线：自轮廓外 1 mm 起，1 mm 直段后折到摊开后的数字位置
                     tx_ = ord_lay.get(id(d), px)
                     o = ord_shift.get(id(d), 8.0 if any(abs(ex_ - tx_) < 13 and ey_ < vy0 + 1 for ex_, ey_ in cut_ends)
                                       else 0.0)  # 剖切箭头+字母约 13 mm
-                    s.line(px, vy0 - 1 - o, px, vy0 - 2 - o, 0.18)
+                    s.line(px, max(feature[1], vy0 - 1), px, vy0 - 2 - o, 0.18)
                     s.line(px, vy0 - 2 - o, tx_, vy0 - 4 - o, 0.18)
                     # 竖写数字中心在引线端下 2.5 mm；位数多的数字上端会压到引线端：整体下移，上端离引线端 ≥ 0.5 mm
-                    s.text(tx_, min(vy0 - 6.5, vy0 - 4.5 - _text_w(d.text, 2.5) / 2) - o, d.text, 2.5, "middle", -90)
+                    s.text(tx_, min(vy0 - 6.5, vy0 - 4.5 - _text_w(d.text, ORD_H) / 2) - o, d.text, ORD_H, "middle", -90)
                 else:
                     ty_ = ord_lay.get(id(d), py)
                     o = ord_shift.get(id(d), 8.0 if any(abs(ey_ - ty_) < 13 and ex_ > vx1 - 1 for ex_, ey_ in cut_ends)
                                       else 0.0)
-                    s.line(vx1 + 1 + o, py, vx1 + 2 + o, py, 0.18)
+                    s.line(min(feature[0], vx1 + 1), py, vx1 + 2 + o, py, 0.18)
                     s.line(vx1 + 2 + o, py, vx1 + 4 + o, ty_, 0.18)
-                    s.text(vx1 + 5 + o, ty_ - 0.8, d.text, 2.5)
+                    s.text(vx1 + 5 + o, ty_ - ORD_H / 3, d.text, ORD_H)
             elif d.kind == "weld":
                 _weld_symbol(s, *P(*d.at), d)
             elif d.kind == "roughness" and (d.extra or {}).get("pocket_floor_point"):

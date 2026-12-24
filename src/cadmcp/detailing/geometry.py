@@ -227,8 +227,12 @@ def spread_1d(xs: list[float], gap: float) -> list[float]:
     return out
 
 
+ORD_H = 3.5  # 坐标尺寸数字字高，与其他尺寸和 CAD 图框的国标字高一致
+ORD_GAP = 4.5  # 相邻坐标数字的最小间距：字高 + 1 mm
+
+
 def ordinate_layout(plan: "DrawingPlan", view: ViewPlan, bbox) -> dict[int, float]:
-    """坐标尺寸数字沿边线的位置（图纸坐标：横向标注为 x，纵向为 y）：按要素位置摊开，相邻 ≥ 3 mm，
+    """坐标尺寸数字沿边线的位置（图纸坐标：横向标注为 x，纵向为 y）：按要素位置摊开，相邻 ≥ ORD_GAP，
     摊开后的数字用折线引线接到要素位置。返回 id(Dim) → 数字位置；预览与 CAD 共用。"""
     if view.type not in VIEW_AXES:
         return {}
@@ -238,6 +242,6 @@ def ordinate_layout(plan: "DrawingPlan", view: ViewPlan, bbox) -> dict[int, floa
         ds = [d for d in plan.dims if d.view == view.type and d.kind == "ordinate" and d.at is not None and d.axis == axis]
         # ord_nudge：出图检查后让开别的符号引线（基准三角形等）的偏移，摊开前加上，邻居仍保持间距
         xs = [_uv_sheet(view, bbox, d.at)[k] + (d.extra or {}).get("ord_nudge", 0.0) for d in ds]
-        for d, x in zip(ds, spread_1d(xs, 3.0)):
+        for d, x in zip(ds, spread_1d(xs, ORD_GAP)):
             out[id(d)] = x
     return out
