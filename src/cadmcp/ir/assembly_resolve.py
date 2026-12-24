@@ -365,11 +365,12 @@ def plane_mate_rows(target: Mat, moved: Mat) -> list[dict[str, Any]] | None:
 
 
 def editable_mates(spec: AssemblySpec, instances: list[Instance],
-                   poses: dict[str, Mat]) -> tuple[str, dict[str, tuple[str, list[dict[str, Any]]]]]:
-    """可编辑配合方案：(固定的基准件, {实例: (挂在哪个件上, 基准面配合)})，instances 按放入顺序。
+                   poses: dict[str, Mat], limit: int = 4) -> tuple[str, dict[str, list[tuple[str, list[dict[str, Any]]]]]]:
+    """可编辑配合方案：(固定的基准件, {实例: [(可挂的件, 基准面配合), …]})，instances 按放入顺序。
 
-    优先挂到规格里写明的目标件，其次挂到挨着的件（先挂大件），最后挂到基准件。只挂到先放入的件，
-    不会成环。斜装件的基准面对不上，不在结果里，由调用方改用坐标系配合。"""
+    候选按优先级排：规格里写明的目标件、挨着的件（先大件）、基准件。适配器取第一个有贴合面或同轴孔的，
+    都没有就按第一个做基准面距离配合。只挂到先放入的件，不会成环。
+    斜装件的基准面对不上，不在结果里，由调用方改用坐标系配合。"""
     placements = {component.id: component.place for component in spec.components}
     free = [i for i in instances if placements[i.component] is None or placements[i.component].mode == "fixed"]
     base = (free or instances)[0].id
@@ -392,8 +393,9 @@ def editable_mates(spec: AssemblySpec, instances: list[Instance],
                       key=lambda o: -volume(o.world_bbox))
         for other in dict.fromkeys([*([named] if named in placed else []), *(o.id for o in near), base]):
             if (rows := plane_mate_rows(poses[other], poses[inst.id])) is not None:
-                out[inst.id] = (other, rows)
-                break
+                out.setdefault(inst.id, []).append((other, rows))
+                if len(out[inst.id]) == limit:
+                    break
         placed[inst.id] = inst
     return base, out
 

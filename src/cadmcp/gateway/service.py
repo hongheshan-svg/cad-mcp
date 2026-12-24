@@ -2915,7 +2915,8 @@ class CadService:
                         raise CadError(CHECKS_NOT_PASSED, f"{item.name} changed after its saved assembly parameter checks")
                     try:
                         state = actual["assembly_state"]
-                        if (state["features"], state["constraints"]) != constraints:
+                        if state["features"] != constraints[0] or not adapter.same_assembly_constraints(
+                                constraints[1], state["constraints"], moved=original_file in placement_edits):
                             raise ValueError("native assembly features or constraints changed")
                         after = adapter.assembly_occurrences(actual)
                         placements = verify_assembly_placements(item.resolved, rebuilt[item.name].resolved, before, after, matched)

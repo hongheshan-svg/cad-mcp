@@ -169,7 +169,8 @@ def verify_assembly_placements(original: ResolvedAssembly, revised: ResolvedAsse
     for inst in revised.instances:
         row = current[matched[inst.id]]
         if row.transform is None or not _matches_placement(row.transform, inst.transform):
-            raise ValueError(f"saved native placement of {inst.id} differs from the revised specification")
+            raise ValueError(f"saved native placement of {inst.id} differs from the revised specification; "
+                             "面贴面、孔对孔的件会跟着相邻件的尺寸移动，请在同一次修改里把它在装配中的 offset 一起改")
         checked.append({"instance": inst.id, "native_id": row.id,
                         "transform": row.transform, "placement_changed": not same_frame(old[inst.id], inst.transform)})
     return checked

@@ -31,6 +31,7 @@ from ...drawing_quality import (ASSEMBLY_FRAME_LEFT, OVERALL_BINDINGS, OVERALL_R
                                 is_flat_dimension, verify_saved_face_notes)
 from ... import platform_files, thumbnails
 from ...ir.assembly_resolve import plane_mate_rows
+from ...ir.contact_mates import contact_mates
 from ...ir.drawing import sheet_template_key
 from ...materials import MATERIALS
 from ...pdf_delivery import (HoleNotePrintError, ShaftBoreDepthPrintError, TitleMetadataPrintError,
@@ -210,6 +211,10 @@ def _assembly_transform_data(t):
 
 def _matrix_from_transform(data):
     return [[*(data[3 * j + i] for j in range(3)), data[9 + i] / MM] for i in range(3)] + [[0., 0., 0., 1.]]
+
+
+# 本程序建的装配配合：<本件实例名>_<贴合|同轴|平行|定位><轴>，每件正好三个
+MANAGED_MATE = re.compile(r"^(.+)_(定位|贴合|同轴|平行)([XYZ])$")
 
 
 def load_constants(com_module_hint: str = "SOLIDWORKS") -> Any:
@@ -2543,8 +2548,8 @@ class SwExecutor:
             self.model.ClearSelection2(True)
         return {"id": feature_id}
 
-    # ---------- 可编辑的基准面配合 ----------
-    _PLANE_MATE = re.compile(r"^(.+)_定位([XYZ])$")
+    # ---------- 可编辑的配合：面贴面、孔对孔、基准面距离 ----------
+    _PLANE_MATE = MANAGED_MATE
 
     def _component_planes(self, component):
         """组件的三个默认基准面，按法向轴 X、Y、Z 排。"""
@@ -2559,7 +2564,7 @@ class SwExecutor:
         return right, top, front
 
     def _plane_mate_owner(self, mate, components):
-        """本程序建的基准面配合 → (本件 ID, 目标件 ID)；别的配合返回 None。名字里带着本件的实例名。"""
+        """本程序建的配合 → (本件 ID, 目标件 ID)；别的配合返回 None。名字里带着本件的实例名。"""
         found = self._PLANE_MATE.match(str(getattr(self._qi(mate, "Feature"), "Name", "") or ""))
         if found is None or mate.GetMateEntityCount() != 2:
             return None
@@ -2575,36 +2580,74 @@ class SwExecutor:
             if not self._qi(mate, "Feature").Select2(False, 0) or not self.model.Extension.DeleteSelection2(0):
                 raise OpFailed("could not remove a plane mate")
 
-    def _add_plane_mates(self, component, target, rows, transform):
-        """逐个加配合。组件已在正确位置，加完只要被挪动就是距离方向反了：删掉换方向再加。"""
+    _MATE_LABELS = {"plane": "定位", "face": "贴合", "concentric": "同轴", "parallel": "平行"}
+
+    def _contact_plan(self, component, target, rows):
+        """两件真实面之间的面贴面、孔对孔方案；没有接触时返回 None。"""
+        from .contact_faces import read_component_faces
+
+        faces = read_component_faces(self, target), read_component_faces(self, component)
+        plan = contact_mates(*faces, rows)
+        for row in plan or ():
+            if "target_face" in row:
+                row["target_face"], row["own_face"] = faces[0][row["target_face"]], faces[1][row["own_face"]]
+        return plan
+
+    def _mate_options(self, row):
+        """→ (配合类型, 距离 m, [(对齐, 翻转)])。组件已在正确位置，选错方向会被挪动，再试下一个。"""
+        same, opposite = self.c.swMateAlignALIGNED, self.c.swMateAlignANTI_ALIGNED
+        if row["type"] == "face":
+            return self.c.swMateCOINCIDENT, 0, [(opposite, False), (same, False)]
+        align, other = (same, opposite) if row["aligned"] else (opposite, same)
+        if row["type"] == "concentric":
+            return self.c.swMateCONCENTRIC, 0, [(align, False), (other, False)]
+        if row["type"] == "parallel":
+            return self.c.swMatePARALLEL, 0, [(align, False)]
+        distance = abs(row["distance_mm"]) * MM
+        if distance <= 1e-9:
+            return self.c.swMateCOINCIDENT, 0, [(align, False)]
+        first = row["distance_mm"] < 0
+        return self.c.swMateDISTANCE, distance, [(align, first), (align, not first)]
+
+    def _add_mates(self, component, target, plan, transform):
+        """逐个加配合，每加一个就核对组件没有被挪动；有一个加不上就全部撤掉、恢复原位。"""
+        from .contact_faces import pick_face
+
+        def pick_plane(plane):
+            return lambda append: plane.Select2(append, 1)
+
         expected = _assembly_transform_data(transform)
         own, other = self._component_planes(component), self._component_planes(target)
         made = []
         try:
-            for row in rows:
-                distance = abs(row["distance_mm"]) * MM
-                kind = self.c.swMateDISTANCE if distance > 1e-9 else self.c.swMateCOINCIDENT
-                align = self.c.swMateAlignALIGNED if row["aligned"] else self.c.swMateAlignANTI_ALIGNED
-                first = row["distance_mm"] < 0
-                for flip in ((first, not first) if distance > 1e-9 else (False,)):
+            for row in plan:
+                kind, distance, options = self._mate_options(row)
+                if "target_face" in row:
+                    ends = pick_face(self, target, row["target_face"]), pick_face(self, component, row["own_face"])
+                else:
+                    ends = pick_plane(other[row["axis"]]), pick_plane(own[row["own"]])
+                failure = f"{component.Name2} moved when its {row['type']} mate was added"
+                for align, flip in options:
                     self.model.ClearSelection2(True)
-                    if not other[row["axis"]].Select2(False, 1) or not own[row["own"]].Select2(True, 1):
-                        raise OpFailed(f"cannot select the reference planes of {component.Name2}")
+                    if not ends[0](False) or not ends[1](True):
+                        raise OpFailed(f"cannot select the {row['type']} mate references of {component.Name2}")
                     mate = self.model.AddMate5(kind, align, flip, distance, distance, distance, 0, 0,
                                                0, 0, 0, False, False, 0, 0)
                     status = None
                     if isinstance(mate, tuple):
                         mate, status = mate
+                    if mate is not None:
+                        made.append(mate)
                     if mate is None or status not in (None, self._k("swAddMateError_NoError", 1)):
-                        raise OpFailed(f"AddMate5 plane mate returned {status}")
-                    made.append(mate)
-                    if self._matches_assembly_transform(component, expected):
+                        failure = f"AddMate5 {row['type']} mate returned {status}"
+                    elif self._matches_assembly_transform(component, expected):
                         break
-                    self._drop_plane_mates([made.pop()])
+                    if mate is not None:
+                        self._drop_plane_mates([made.pop()])
                     component.Transform2 = self.math.CreateTransform(expected)
                 else:
-                    raise OpFailed(f"{component.Name2} moved when its plane mate was added")
-                self._qi(made[-1], "Feature").Name = f"{component.Name2}_定位{'XYZ'[row['axis']]}"
+                    raise OpFailed(failure)
+                self._qi(made[-1], "Feature").Name = f"{component.Name2}_{self._MATE_LABELS[row['type']]}{'XYZ'[row['axis']]}"
         except Exception:
             self._drop_plane_mates(made)
             component.Transform2 = self.math.CreateTransform(expected)
@@ -2612,6 +2655,21 @@ class SwExecutor:
         finally:
             self.model.ClearSelection2(True)
         return made
+
+    def _mate_to(self, component, candidates, transform):
+        """candidates：[(目标组件, 基准面配合)]。依次找能面贴面、孔对孔的目标件；都不行就对第一个用基准面距离配合。
+        返回 (配合, 用的是第几个候选, 配合方案, 接触配合没建成的原因)。"""
+        reasons = []
+        for index, (target, rows) in enumerate(candidates):
+            try:  # 读不到面、加不上都不影响装配，仍有距离配合
+                if (plan := self._contact_plan(component, target, rows)) is None:
+                    continue
+                return self._add_mates(component, target, plan, transform), index, plan, reasons
+            except Exception as e:  # noqa: BLE001
+                reasons.append(f"{target.Name2}: {e}")
+        target, rows = candidates[0]
+        plan = [{"type": "plane", **row} for row in rows]
+        return self._add_mates(component, target, plan, transform), 0, plan, reasons
 
     def _fix_unmated(self, instance: str, transform, reason: str):
         comp = self.features[instance]
@@ -2623,14 +2681,19 @@ class SwExecutor:
         self.readback.setdefault("unmated_components", []).append({"instance": instance, "reason": reason})
         return {"mate": "fixed_at_transform", "reason": reason}
 
-    def op_mate_planes(self, instance: str, target: str, rows, transform, coordinate: dict):
+    def op_mate_planes(self, instance: str, target: str, rows, transform, coordinate: dict, others=()):
+        candidates = [(target, rows), *((o["target"], o["rows"]) for o in others)]
         try:
-            made = self._add_plane_mates(self.features[instance], self.features[target], rows, transform)
-            self.__dict__.setdefault("_plane_mates", {})[instance] = made
-            return {"mate": "planes", "target": target}
+            made, index, plan, reasons = self._mate_to(
+                self.features[instance], [(self.features[name], r) for name, r in candidates], transform)
         except Exception as e:  # noqa: BLE001
             result = self.op_mate_coordinate(**coordinate)
             return {**result, "plane_mate_error": str(e)}
+        self.__dict__.setdefault("_plane_mates", {})[instance] = made
+        types = [row["type"] for row in plan]
+        self.readback.setdefault("component_mates", {})[instance] = {"to": candidates[index][0], "types": types}
+        return {"mate": "contact" if {"face", "concentric"} & set(types) else "planes", "target": candidates[index][0],
+                "types": types, **({"contact_mate_errors": reasons} if reasons else {})}
 
     def op_verify_plane_mates(self, transforms):
         """整体重建后复核位置。被配合带偏的件恢复原位并固定，报给使用者，不能把错位的装配交出去。"""
@@ -2640,6 +2703,7 @@ class SwExecutor:
             if instance in made and not self._matches_assembly_transform(
                     self.features[instance], _assembly_transform_data(transform)):
                 self._drop_plane_mates(made.pop(instance))
+                self.readback.get("component_mates", {}).pop(instance, None)
                 self._fix_unmated(instance, transform, "整体重建后位置偏离设计")
                 failed.append(instance)
         if failed:
@@ -2763,11 +2827,11 @@ class SwExecutor:
                 raise OpFailed(f"component {native_id} did not keep its requested fixed placement")
         if not verify_only:
             for native_id, (parent, _) in remate.items():
-                self._add_plane_mates(components[native_id], components[parent], plans[native_id], poses[native_id])
+                self._mate_to(components[native_id], [(components[parent], plans[native_id])], poses[native_id])
         return {}
 
     def _affected_plane_mates(self, components, moves):
-        """自己或所挂的件要移动的组件 → (所挂件 ID, 三个基准面配合)，所挂的件排在前面。"""
+        """自己或所挂的件要移动的组件 → (所挂件 ID, 三个配合)，所挂的件排在前面。"""
         found = {}
         for native_id, component in components.items():
             for item in component.GetMates() or ():

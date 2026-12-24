@@ -90531,7 +90531,7 @@
  "info": {
   "description": "与 MCP 工具一一对应；单位 mm/deg/kg；返回信封 ok/error。错误码见 /v1/interface。",
   "title": "CAD-MCP REST API",
-  "version": "1.697.0"
+  "version": "1.698.0"
  },
  "openapi": "3.1.0",
  "paths": {

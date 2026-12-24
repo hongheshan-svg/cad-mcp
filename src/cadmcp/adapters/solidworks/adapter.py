@@ -1131,6 +1131,10 @@ class SolidWorksAdapter(CadAdapter):
         extra = {"interferences": rb["interferences"]} if "interferences" in rb else {}
         if unmated := rb.get("unmated_components"):
             regen["warnings"] += [f"{row['instance']} 没能建成配合，已按设计位置固定：{row['reason']}" for row in unmated]
+        if mates := rb.get("component_mates"):
+            loose = [name for name, row in mates.items() if not {"face", "concentric"} & set(row["types"])]
+            # 只有距离配合的件不会跟着相邻件的尺寸变化移动，要让使用者知道是哪些
+            regen["mates"] = {"face_or_hole": len(mates) - len(loose), "distance_only": loose}
         measured = {"source": "cad"}
         if "bbox_bounds_mm" in rb:
             bounds = measured["bbox_bounds_mm"] = rb["bbox_bounds_mm"]
@@ -2594,6 +2598,23 @@ class SolidWorksAdapter(CadAdapter):
                 transform.append([0., 0., 0., 1.])
             occurrences.append(NativeOccurrence(native_id, Path(file).stem, (name, file, config, suppression, fixed), transform))
         return occurrences
+
+    def same_assembly_constraints(self, before, after, *, moved):
+        """挪动组件时本程序会重建它的三个配合，编号和类型随之改变；其余配合必须原样不动。"""
+        if not moved:
+            return before == after
+        from .executor import MANAGED_MATE
+
+        def split(rows):
+            kept, managed = [], {}
+            for row in rows:
+                if found := MANAGED_MATE.match(row[1]):
+                    managed.setdefault(found.group(1), []).append(bool(row[3]))
+                else:
+                    kept.append(row)
+            return kept, managed
+
+        return split(before) == split(after)
 
     def match_drawing_length_targets(self, path: Path, references: set[Path],
                                      changed: dict[str, tuple[list[str], list[str]]]) -> set[str]:

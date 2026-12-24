@@ -722,8 +722,8 @@ def _coordinate_mate(inst, component, by_id) -> dict:
 
 
 def compile_assembly(spec, asm, component_files: dict[str, str], library_root: str = "") -> list[NativeOp]:
-    """只固定一个基准件，其余组件用三个基准面配合（重合 / 距离）挂到相邻件上，距离可在 SolidWorks 里直接改。
-    斜装件和建不成基准面配合的改用坐标系重合配合，再不行才按位姿固定，并在结果里报出来。
+    """只固定一个基准件，其余组件挂到相邻件上：执行时读真实的面，贴着的用面贴面、同轴的用孔对孔，
+    认不出的方向用基准面距离配合，距离可在 SolidWorks 里直接改。斜装件和建不成这些配合的改用坐标系重合配合，再不行才按位姿固定，并在结果里报出来。
     引用工作区原生文件的装配和插座试装要逐件核对固定状态，仍按规格写的方式定位。"""
     ops: list[NativeOp] = [NativeOp("new_document", {"kind": "assembly"})]
     for name, expr in spec.parameters.items():
@@ -764,12 +764,13 @@ def compile_assembly(spec, asm, component_files: dict[str, str], library_root: s
                             "先按求得的位姿放入"))
         editable = inst.id in mates and (c.place is None or c.place.mode != "offset_csys")
         if editable:
-            target, rows = mates[inst.id]
+            (target, rows), *others = mates[inst.id]
             mated[inst.id] = poses[inst.id]
             ops.append(NativeOp("mate_planes", {"instance": inst.id, "target": target, "rows": rows,
+                                                "others": [{"target": t, "rows": r} for t, r in others],
                                                 "transform": poses[inst.id],
                                                 "coordinate": _coordinate_mate(inst, c, by_id)},
-                                "基准面重合 / 距离配合，距离可编辑"))
+                                "面贴面、孔对孔；认不出的方向用基准面距离，可编辑"))
         elif base is not None and inst.id != base and (c.place is None or c.place.mode == "fixed"):
             ops.append(NativeOp("mate_coordinate", _coordinate_mate(inst, c, by_id), "斜装件：坐标系重合配合"))
         elif c.place is None or c.place.mode == "fixed" or inst.id == base and c.place.mode != "offset_csys":

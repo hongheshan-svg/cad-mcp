@@ -7151,6 +7151,7 @@
    "require_cold_external_references": "(self, paths: 'set[Path]') -> 'None'",
    "retarget": "(self, path: 'Path', by_name: 'dict[str, Path]', *, by_path: 'dict[Path, Path] | None' = None) -> 'int'",
    "revise_plate_drawing": "(self, drawing: 'Path', plan: 'DrawingPlan', model_file: 'Path', out_dir: 'Path', model: 'ResolvedPart', *, baseline: 'PlateDrawingBaseline | None' = None) -> 'BuildResult'",
+   "same_assembly_constraints": "(self, before, after, *, moved: 'bool') -> 'bool'",
    "saved_reference_paths": "(self, path: 'Path', directory: 'Path') -> 'set[Path] | None'",
    "shaft_revision_edits": "(self, part, native: 'dict[str, Any]') -> 'list[dict[str, Any]] | None'",
    "stamp_release_drawing": "(self, path: 'Path', plan: 'DrawingPlan | DrawingRevisionPlan', references: 'set[Path]') -> 'Path | None'",
@@ -99461,5 +99462,5 @@
   "time": "s",
   "torque": "N·m"
  },
- "version": "1.697.0"
+ "version": "1.698.0"
 }

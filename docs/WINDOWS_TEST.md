@@ -895,6 +895,14 @@ creopyson 无法创建尺寸、注释、表格、剖视图、公差符号，计�
   代价：`MC_*` 是装配级数值坐标系，目标组件移动后不随动（全部位姿由 spec 重算重建，影响有限）。
 - 任一步失败仍退回"按位姿固定"（oplog `result.mate = fixed_at_transform` 与 `reason`）。
 
+### 可编辑配合（0.0.5，待真机核对）
+
+除基准件外，每件正好三个配合，名字为 `<实例名>_<类型><轴>`：
+- `贴合`：两件贴着的平面（面贴面）；`同轴`：孔对孔或孔与轴；`平行`：防转；`定位`：基准面重合或距离。
+- 执行时用 `IComponent2::GetBodies3` 读真实面，`IEntity::Select4` 选面。每加一个配合就核对位姿，偏离则换对齐方向，仍不行就撤掉全部接触配合、改用 `定位`。原因在 oplog 的 `contact_mate_errors`。
+- 核对：带螺钉孔的板叠装应有 `同轴`、`贴合`、`平行` 各一个；改下板厚度后重建，上板应跟着移动；`regen.mates.distance_only` 应只列没有接触的件和子装配。
+- AI 原位挪动一件后，应能保存并复开，不报 `native assembly features or constraints changed`。
+
 `SolidWorksAdapter.regenerate(path)`：OpenDoc6 → ForceRebuild3(False) → 遍历特征 GetErrorCode2，
 返回 `{status: ok|warnings|errors, errors: ["特征: error 码"], warnings: [...], oplog}`；oplog 为 `<名>.regen.oplog.json`。
 

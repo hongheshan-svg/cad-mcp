@@ -325,6 +325,10 @@ class CadAdapter(ABC):
     def read_recovery_part(self, path: Path, spec, resolved) -> dict[str, Any]:
         return self.read_cold_native(path, set())
 
+    def same_assembly_constraints(self, before, after, *, moved: bool) -> bool:
+        """原位修改装配后约束是否没有意外变化；moved = 本次修改挪动过组件。"""
+        return before == after
+
     def assembly_occurrences(self, native: dict[str, Any]):
         """Translate cold native assembly placements to IR axes and millimeters."""
         raise CadError(CAPABILITY_UNSUPPORTED, f"{self.cad}: native assembly placement readback is unsupported")
